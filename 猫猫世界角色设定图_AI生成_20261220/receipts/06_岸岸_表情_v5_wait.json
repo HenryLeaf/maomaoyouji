@@ -1,0 +1,2 @@
+﻿{"schemaVersion":"2","ok":true,"data":{"operationRef":"a0858fa6-111e-4351-a7a8-1bb9607d64b4","state":"succeeded","resources":[{"sourceProjectId":"5cf8c876-6ddb-4bb3-8a40-d462f7bdfc69","resourceId":"ff059bc3-0859-470e-9e77-c06424ea824c","state":"succeeded","width":1920,"height":1080,"format":"png"}],"submissionOutcome":"accepted","submission":{"state":"completed","resubmittable":false}},"meta":{"invocationId":"4e171e9b-a86c-4931-b5ea-5449e7f4f767","requestId":"202612202246359EA29BE30FBC0055F38E","operationRef":"a0858fa6-111e-4351-a7a8-1bb9607d64b4"}}
+
