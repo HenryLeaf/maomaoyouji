@@ -94,7 +94,7 @@ node tools/sync-skills.mjs
 
 - 成片规范与维护约定：`02_作品/风物志/制作规范/00_总纲与维护约定.md`（改文档后按约定更新头部版本号和日期）。
 - 世界观与设定：`01_世界/`（以 Markdown 原文为准，另有 `02_作品/风物志/` 系列 md 为工作稿）。
-- 做生图 / 视频 / 剧本 / 审稿前，先读 `skill/mm/SKILL.md`、`skill/mm-dashi/SKILL.md` 及各自 `references/`。
+- 做生图 / 视频 / 剧本 / 审稿前，先打开相关技能的入口。剧本与审稿用 `skill/mm/SKILL.md`，视觉制作与分镜用 `skill/mm-dashi/SKILL.md`。按入口读取当前阶段对应的章节与必读引用。
 - 修改既有结论前，先给逐条「原文 → 改后」提案，经用户确认再落盘（见 `skill/mm` 的约定）。
 
 ## Git 约定
