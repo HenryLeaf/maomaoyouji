@@ -4,10 +4,10 @@
 
 ## CLI 生成的图片必须放这里（2026-12-20 用户硬要求）
 
-- **归档真身：`F:\猫猫世界漫游\<批次名>_AI生成_<YYYYMMDD>\`**。CLI 生成并 `resource download` 后的 PNG，要复制一份到这个目录（可保留提示词、逐猫卡、回执、总览、评审）；交付时给 F 盘完整路径。
+- **归档真身：`F:\猫猫世界漫游\03_素材\生成归档\<批次名>_AI生成_<YYYYMMDD>\`**。CLI 生成并 `resource download` 后的 PNG，要复制一份到这个目录（可保留提示词、逐猫卡、回执、总览、评审）；交付时给 F 盘完整路径。
 - **workspace 只是工作副本**：如 `maomao_new20\images_lively\` 内的 prompts/receipts 可留作施工底稿，但**不能算交付位置**。
 - **绝不能放 `WorkBuddy\...\out\`**，也不要只放 Downloads/临时目录；2026-12-20 曾因误放 `out\` 让用户找不到归档，已纠正。
-- 现有两批示例：`F:\猫猫世界漫游\猫猫世界新二十景_AI生成图全量_20261220\`（32 张：15 `_可用` + 17 `_废图`，另清单/浏览页/总览）；`F:\猫猫世界漫游\猫猫世界灵动五景_AI生成_20261220\`（5 张 PNG + `L00_灵动五景总览.jpg` + prompts + cards.md + 评审 + receipts）。新批开新目录，不覆盖旧图。
+- 现有两批示例：`F:\猫猫世界漫游\03_素材\生成归档\猫猫世界新二十景_AI生成图全量_20261220\`（32 张：15 `_可用` + 17 `_废图`，另清单/浏览页/总览）；`F:\猫猫世界漫游\03_素材\生成归档\猫猫世界灵动五景_AI生成_20261220\`（5 张 PNG + `L00_灵动五景总览.jpg` + prompts + cards.md + 评审 + receipts）。新批开新目录，不覆盖旧图。
 - 交付前最后一步：用 `Test-Path` 复核 F 盘文件存在，并在答复里给出 F 盘绝对路径和可打开的浏览/总览文件。
 
 - 安装（用户明确要求时）：`irm https://jimeng.jianying.com/canvas-cli/install.ps1 | iex`；配套官方 skill 在 `C:\Users\ASUS\.agents\skills\dreamina-canvas-cli`，先读它再调用。Windows 二进制 `C:\Users\ASUS\bin\dreamina-canvas.exe`。
