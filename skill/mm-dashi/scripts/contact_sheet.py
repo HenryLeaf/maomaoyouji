@@ -10,6 +10,7 @@
   --no-title     不画顶部标题
 """
 import argparse
+import hashlib
 import json
 import os
 import sys
@@ -49,7 +50,12 @@ def main():
     if a.manifest:
         for row in json.loads(Path(a.manifest).read_text(encoding="utf-8")):
             ok = row["status"] in ("cached", "saved")
-            items.append((row["id"] + " " + row["status"], row["out"] if ok else None))
+            status = row["status"]
+            if ok and row.get("image"):
+                path = Path(row["out"])
+                if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != row["image"]:
+                    ok, status = False, "changed / missing"
+            items.append((row["id"] + " " + status, row["out"] if ok else None))
     elif a.job:
         job = json.loads(Path(a.job).read_text(encoding="utf-8"))
         if isinstance(job, list):

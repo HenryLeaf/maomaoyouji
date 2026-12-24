@@ -107,3 +107,36 @@ class Offline(unittest.TestCase):
         for args in [("--manifest", str(manifest)), ("--count", "2")]:
             log = self.cli(*args, "--out", str(target), module=contact_sheet)
             self.assertIn("共 4 张", log)
+
+    def test_authorization_scope(self):
+        args = self.approved("--only", "s1", "--force")
+        self.cli(*args)
+        with self.assertRaises(SystemExit):
+            self.cli(*args)
+        self.post.assert_called_once()
+        args = self.approved("--only", "s10")
+        self.shots[1]["prompt"] = "另一处"
+        self.save()
+        with self.assertRaises(SystemExit):
+            self.cli(*args)
+        self.post.assert_called_once()
+
+    def test_timeout(self):
+        self.post.side_effect = TimeoutError()
+        with self.assertRaises(SystemExit):
+            self.cli(*self.approved())
+        self.post.assert_called_once()
+        rows = json.loads(next(self.root.glob("results-*.json")).read_text(encoding="utf-8"))
+        self.assertEqual([r["status"] for r in rows], ["pending", "planned"])
+
+    def test_aspect_and_missing(self):
+        source = self.root / "portrait.png"
+        Image.new("RGB", (30, 90), "red").save(source)
+        target = self.root / "contact.png"
+        self.cli("--files", str(source), "--no-title",
+                 "--tile-w", "160", "--out", str(target), module=contact_sheet)
+        with Image.open(target) as im:
+            # First two cells are missing job entries, third is a centered portrait.
+            x = 18 + 2 * (160 + 18)
+            self.assertEqual(im.getpixel((x + 80, 32)), (255, 0, 0))
+            self.assertNotEqual(im.getpixel((x, 32)), (255, 0, 0))

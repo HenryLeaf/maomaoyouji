@@ -240,8 +240,11 @@ def execute(plan, args):
                 atomic(out, raw)
                 atomic(meta, encode(dict(status="saved", request=row["request"], image=digest(raw), run=uuid.uuid4().hex)))
                 row["status"] = "saved"
+                row["image"] = digest(raw)
             else:
-                im = decode(out.read_bytes(), payload["output_format"], row["size"])
+                raw = out.read_bytes()
+                im = decode(raw, payload["output_format"], row["size"])
+                row["image"] = digest(raw)
             im.thumbnail((1100, 1100), Image.LANCZOS)
             buf = io.BytesIO()
             im.save(buf, "JPEG", quality=86)
@@ -274,10 +277,9 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
     try:
-        plan = make_plan(args)
         if args.dry_run:
-            return execute(plan, args)
-        folder = Path(plan[0][0]["out"]).parent
+            return execute(make_plan(args), args)
+        folder = Path(make_plan(args)[0][0]["out"]).parent
         folder.mkdir(parents=True, exist_ok=True)
         lock = folder / ".generating"
         lock.mkdir()
