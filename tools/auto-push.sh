@@ -7,7 +7,7 @@ expected_remote=https://github.com/HenryLeaf/maomaoyouji.git
 
 check_and_push() (
     exec 9>"$(git rev-parse --git-path maomaoyouji-auto-push.lock)"
-    flock -n 9 || exit 0
+    flock -n 9 || { echo "同步正在进行，请稍后重试。" >&2; exit 1; }
     [[ "$(git remote get-url --push --all origin)" == "$expected_remote" ]]
     [[ "$(git symbolic-ref --quiet --short HEAD)" == work ]]
     for state in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply sequencer; do
@@ -21,8 +21,15 @@ check_and_push() (
         fi
     fi
 
-    remote_head=$(git ls-remote --exit-code origin refs/heads/main)
-    if [[ "${remote_head%%$'\t'*}" != "$(git rev-parse HEAD)" ]]; then
+    # Fetch first, then integrate without rewriting local commits.
+    git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+    if ! git merge-base --is-ancestor refs/remotes/origin/main HEAD; then
+        if ! git merge --no-edit refs/remotes/origin/main; then
+            printf '远端整合失败或产生冲突，本地和远端提交均保留，停止推送。\n' >&2
+            exit 1
+        fi
+    fi
+    if [[ "$(git rev-parse refs/remotes/origin/main)" != "$(git rev-parse HEAD)" ]]; then
         git push origin HEAD:refs/heads/main
     fi
 )
