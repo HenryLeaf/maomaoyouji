@@ -14,4 +14,11 @@ if flock -n "$lock_file" true; then
     printf '自动同步未能启动，请检查 %s\n' "$log_file" >&2
     exit 1
 fi
-printf '自动同步监视进程正在运行，五分钟检查一次。日志：%s\n' "$log_file"
+remote_ref=$(GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code origin refs/heads/main) || { printf '无法验证 GitHub 连接，请检查日志与权限。\n' >&2; exit 1; }
+remote_hash=${remote_ref%%$'\t'*}
+local_hash=$(git rev-parse HEAD)
+if [[ "$remote_hash" != "$local_hash" ]]; then
+    printf '本地与远端提交不同，当前无法确认同步成功。请检查日志并整合或推送现有提交。\n' >&2
+    exit 1
+fi
+printf '自动同步监视进程正在运行，当前提交与 GitHub 一致，五分钟检查一次。日志：%s\n' "$log_file"
