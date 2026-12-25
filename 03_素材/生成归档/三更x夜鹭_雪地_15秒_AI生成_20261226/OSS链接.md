@@ -23,3 +23,11 @@
 ## 审片状态
 
 - **2026-12-26 复核：整组连续性 FAIL，不通过。** 图1/图3 单镜通过；图2/图4/图5 需修。详见 [审图记录.md](./审图记录.md)。本批图片暂不作为视频参考图使用。
+
+## 返修图（2026-12-26）
+
+| 序号 | 文件 | 类型 | 规格 | 描述 | 链接 |
+|---|---|---|---|---|---|
+| 2-修 | `02_修_雪地_井沿抖雪.png` | PNG | 2048×1152，16:9，2.87 MB | 图2 返修：背景改为细长三趾鸟爪印 | [打开](https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261225/images/%E4%B8%89%E6%9B%B4x%E5%A4%9C%E9%B9%AD_%E9%9B%AA%E5%9C%B0_15%E7%A7%92_AI%E7%94%9F%E6%88%90_20261226/%E8%BF%94%E4%BF%AE_20261226/02_%E4%BF%AE_%E9%9B%AA%E5%9C%B0_%E4%BA%95%E6%B2%BF%E6%8A%96%E9%9B%AA.png) |
+| 4-修 | `04_修_雪地_今晚还下吗.png` | PNG | 2048×1152，16:9，3.06 MB | 图4 返修：门向/门框/铁环/外开门扇回归，夜鹭回石井沿 | [打开](https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261225/images/%E4%B8%89%E6%9B%B4x%E5%A4%9C%E9%B9%AD_%E9%9B%AA%E5%9C%B0_15%E7%A7%92_AI%E7%94%9F%E6%88%90_20261226/%E8%BF%94%E4%BF%AE_20261226/04_%E4%BF%AE_%E9%9B%AA%E5%9C%B0_%E4%BB%8A%E6%99%9A%E8%BF%98%E4%B8%8B%E5%90%97.png) |
+| 5-修 | `05_修_雪地_拨开木闩.png` | PNG | 2048×1152，16:9，3.05 MB | 图5 返修：横向木闩带铁环、两扇木格窗、单顶锥形斗笠 | [打开](https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261225/images/%E4%B8%89%E6%9B%B4x%E5%A4%9C%E9%B9%AD_%E9%9B%AA%E5%9C%B0_15%E7%A7%92_AI%E7%94%9F%E6%88%90_20261226/%E8%BF%94%E4%BF%AE_20261226/05_%E4%BF%AE_%E9%9B%AA%E5%9C%B0_%E6%8B%A8%E5%BC%80%E6%9C%A8%E9%97%A9.png) |
