@@ -19,3 +19,7 @@
 | 文件 | 类型 | 规格 | 描述 | 链接 |
 |---|---|---|---|---|
 | `三更x夜鹭_雪地_叫了_对话试演_v1.wav` | WAV | 44.1 kHz，双声道，16-bit PCM，11.59 秒，-14.76 LUFS，-0.64 dBTP | 《雪地》7 句对白，三更 v10 + 夜鹭 v5，纯人声无配乐 | [打开](https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261225/audio/%E4%B8%89%E6%9B%B4x%E5%A4%9C%E9%B9%AD_%E9%9B%AA%E5%9C%B0_%E5%AF%B9%E8%AF%9D%E8%AF%95%E6%BC%94_20261226/%E4%B8%89%E6%9B%B4x%E5%A4%9C%E9%B9%AD_%E9%9B%AA%E5%9C%B0_%E5%8F%AB%E4%BA%86_%E5%AF%B9%E8%AF%9D%E8%AF%95%E6%BC%94_v1.wav) |
+
+## 审片状态
+
+- **2026-12-26 复核：整组连续性 FAIL，不通过。** 图1/图3 单镜通过；图2/图4/图5 需修。详见 [审图记录.md](./审图记录.md)。本批图片暂不作为视频参考图使用。
