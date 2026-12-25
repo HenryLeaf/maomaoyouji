@@ -6,9 +6,19 @@
 
 ## 🤖 所有平台 Agent 的启动步骤（必读）
 
-**无论你是哪个平台（WorkBuddy / Claude Code / CodeBuddy / Codex / Cursor / Gemini CLI / GitHub Copilot 等），进入本仓库都先做这两件事：**
+**无论你是哪个平台（WorkBuddy / Claude Code / CodeBuddy / Codex / Cursor / Gemini CLI / GitHub Copilot 等），进入本仓库修改项目前，先完成以下步骤：**
 
 **第 1 步：读完本 README。** 各平台会自动读取的入口文件（`AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`.github/copilot-instructions.md`）都指向这里。
+
+**修改前的红线：确认五分钟自动推送正常运行。** 在 Linux 云环境的仓库根目录运行：
+
+```bash
+bash tools/ensure-auto-push.sh
+```
+
+此命令检查监视进程的锁，未运行时启动它，并检查当前 GitHub 连接与同步结果。检查或启动失败时停止项目修改，保留现有工作并向用户说明原因。每次修改前都检查；自动推送会提交所有未忽略的工作区改动。修改过程应及时保存，避免将密钥或不该提交的文件放进仓库。
+
+自动同步依赖云环境保持运行、网络及 GitHub 写权限。环境停止或重启后要重新检查并启动。远端领先、存在合并或变基状态时，不强推、不自动覆盖；保留本地提交，检查并妥善整合后重新验证。日志位于 Git 目录中的 `maomaoyouji-auto-push.log`。其他平台应先建立等效的独立定时任务并验证，无法确保运行时报告阻碍。
 
 **第 2 步：在仓库根目录执行一次技能双向同步：**
 
