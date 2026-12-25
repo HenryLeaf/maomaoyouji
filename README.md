@@ -29,7 +29,7 @@ node tools/sync-skills.mjs
 
 不是单向把 `skill/` 拷贝到各平台，而是 **`skill/` 与各平台入口互为真身、双向同步**：
 
-- **唯一真源**：`skill/mm/`、`skill/mm-dashi/`（git 跟踪）。
+- **唯一真源**：`skill/mm/`、`skill/mm-dashi/`、`skill/mm-voice/`（git 跟踪）。
 - **各平台加载入口**（真实目录副本，不用软链 / 联接）：
   - WorkBuddy 桌面版：`.workbuddy/skills/`
   - Claude Code：`.claude/skills/`
@@ -82,7 +82,7 @@ node tools/sync-skills.mjs
 
 | 路径 | 内容 |
 |---|---|
-| `skill/` | 技能真源：`mm/`（世界观、审稿口径）、`mm-dashi/`（电影级生图 / 视频流程） |
+| `skill/` | 技能真源：`mm/`（世界观、审稿口径）、`mm-dashi/`（电影级生图 / 视频流程）、`mm-voice/`（声音创作与审听） |
 | `tools/` | 维护脚本：`sync-skills.mjs`（技能双向同步） |
 | [00_导航](00_导航/项目总览.md) | [对象索引](00_导航/对象索引.md)、[创作进度](00_导航/创作进度.md)、文档职责与规划 |
 | [01_世界](01_世界/) | 世界书、风物志、彩蛋、角色和地理档案 |
@@ -94,7 +94,7 @@ node tools/sync-skills.mjs
 
 - 成片规范与维护约定：`02_作品/风物志/制作规范/00_总纲与维护约定.md`（改文档后按约定更新头部版本号和日期）。
 - 世界观与设定：`01_世界/`（以 Markdown 原文为准，另有 `02_作品/风物志/` 系列 md 为工作稿）。
-- 做生图 / 视频 / 剧本 / 审稿前，先打开相关技能的入口。剧本与审稿用 `skill/mm/SKILL.md`，视觉制作与分镜用 `skill/mm-dashi/SKILL.md`。按入口读取当前阶段对应的章节与必读引用。
+- 做生图 / 视频 / 剧本 / 审稿前，先打开相关技能的入口。剧本与审稿用 `skill/mm/SKILL.md`，视觉制作与分镜用 `skill/mm-dashi/SKILL.md`，声线、音效、环境声、配乐与混音用 `skill/mm-voice/SKILL.md`。按入口读取当前阶段对应的章节与必读引用。
 - 修改既有结论前，先给逐条「原文 → 改后」提案，经用户确认再落盘（见 `skill/mm` 的约定）。
 
 ## Git 约定
