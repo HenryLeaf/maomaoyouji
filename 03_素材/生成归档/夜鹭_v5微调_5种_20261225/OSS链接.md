@@ -1,5 +1,7 @@
 # 夜鹭 v5 微调 5 种（2026-12-25）· OSS 链接
 
+> **作废（2026-12-26）**：作者明确这 5 条全部作废，不再作为夜鹭候选；仍以 `夜鹭_樱井方向_更薄身体支撑_v5.wav` 为基准。仅留档，不参与挑选。
+
 - OSS 目录：`oss://henry-tanhua/maomaoyouji/generated/20261225/audio/夜鹭_v5微调_5种_20261225/`
 - OSS 公网前缀：`https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261225/audio/夜鹭_v5微调_5种_20261225/`（不开放目录列表；单文件见下表）
 - 文件数：5（WAV 录音，纯人声、无配乐、无环境声；44.1 kHz、双声道、16-bit PCM）
