@@ -39,7 +39,8 @@ node tools/sync-skills.mjs
 
 不是单向把 `skill/` 拷贝到各平台，而是 **`skill/` 与各平台入口互为真身、双向同步**：
 
-- **唯一真源**：`skill/mm/`、`skill/mm-dashi/`、`skill/mm-voice/`（git 跟踪）。
+- 三只猫共享[原初 · 创作者之心](skill/原初/创作者之心.md)与[创作哲学与求证](skill/原初/创作哲学与求证.md)。共享文档随技能同步，不单独注册为技能。
+- **唯一真源**：`skill/原初/`、`skill/mm/`、`skill/mm-dashi/`、`skill/mm-voice/`（git 跟踪）。
 - **各平台加载入口**（真实目录副本，不用软链 / 联接）：
   - WorkBuddy 桌面版：`.workbuddy/skills/`
   - Claude Code：`.claude/skills/`
