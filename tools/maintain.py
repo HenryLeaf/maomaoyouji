@@ -27,7 +27,14 @@ def git(*args):
     return subprocess.check_output(["git", *args]).decode("utf-8")
 
 
+VERIFY = False
+
+
 def write(path, text):
+    if VERIFY:
+        if not path.is_file() or path.read_bytes() != text.encode():
+            raise ValueError(f"索引或内容待更新 {path}")
+        return
     return write_bytes(path, text.encode())
 
 
@@ -59,8 +66,67 @@ def visible_lines(text):
             yield line, fence is None
 
 
+def workspace_files():
+    # Include new drafts, never follow mirrors or deleted paths.
+    paths = git("ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    for name in sorted(set(paths.split("\0")) - {""}):
+        path = Path(name)
+        if path.is_file() and not path.is_symlink():
+            yield path
+
+
 def md_files():
-    return [Path(p) for p in git("ls-files", "-z", "--", "*.md").split("\0") if p and Path(p).is_file()]
+    tracked = set(git("ls-files", "-z", "--", "*.md").split("\0"))
+    return [p for p in workspace_files() if p.suffix.lower() == ".md"
+            and (str(p) in tracked or p.parts[0] in {"00_导航", "01_世界", "02_作品", "04_bad_case", "skill"})]
+
+
+def category(path):
+    if path.name == "README.md":
+        return "目录"
+    if path.parts[0] != "02_作品":
+        return path.parts[0]
+    if path.parts[1] != "风物志":
+        return path.parts[1]
+    if path.name == "山下镇手记.md":
+        return "篇章入口"
+    if "制作规范" in path.parts or "片段卡" in path.parts:
+        return path.parts[2]
+    if "候选" in path.parts:
+        return "候选另案"
+    if "下山路示范" in path.parts:
+        return "分镜示范"
+    if path.parent.name == "山下镇":
+        return "候选组稿"
+    if path.name == "剧本与分镜.md" and path.with_name("同行稿.md").exists():
+        return "旧版对照"
+    return "试写" if len(path.parts) > 3 else "选题与索引"
+
+
+def catalogue(files):
+    root = Path("02_作品")
+    index = root / "README.md"
+    if not root.exists():
+        return
+    marker = "<!-- generated: works -->"
+    if index.exists() and not index.read_text().startswith(marker):
+        raise ValueError("作品索引含人工正文，拒绝覆盖")
+    output = [marker, "# 作品总览", "",
+              "从[山下镇手记](风物志/山下镇手记.md)连读。下表按目录生成，分类不代表作者批准。"
+              "试读结论见[创作进度](../00_导航/创作进度.md)。", ""]
+    previous = None
+    for path in sorted(files):
+        if root not in path.parents or path == index:
+            continue
+        group = path.parts[1]
+        if group != previous:
+            output.extend([f"## {group}", ""])
+            previous = group
+        ref = path.relative_to(root).as_posix()
+        label = ref.split("/", 1)[-1][:-3].replace("[", "［").replace("]", "］")
+        link = ref.translate(str.maketrans({" ": "%20", "#": "%23", "(": "%28", ")": "%29", "%": "%25", "?": "%3F"}))
+        output.append(f"- {category(path)} · [{label}]({link})")
+    write(index, "\n".join(output) + "\n")
 
 
 def cases():
@@ -264,6 +330,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check")
     check.add_argument("--base")
+    check.add_argument("--verify", action="store_true", help="只核对，不写入")
     check.add_argument("--indexes-only", action="store_true")
     new = commands.add_parser("archive")
     new.add_argument("medium", choices=MEDIA)
@@ -294,7 +361,10 @@ def main():
         with archive_lock():
             archive(args, cases())
         return
+    global VERIFY
+    VERIFY = args.verify
     indexes(cases())
+    catalogue(md_files())
     if not args.indexes_only:
         renamed, touched = paths_from_diff(args.base) if args.base else ({}, set())
         if args.base:
