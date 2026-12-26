@@ -13,24 +13,20 @@
 | 会话开始 | `bash tools/start.sh` |
 | 完成修改 | `bash tools/push.sh -- 路径/文件.md 另一个文件.md` |
 
-交付脚本先保存指定文件（含删除），再在独立工作树中拉取和合并 `origin/main`，维护索引、引用和版本，按变更执行检查，最后推送并核验。正常回执即为交付完成。异常仅返回失败阶段，完整记录在 Git 目录的 `agent-start.log` 或 `agent-push.log`。冲突保留双方提交和现场。恢复后调用原入口。无参数时仅交付已有提交。路径相对仓库根目录，含空格时加引号，重命名时同时传旧路径和新路径。平台副本有修改时先调用启动脚本，再交付对应的 `skill/` 文件。交付工作树若因冲突保留，位置会随失败回执给出。同步由 Agent 按需调用，禁止后台或定时推送。只读任务跳过交付。
-
-运行环境需要 Git、Node.js 16+、Python 3.9+ 和带 `flock` 的 Bash。Windows 可用 WSL 执行两个入口，现有批处理仍支持拉取和同步。
+成功只回 `OK`。只读任务跳过交付。交付时逐个指定本次涉及的文件。重命名同时传旧、新路径，无参数时仅交付已有提交。两条命令均在前台运行，禁止后台或定时推送。
 
 ## 维护工具
 
-| 用途 | 命令 |
+优先按任务查阅[维护工具使用手册](tools/README.md)。手册包含环境准备、完整命令、实际路径示例、预期回执和失败后的恢复步骤。
+
+| 想完成的事 | 仓库里的例子 |
 |---|---|
-| 归档已判定的 badcase | `python3 tools/maintain.py archive 文本 人物塑造 动机误判 "案例标题" 原稿.md 复盘.md` |
-| 预存返修前的未提交原稿 | `python3 tools/maintain.py snapshot 文件.md` |
-| 上传指定原稿的恢复副本 | `python3 tools/recovery.py save 文件.md` |
-| 验证并恢复远端副本 | `python3 tools/recovery.py restore 备份编号 新文件.md` |
-| 查作者偏好、案例和世界书 | `python3 tools/context.py mm 三更 人物塑造` |
-| 批量登记和质检 | `python3 tools/media.py 素材目录 清单.json --aspect 9/16 --loudness --decode` |
+| 修改并交付三更角色页 | `bash tools/push.sh -- "01_世界/角色/三更.md"` |
+| 检索夜鹭的设定 | `python3 tools/context.py mm "Night Heron" --limit 3` |
+| 返修前为手记留底 | `python3 tools/maintain.py snapshot "/tmp/三更手记.md"` |
+| 检查夜鹭样音 | `python3 tools/media.py "/tmp/夜鹭样音.wav" "/tmp/夜鹭清单.json" --loudness --decode` |
 
-归档工具按给定类别分配编号，保存原稿字节并更新目录。续案沿用原编号，创作判断见[复盘规则](04_bad_case/00_规则.md)。文档检查按 Git 已识别的重命名修复相对链接，为制作规范已有版本头更新日期和次版本。检索别名维护在 `tools/context-aliases.json`，精简检索附原文位置，核心技能与创作哲学按原要求读取。媒体工具需要 FFmpeg，清单包含散列、重复指向和规格检查结果，传入 `--copy-to 归档目录` 可按内容散列分类复制，无需移动原素材。
-
-技能同步按上次共同内容比较 `skill/` 与 `.workbuddy/skills/`、`.claude/skills/`、`.agents/skills/`。CodeBuddy 继续直接链接 `skill/`。单边编辑传播到各入口。平台缺文件从现存版本补齐，删除由 `skill/` 发起。已知共同原文的无冲突编辑可合并。有冲突时保留各端原文，Git 目录下 `skill-sync/` 存有内容副本和冲突报告。处理时将各端同一文件改成选定或合并后的内容，再运行启动脚本。远端恢复分支继承仓库可见性。备份只上传明确指定的项目文件，恢复校验内容并保护同名文件。保存返回完整备份编号。三只猫共享[创作者之心](skill/原初/创作者之心.md)和[创作哲学与求证](skill/原初/创作哲学与求证.md)。
+三只猫共享[创作者之心](skill/原初/创作者之心.md)和[创作哲学与求证](skill/原初/创作哲学与求证.md)。案例分流、建案与续案见[复盘规则](04_bad_case/00_规则.md)。
 
 ## 目录速览
 
