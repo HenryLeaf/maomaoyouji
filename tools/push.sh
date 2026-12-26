@@ -1,83 +1,116 @@
 #!/usr/bin/env bash
-# One synchronous invocation per completed edit. Never overwrite remote history.
+# Publish scoped changes, then integrate and check them in a detached worktree.
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
-export GIT_TERMINAL_PROMPT=0 GIT_MERGE_AUTOEDIT=no
+if [[ ${1:-} == --help ]]; then
+    echo '用法 bash tools/push.sh -- 文件 [文件...]；无参数仅交付已有提交'
+    exit 0
+fi
+if (($#)); then
+    [[ $1 == -- ]] || { echo '请在文件参数前加 --' >&2; exit 2; }
+    shift
+    (($#)) || { echo '请指定文件路径' >&2; exit 2; }
+fi
+export GIT_TERMINAL_PROMPT=0 GIT_MERGE_AUTOEDIT=no GIT_LITERAL_PATHSPECS=1
 gitdir=$(git rev-parse --absolute-git-dir)
-log="$gitdir/agent-push.log"
 exec 9>"$gitdir/agent-push.lock"
-flock -n 9 || { echo 'BUSY' >&2; exit 1; }
-exec 3>&1 >>"$log" 2>&1
+flock -n 9 || { echo BUSY >&2; exit 1; }
+exec 3>&1 >>"$gitdir/agent-push.log" 2>&1
 stage=检查
-trap 'rc=$?; if ((rc)); then printf "失败 %s · %s · 详见 Git 目录 agent-push.log\n" "$stage" "$(git rev-parse --short HEAD)" >&3; fi' EXIT
-printf '\n%s\n' "$(date -u +%FT%TZ)"
-[[ $# == 0 ]]
-case "$(git symbolic-ref --quiet --short HEAD)" in
-    work|main) ;;
-    *) echo '仅支持 work 或 main'; exit 1 ;;
-esac
+workspace=
+finish() {
+    local rc=$?
+    if ((rc)); then
+        printf '失败 %s · 详见 Git 目录 agent-push.log\n' "$stage" >&3
+        if [[ -n $workspace ]]; then printf '保留交付工作树 %s\n' "$workspace" >&3; fi
+    fi
+}
+trap finish EXIT
+branch=$(git symbolic-ref --quiet --short HEAD)
+[[ $branch == work || $branch == main ]]
 for state in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply sequencer; do
     if [[ -e "$gitdir/$state" ]]; then stage="未完成 $state"; exit 1; fi
 done
-save_work() {
+remote_url=https://github.com/HenryLeaf/maomaoyouji.git
+[[ "$(git remote get-url origin)" == "$remote_url" && "$(git remote get-url --push --all origin)" == "$remote_url" ]]
+if (($#)); then
+    stage=保存指定文件
     if ! git diff --cached --quiet; then
-        # Preserve partial staging independently from the full worktree.
-        index=$(git write-tree)
-        checkpoint=$(git commit-tree "$index" -p HEAD -m "保存暂存区")
+        checkpoint=$(git commit-tree "$(git write-tree)" -p HEAD -m '保存暂存区')
         git update-ref "refs/agent-backups/index/$checkpoint" "$checkpoint"
     fi
-    git add -A
-    if ! git diff --cached --quiet; then
-        git commit -m "$1"
+    index=$(mktemp -d "$gitdir/scoped-index.XXXXXXXX")/index
+    before=$(git rev-parse HEAD)
+    export GIT_INDEX_FILE="$index"
+    git read-tree "$before"
+    for path in "$@"; do
+        # Exact file paths keep unrelated changes in the working tree.
+        [[ -n $path && $path != /* && ! -d $path ]] || { echo "请指定单个文件 $path"; exit 2; }
+        if [[ ! -f $path && ! -L $path ]]; then
+            [[ "$(git cat-file -t "$before:$path" 2>/dev/null)" == blob ]] || {
+                echo "找不到指定文件或路径指向目录 $path"; exit 2;
+            }
+        fi
+        git add -A -- "$path"
+    done
+    tree=$(git write-tree)
+    unset GIT_INDEX_FILE
+    if [[ $tree != "$(git rev-parse "$before^{tree}")" ]]; then
+        commit=$(git commit-tree "$tree" -p "$before" -m "保存指定修改 $(date -u +%FT%TZ)")
+        git update-ref "refs/heads/$branch" "$commit" "$before"
+        # Reconcile only the selected entries, leaving other staged files intact.
+        git reset -q "$commit" -- "$@"
     fi
-}
-stage=保存
-save_work "保存修改 $(date -u +%FT%TZ)"
-stage=同步技能
-node tools/sync-skills.mjs
-save_work "保存技能修改"
-stage=检查远端
-repo=https://github.com/HenryLeaf/maomaoyouji.git
-[[ "$(git remote get-url origin)" == "$repo" && "$(git remote get-url --push --all origin)" == "$repo" ]]
+    rm -- "$index"
+    rmdir -- "$(dirname -- "$index")"
+fi
+
+stage=拉取
+git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+remote=$(git rev-parse refs/remotes/origin/main)
+local_commit=$(git rev-parse HEAD)
+if [[ $local_commit == "$remote" && $# == 0 ]]; then
+    echo OK >&3
+    exit 0
+fi
+stage=准备交付工作树
+workspace=$(mktemp -d "$gitdir/delivery.XXXXXXXX")
+git worktree add --detach "$workspace" "$local_commit"
 for attempt in 1 2 3; do
-    stage=拉取
-    git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
-    remote=$(git rev-parse refs/remotes/origin/main)
     stage=合并
-    if ! git merge --no-edit --ff "$remote"; then
-        if [[ -f "$gitdir/MERGE_HEAD" ]]; then stage=合并冲突; fi
-        exit 1
-    fi
-    stage=同步技能
-    node tools/sync-skills.mjs
-    save_work "保存合并后的技能修改"
-    stage=维护文档
-    python3 tools/maintain.py check --base "$remote"
-    save_work "更新文档索引与引用"
-    stage=检查
-    if ! git diff --quiet "$remote" HEAD -- skill/ 01_世界/ tools/; then
-        PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/tests
-    fi
-    stage=工作区另有修改
-    [[ -z "$(git status --porcelain)" ]]
-    head=$(git rev-parse HEAD)
-    if [[ "$remote" != "$head" ]]; then
-        stage=推送
-        if ! git push origin "$head:refs/heads/main"; then
-            # Only retry when another writer has advanced main.
-            latest=$(git ls-remote --exit-code origin refs/heads/main)
-            [[ "${latest%%$'\t'*}" != "$remote" ]] || exit 1
-            continue
+    git -C "$workspace" merge --no-edit --ff "$remote"
+    (
+        cd -- "$workspace"
+        python3 tools/maintain.py check --base "$remote"
+        if ! git diff --quiet; then
+            git add -u
+            git commit -m '维护本次交付的索引和引用'
+        fi
+        if ! git diff --quiet "$remote" HEAD -- skill/ 01_世界/ tools/; then
+            PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/tests
+        fi
+    )
+    stage=更新本地提交
+    head=$(git -C "$workspace" rev-parse HEAD)
+    [[ "$(git rev-parse HEAD)" == "$local_commit" ]]
+    git merge --ff-only "$head"
+    local_commit=$head
+    stage=推送
+    if git push origin "$head:refs/heads/main"; then
+        stage=核验
+        latest=$(git ls-remote --exit-code origin refs/heads/main)
+        if [[ "${latest%%$'\t'*}" == "$head" ]]; then
+            git worktree remove "$workspace"
+            workspace=
+            echo OK >&3
+            exit 0
         fi
     fi
-    stage=核验
-    latest=$(git ls-remote --exit-code origin refs/heads/main)
-    if [[ "${latest%%$'\t'*}" == "$head" ]]; then
-        stage=工作区另有修改
-        [[ "$(git rev-parse HEAD)" == "$head" && -z "$(git status --porcelain)" ]]
-        echo OK >&3
-        exit 0
-    fi
+    stage=拉取并发提交
+    git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+    latest=$(git rev-parse refs/remotes/origin/main)
+    [[ $latest != "$remote" ]]
+    remote=$latest
 done
 stage=远端持续变化
 exit 1

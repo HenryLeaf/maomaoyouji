@@ -4,6 +4,8 @@ from contextlib import contextmanager
 from hashlib import sha256
 from collections import Counter
 from datetime import date
+from functools import lru_cache
+from html import unescape
 import os
 from pathlib import Path
 import re
@@ -26,11 +28,17 @@ def git(*args):
 
 
 def write(path, text):
-    if path.exists() and path.read_bytes() == text.encode():
+    return write_bytes(path, text.encode())
+
+
+def write_bytes(path, data):
+    if path.exists() and path.read_bytes() == data:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temporary:
-        temporary.write(text.encode())
+        temporary.write(data)
+        temporary.flush()
+        os.fsync(temporary.fileno())
     if path.exists():
         os.chmod(temporary.name, path.stat().st_mode & 0o777)
     os.replace(temporary.name, path)
@@ -109,9 +117,35 @@ def paths_from_diff(base):
 def local_target(href):
     value = href.removeprefix("<").removesuffix(">")
     target, anchor, fragment = value.partition("#")
-    if not target or target.startswith("/") or re.match(r"^[a-zA-Z][\w+.-]*:", target):
+    if (not target and not anchor) or target.startswith("/") or re.match(r"^[a-zA-Z][\w+.-]*:", target):
         return None
     return unquote(target), anchor + fragment
+
+
+@lru_cache(maxsize=None)
+def anchors(path):
+    explicit = set()
+    slugs = Counter()
+    used = set()
+    preceding = ""
+    for line, active in visible_lines(path.read_text()):
+        if not active:
+            preceding = ""
+            continue
+        explicit.update(re.findall(r"""<(?:a|\w+)\b[^>]*\bid=["']([^"']+)["']""", line, re.I))
+        heading = re.match(r"^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$", line)
+        text = heading[1] if heading else preceding if re.match(r"^ {0,3}(?:=+|-+)\s*$", line) else ""
+        if text:
+            text = LINK.sub(lambda match: match[0].split("](", 1)[0].lstrip("!["), text)
+            text = unescape(re.sub(r"<[^>]+>", "", text))
+            base = re.sub(r"[^\w\- ]", "", text.lower()).replace(" ", "-")
+            slug = base
+            while slug in used:
+                slugs[base] += 1
+                slug = f"{base}-{slugs[base]}"
+            used.add(slug)
+        preceding = line.strip()
+    return explicit | used
 
 
 def fix_links(files, renamed, repair):
@@ -130,19 +164,22 @@ def fix_links(files, renamed, repair):
                 if not parsed:
                     return match[0]
                 ref, fragment = parsed
-                old = Path(os.path.normpath(source.parent / ref))
-                current = path.parent / ref
+                old = Path(os.path.normpath(source.parent / ref)) if ref else source
+                current = path.parent / ref if ref else path
                 target = renamed.get(old, old)
-                if repair and old != target and (not current.exists() or current.resolve() == old.resolve()):
-                    current_ref = quote(os.path.relpath(target, path.parent), safe="/")
+                rewritten = None
+                if ref and repair and old != target and (not current.exists() or current.resolve() == old.resolve()):
+                    rewritten = target
+                elif ref and repair and source != path and not current.exists() and target.exists():
+                    rewritten = target
+                destination = rewritten or current
+                if destination.suffix.lower() == ".md":
+                    if not destination.is_file() or (fragment[1:] and unquote(fragment[1:]) not in anchors(destination)):
+                        errors.append(f"{path}:{number} {href}")
+                if rewritten:
+                    current_ref = quote(os.path.relpath(rewritten, path.parent), safe="/")
                     offset = match.start("href") - match.start()
                     return match[0][:offset] + current_ref + fragment + match[0][offset + len(href):]
-                if repair and source != path and not current.exists() and target.exists():
-                    current_ref = quote(os.path.relpath(target, path.parent), safe="/")
-                    offset = match.start("href") - match.start()
-                    return match[0][:offset] + current_ref + fragment + match[0][offset + len(href):]
-                if ref.lower().endswith(".md") and not current.is_file():
-                    errors.append(f"{path}:{number} {href}")
                 return match[0]
             if active:
                 # Inline code often records deliberately broken or historical examples.
@@ -197,24 +234,29 @@ def archive(args, found):
     source = args.original.read_bytes()
     draft = args.notes.read_text()
     prefix = MEDIA[args.medium] + "-" + date.today().strftime("%Y%m%d") + "-"
-    number = max((int(key.rsplit("-", 1)[1]) for key in found if key.startswith(prefix)), default=0) + 1
-    identifier = f"{prefix}{number:02d}"
     target = CASE_ROOT / args.medium / args.domain / (args.kind + ".md")
     existing = target.read_text().rstrip() if target.exists() else f"# {args.domain} · {args.kind}"
     digest = sha256(source).hexdigest()
-    marker = f"<!-- source-sha256: {digest} -->"
-    if marker in existing:
-        raise ValueError(f"该原稿已归档 {target}")
-    if args.original.resolve() == target.resolve():
-        raise ValueError("原稿与归档位置必须不同")
-    # Store exact bytes separately so newline and encoding are preserved.
-    snapshot = target.parent / "原稿" / (identifier + ".md")
-    snapshot.parent.mkdir(parents=True, exist_ok=True)
-    with snapshot.open("xb") as handle:
-        handle.write(source)
-    write(target, f"{existing}\n\n### {identifier} {args.title}\n\n{marker}\n"
-                  f"\n[原稿](原稿/{identifier}.md)\n\n{draft.rstrip()}\n")
+    operation = sha256((args.title + "\0" + digest).encode()).hexdigest()
+    marker = f"<!-- archive-operation: {operation} -->"
+    notes_marker = f"<!-- archive-notes: {sha256(draft.strip().encode()).hexdigest()} -->"
+    matches = list(re.finditer(r"^### (\S+) .*\n\n" + re.escape(marker) + r"$", existing, re.M))
+    snapshot = target.parent / "原稿" / (digest + ".md")
+    if args.original.resolve() == target.resolve() or (snapshot.exists() and snapshot.read_bytes() != source):
+        raise ValueError("原稿路径冲突")
+    write_bytes(snapshot, source)
+    if matches:
+        if not existing[matches[0].end():].lstrip().startswith(notes_marker):
+            raise ValueError(f"已存在案例 {matches[0][1]}，请把新复盘续记到原案 {target}")
+        indexes(cases())
+        print(matches[0][1])
+        return
+    number = max((int(key.rsplit("-", 1)[1]) for key in found if key.startswith(prefix)), default=0) + 1
+    identifier = f"{prefix}{number:02d}"
+    write(target, f"{existing}\n\n### {identifier} {args.title}\n\n{marker}\n{notes_marker}\n"
+                  f"\n[原稿](原稿/{digest}.md)\n\n{draft.rstrip()}\n")
     indexes(cases())
+    print(identifier)
 
 
 def main():
@@ -243,11 +285,9 @@ def main():
         directory = Path(git("rev-parse", "--absolute-git-dir").strip()) / "originals" / sha256(data).hexdigest()
         directory.mkdir(parents=True, exist_ok=True)
         copy = directory / original.name
-        if not copy.exists():
-            with copy.open("xb") as handle:
-                handle.write(data)
-        if copy.read_bytes() != data:
+        if copy.exists() and copy.read_bytes() != data:
             raise ValueError(f"快照与原稿不一致 {copy}")
+        write_bytes(copy, data)
         print(copy)
         return
     if args.command == "archive":

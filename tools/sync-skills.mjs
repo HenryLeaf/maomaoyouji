@@ -86,7 +86,8 @@ function synchronize() {
     const previous = legacy.map(record => record[key]).filter(Boolean);
     const common = old ?? (new Set(previous).size === 1 ? previous[0] : undefined);
     const variants = copies.filter((bytes, i) => {
-      if (!available[i]) return false;
+      // Platform directories are rebuildable. Only the canonical tree can request deletion.
+      if (!available[i] || (i !== 0 && bytes === undefined)) return false;
       const before = old ?? (i === 0 ? common : legacy[i - 1][key]);
       return hashes[i] !== (before ?? null) && (bytes !== undefined || before !== undefined);
     });

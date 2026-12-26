@@ -50,7 +50,10 @@ class Maintenance(unittest.TestCase):
         self.sync()
         agent.unlink()
         self.sync()
-        self.assertFalse(master.exists())
+        self.assertEqual(agent.read_text(), "one\n")
+        master.unlink()
+        self.sync()
+        self.assertFalse(agent.exists())
         master.write_text("restored\n")
         self.sync()
         self.assertEqual(agent.read_text(), "restored\n")
@@ -73,12 +76,18 @@ class Maintenance(unittest.TestCase):
         self.put("notes.txt", "记录作者原话\n")
         args = ("python3", "tools/maintain.py", "archive", "文本", "人物", "推断", "试稿",
                 "draft.md", "notes.txt")
-        self.run_command(*args)
-        self.run_command(*args, ok=False)
+        # Simulate a crash immediately after the bytes were stored.
+        from hashlib import sha256
+        self.put(f"04_bad_case/文本/人物/原稿/{sha256(raw).hexdigest()}.md", raw)
+        identifier = self.run_command(*args).stdout
+        self.assertEqual(self.run_command(*args).stdout, identifier)
         saved = list(self.root.glob("04_bad_case/文本/人物/原稿/*.md"))
         self.assertEqual([path.read_bytes() for path in saved], [raw])
         self.run_command("git", "add", "04_bad_case", "guide.md")
         self.run_command("python3", "tools/maintain.py", "check")
+        self.put("new name.md", "# New heading\n")
+        broken = self.run_command("python3", "tools/maintain.py", "check", ok=False)
+        self.assertIn("#intro", broken.stderr)
 
 
 if __name__ == "__main__":

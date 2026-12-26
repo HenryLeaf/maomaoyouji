@@ -25,6 +25,16 @@ def sections(path, text):
         yield heading, start, lines
 
 
+def query_groups(terms, aliases):
+    lookup = {word.casefold(): tuple(value.casefold() for value in group)
+              for group in aliases for word in group}
+    return list(dict.fromkeys(lookup.get(term, (term,)) for term in terms))
+
+
+def score(text, groups):
+    return sum(any(word in text for word in group) for group in groups)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("role", choices=["mm", "mm-dashi", "mm-voice"])
@@ -41,6 +51,8 @@ def main():
     terms = list(dict.fromkeys(term.strip().casefold() for term in args.terms if term.strip()))
     if not terms:
         parser.error("至少需要一个检索词")
+    aliases = json.loads(Path("tools/context-aliases.json").read_text())
+    groups = query_groups(terms, aliases)
     cache = Path(git("rev-parse", "--absolute-git-dir").strip()) / "context-index.json"
     try:
         previous = json.loads(cache.read_text())
@@ -65,12 +77,12 @@ def main():
         for heading, start, lines in record[1]:
             title = (str(path) + heading).casefold()
             combined = "\n".join(line for _, line in lines).casefold()
-            matched = sum(term in title or term in combined for term in terms)
+            matched = score(title + "\n" + combined, groups)
             if not matched:
                 continue
             selected = sorted(lines, key=lambda pair: (
-                -sum(term in pair[1].casefold() for term in terms), pair[0]))[:2]
-            hits.append((-(matched * 10 + weight + sum(term in title for term in terms)),
+                -score(pair[1].casefold(), groups), pair[0]))[:2]
+            hits.append((-(matched * 10 + weight + score(title, groups)),
                          str(path), start, heading, selected))
     write(cache, json.dumps(index, ensure_ascii=False))
     used = 0
