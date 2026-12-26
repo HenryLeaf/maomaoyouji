@@ -27,11 +27,20 @@ def git(*args):
     return subprocess.check_output(["git", *args]).decode("utf-8")
 
 
+VERIFY = False
+
+
 def write(path, text):
+    if VERIFY:
+        if not path.is_file() or path.read_bytes() != text.encode():
+            raise ValueError(f"索引或内容待更新 {path}")
+        return
     return write_bytes(path, text.encode())
 
 
 def write_bytes(path, data):
+    if path.is_symlink() or any(d.is_symlink() for d in path.parents):
+        raise ValueError(f"拒绝经符号链接写入 {path}")
     if path.exists() and path.read_bytes() == data:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -59,8 +68,92 @@ def visible_lines(text):
             yield line, fence is None
 
 
+def workspace_files():
+    # Include new drafts, never follow mirrors or deleted paths.
+    paths = git("ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    for name in sorted(set(paths.split("\0")) - {""}):
+        path = Path(name)
+        if not any(d.is_symlink() for d in path.parents) and not path.is_symlink() and path.is_file():
+            yield path
+
+
 def md_files():
-    return [Path(p) for p in git("ls-files", "-z", "--", "*.md").split("\0") if p and Path(p).is_file()]
+    tracked = set(git("ls-files", "-z", "--", "*.md").split("\0"))
+    return [p for p in workspace_files() if p.suffix.lower() == ".md"
+            and (str(p) in tracked or p.parts[0] in {"00_导航", "01_世界", "02_作品", "04_bad_case", "skill"})]
+
+
+def category(path):
+    if path.name == "README.md":
+        return "目录"
+    if path.parts[0] != "02_作品":
+        return path.parts[0]
+    if path.parts[1] != "风物志":
+        return path.parts[1]
+    if path.name == "山下镇手记.md":
+        return "篇章入口"
+    if "制作规范" in path.parts or "片段卡" in path.parts:
+        return path.parts[2]
+    if "候选" in path.parts:
+        return "候选另案"
+    if "下山路示范" in path.parts:
+        return "分镜示范"
+    if path.parent.name == "山下镇":
+        return "候选组稿"
+    if path.name == "剧本与分镜.md" and path.with_name("同行稿.md").exists():
+        return "旧版对照"
+    return "试写" if len(path.parts) > 3 else "选题与索引"
+
+
+# The six existing generated regions predate inline checksums.
+LEGACY_GENERATED = {
+    "650088f2c7e65ec3c8671ffc00d5cafc3981c563630c3d6c63e25547990688ed",
+    "630a1750be0d5eb7a8d13c085f563c5266daa65899bcd63693901fe7f440746b",
+    "7529ba22226ffcd6400138efc6e471151d6dbfd34debdd8828246a6ffad9ca72",
+    "4b52e000dc6566caa1f865a351cbce55a555a9c73239b8212b225da502808d8f",
+    "221b53ba5ca41c9414fa62a983e04b32e348f1b824271c1fd3cab629afda2ecd",
+    "9d890626a1373cd5b543909475545f653bc314fb0530f81636dd09a9ebaac863",
+}
+
+
+def generated_region(path, old, new):
+    if old == new:
+        return old
+    if old is not None and sha256(old.encode()).hexdigest() not in LEGACY_GENERATED:
+        payload, sep, checksum = old.rpartition("<!-- generated-sha256: ")
+        if not sep or checksum != sha256(payload.encode()).hexdigest() + " -->\n":
+            raise ValueError(f"生成区含未识别的修改，保留原文 {path}")
+        if payload == new:
+            return old
+    return new + "<!-- generated-sha256: " + sha256(new.encode()).hexdigest() + " -->\n"
+
+
+def catalogue(files):
+    root = Path("02_作品")
+    index = root / "README.md"
+    if not root.exists():
+        return
+    marker = "<!-- generated: works -->"
+    if index.exists() and not index.read_text().startswith(marker):
+        raise ValueError("作品索引含人工正文，拒绝覆盖")
+    output = [marker, "# 作品总览", "",
+              "从[山下镇手记](风物志/山下镇手记.md)连读。下表按目录生成，分类不代表作者批准。"
+              "试读结论见[创作进度](../00_导航/创作进度.md)。", ""]
+    previous = None
+    for path in sorted(files):
+        if root not in path.parents or path == index:
+            continue
+        group = path.parts[1]
+        if group != previous:
+            output.extend([f"## {group}", ""])
+            previous = group
+        ref = path.relative_to(root).as_posix()
+        label = ref.split("/", 1)[-1][:-3].replace("[", "［").replace("]", "］")
+        link = ref.translate(str.maketrans({" ": "%20", "#": "%23", "(": "%28", ")": "%29", "%": "%25", "?": "%3F"}))
+        output.append(f"- {category(path)} · [{label}]({link})")
+    generated = "\n".join(output) + "\n"
+    old = index.read_bytes().decode() if index.exists() else None
+    write(index, generated_region(index, old, generated))
 
 
 def cases():
@@ -82,8 +175,8 @@ def indexes(found):
     counts = Counter(path for path, _ in found.values())
     for folder in [CASE_ROOT, *(CASE_ROOT / medium for medium in MEDIA)]:
         index = folder / "00_索引.md"
-        parts = index.read_text().split(BEGIN)
-        if len(parts) > 2 or (len(parts) == 2 and parts[1].count(END) != 1):
+        parts = index.read_bytes().decode().split(BEGIN)
+        if len(parts) > 2 or END in parts[0] or (len(parts) == 2 and parts[1].count(END) != 1):
             raise ValueError(f"生成区标记错误 {index}")
         output = ["## 案例目录", "", "| 位置 | 记录数 |", "|---|---|"]
         for location in sorted(counts if folder != CASE_ROOT else (CASE_ROOT / m for m in MEDIA)):
@@ -95,9 +188,10 @@ def indexes(found):
             output.append(f"| [{name}]({quote(target.relative_to(folder).as_posix(), safe='/')}) | {count} |")
         if len(output) == 4:
             output.append("| 暂无记录 | 0 |")
-        output.extend(["", END])
-        tail = parts[1].split(END, 1)[1] if len(parts) == 2 else "\n"
-        write(index, parts[0].rstrip() + "\n\n" + BEGIN + "\n" + "\n".join(output) + tail)
+        old, tail = parts[1].split(END) if len(parts) == 2 else (None, "\n")
+        body = generated_region(index, old, "\n" + "\n".join(output) + "\n\n")
+        prefix = parts[0] if old is not None else parts[0] + "\n"
+        write(index, prefix + BEGIN + body + END + tail)
 
 
 def paths_from_diff(base):
@@ -175,6 +269,11 @@ def fix_links(files, renamed, repair):
                 destination = rewritten or current
                 if destination.suffix.lower() == ".md":
                     if not destination.is_file() or (fragment[1:] and unquote(fragment[1:]) not in anchors(destination)):
+                        errors.append(f"{path}:{number} {href}")
+                elif not destination.exists() or (ref.endswith("/") and not destination.is_dir()):
+                    if os.path.normpath(destination) not in {
+                        "03_素材/参考原图", "03_素材/视频生成库", "03_素材/方块猫动作动画"
+                    } or destination.exists():
                         errors.append(f"{path}:{number} {href}")
                 if rewritten:
                     current_ref = quote(os.path.relpath(rewritten, path.parent), safe="/")
@@ -264,6 +363,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check")
     check.add_argument("--base")
+    check.add_argument("--verify", action="store_true", help="只核对，不写入")
     check.add_argument("--indexes-only", action="store_true")
     new = commands.add_parser("archive")
     new.add_argument("medium", choices=MEDIA)
@@ -294,7 +394,10 @@ def main():
         with archive_lock():
             archive(args, cases())
         return
+    global VERIFY
+    VERIFY = args.verify
     indexes(cases())
+    catalogue(md_files())
     if not args.indexes_only:
         renamed, touched = paths_from_diff(args.base) if args.base else ({}, set())
         if args.base:
