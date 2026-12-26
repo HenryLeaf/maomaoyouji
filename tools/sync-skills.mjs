@@ -36,6 +36,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TARGETS = [
   { name: "WorkBuddy 桌面版", dir: ".workbuddy/skills", state: ".workbuddy/sync-state.json" },
   { name: "Claude Code", dir: ".claude/skills", state: ".claude/sync-state.json" },
+  { name: "通用 .agents（Agent Skills 标准）", dir: ".agents/skills", state: ".agents/sync-state.json" },
 ];
 
 const IGNORE_NAMES = new Set(["__pycache__", ".DS_Store", "Thumbs.db"]);
