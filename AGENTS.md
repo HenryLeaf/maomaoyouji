@@ -6,4 +6,4 @@
 node tools/sync-skills.mjs
 ```
 
-所有规则与说明都在 `README.md`（`skill/` 是唯一真源，与 `.workbuddy/skills/`、`.claude/skills/` **双向同步**；改完技能务必再执行一次同步）。
+所有规则与说明都在 `README.md`（`skill/` 是唯一真源，与 `.workbuddy/skills/`、`.claude/skills/`、`.agents/skills/` **双向同步**；改完技能务必再执行一次同步）。
