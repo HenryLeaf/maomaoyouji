@@ -39,6 +39,8 @@ def write(path, text):
 
 
 def write_bytes(path, data):
+    if path.is_symlink() or any(d.is_symlink() for d in path.parents):
+        raise ValueError(f"拒绝经符号链接写入 {path}")
     if path.exists() and path.read_bytes() == data:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -71,7 +73,7 @@ def workspace_files():
     paths = git("ls-files", "-z", "--cached", "--others", "--exclude-standard")
     for name in sorted(set(paths.split("\0")) - {""}):
         path = Path(name)
-        if path.is_file() and not path.is_symlink():
+        if not any(d.is_symlink() for d in path.parents) and not path.is_symlink() and path.is_file():
             yield path
 
 
@@ -241,6 +243,11 @@ def fix_links(files, renamed, repair):
                 destination = rewritten or current
                 if destination.suffix.lower() == ".md":
                     if not destination.is_file() or (fragment[1:] and unquote(fragment[1:]) not in anchors(destination)):
+                        errors.append(f"{path}:{number} {href}")
+                elif not destination.exists() or (ref.endswith("/") and not destination.is_dir()):
+                    if os.path.normpath(destination) not in {
+                        "03_素材/参考原图", "03_素材/视频生成库", "03_素材/方块猫动作动画"
+                    } or destination.exists():
                         errors.append(f"{path}:{number} {href}")
                 if rewritten:
                     current_ref = quote(os.path.relpath(rewritten, path.parent), safe="/")

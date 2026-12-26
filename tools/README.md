@@ -1,6 +1,6 @@
 # 维护工具使用手册
 
-所有命令从仓库根目录执行。需要 Git、Node.js 16+、Python 3.9+，以及 Bash 与 `flock`。Windows 推荐使用 WSL。媒体质检还需要 `ffprobe`，完整解码和响度检测需要 `ffmpeg`。发布及远端备份需要已有的 GitHub 访问权限。
+所有命令从仓库根目录执行。需要 Git、Node.js 16+、Python 3.9+，以及 Bash 与 `flock`。Windows 的拉取批处理依赖 WSL，请在 WSL 内配置上述依赖、Git 身份和 HTTPS 凭据，确认支持符号链接及大小写区分。媒体质检还需要 `ffprobe`，完整解码和响度检测需要 `ffmpeg`。发布及远端备份需要已有的 GitHub 访问权限。
 
 ## 按场景选命令
 
@@ -24,11 +24,18 @@
 ### 找回未交付的稿子
 
 - `python3 tools/vault.py status` 核对监视锁、最近检查和快照指针。异常看 Git 目录的 vault.log，重新运行启动命令。重要修改前可立即执行 `python3 tools/vault.py save`，返回快照提交号。
-- `git log --format="%h %ci" refs/agent-backups/workspace` 查历次变化。用 `python3 tools/vault.py restore 提交号 "01_世界/角色/三更.md" "/tmp/三更找回.md"` 恢复到尚不存在的文件，核对后再合并。符号链接恢复为链接目标的文字。
-- 本地快照按原始字节保存已跟踪文件与未忽略的新文件，共享相同 Git 对象，不修改暂存区，不自动删历史。只保存磁盘内容，无法覆盖未保存编辑、两次快照之间的丢失、暂停和磁盘故障。正在写入的多文件没有事务保证。快照含私有草稿，勿镜像推送整个 Git 目录。媒体、平台副本、忽略文件和跨机恢复另行管理。
-- `bash tools/check.sh` 核对索引、Markdown 文件链接与锚点、技能副本、快照状态、Git 连通性、空白错误和离线测试。失败看 Git 目录 agent-check.log。加基准号如 `bash tools/check.sh 5adcf0c` 同时核对创作内容。
-- `python3 tools/preserve.py HEAD` 对照当前提交和工作区。按非空原文行计重，忽略标题级别、Markdown 链接目的地和规范版本日期。新增归档与失败稿不抵扣缺失。创作目录删除非 Markdown 原件也会核对同目录树中是否仍有相同字节。不判断语义、先后次序、原地编辑的媒体和文件权限。原始字节以快照为准。
+- `python3 tools/vault.py log` 查本工作树快照。升级前历史仍可用 `git log refs/agent-backups/workspace` 找回。用 `python3 tools/vault.py restore 提交号 "01_世界/角色/三更.md" "/tmp/三更找回.md"` 恢复到尚不存在的文件，核对后再合并。符号链接恢复为链接目标的文字。
+- 本地快照按原始字节保存已跟踪文件与未忽略的新文件，共享相同 Git 对象，不修改暂存区，不自动删历史。另存暂存区各阶段。无法覆盖未保存编辑、两次快照之间的丢失、暂停和磁盘故障。正在写入的多文件没有事务保证。快照含私有草稿，勿镜像推送整个 Git 目录。媒体、平台副本、忽略文件和跨机恢复另行管理。
+- `bash tools/check.sh` 核对索引、Markdown 文件链接与锚点、技能副本、快照状态、Git 对象完整性、空白错误和离线测试。失败看 Git 目录 agent-check.log。加基准号如 `bash tools/check.sh 5adcf0c` 同时核对创作内容。
+- `python3 tools/preserve.py HEAD` 对照当前提交和工作区。严格模式检查创作目录非空行的内容、次数与顺序，保留链接和标题，仅规范更新行中的版本与日期归一化。非 Markdown 原件按字节比对。同一顶层目录内的纯移动按新增目标逐一抵扣。跨目录合并、拆分、链接改写都可能需人工核对。原初、创作对谈、作者偏好、原稿在严格模式要求字节一致，常规模式允许末尾追加。检查无法证明语义等价，也无法找回基准之前未保存的资料。
 
+### 恢复与故障处理
+
+- 运行 `git rev-parse --absolute-git-dir` 找到当前工作树的日志目录。监视每轮后等 300 秒，异常写 vault.log 后约 15 秒重试。锁已释放、心跳超过 360 秒或快照历史不连续时状态失败。网络或技能同步失败后单独核对 `python3 tools/vault.py status`。离线启动不拉取，联网后重新启动。在线拉取和交付要求 origin 为 `https://github.com/HenryLeaf/maomaoyouji.git`。
+- 每个工作树有独立的 vault.id 和私有引用。用 `python3 tools/vault.py restore-index 提交号 路径 新文件` 取正常暂存版。用 `python3 tools/vault.py export 提交号 /tmp/新目录` 导出整份。disk 为工作区，index/0 为正常暂存，冲突的 1、2、3 依次为基准、我方、对方。旧快照只有 disk。导出逐文件回读，成功才有 COMPLETE，未完成时保留现场并换新目录重试。链接按文本导出，权限仅保留可执行标志，不还原 Git 索引特殊标志。不能直接覆盖原仓库。
+- 发生同名、大小写、Unicode、目录与链接冲突时，先在仓库外另存并核对双方，再手工整理。被忽略的媒体须另外备份，不能靠 Git 找回。磁盘或 inode 不足时暂停写入，查 `df -h .` 和 `df -i .`，保留 Git 目录并扩容。指针或对象损坏时保留整份目录，查 `git fsck --full` 和 `git for-each-ref refs/agent-backups`，在新目录从已验证备份恢复。不要强制重置或清理对象。
+
+### 同步技能
 
 1. 从仓库根目录运行 `bash tools/start.sh`。看到 `OK` 后进入任务。查看技能同步计划时可用 `node tools/sync-skills.mjs --dry-run`。
 2. 编辑技能时，优先改 `skill/` 里的原文件。若修改发生在平台副本，先再跑一次启动脚本，核对回写到 `skill/` 的文件，然后按路径交付。
@@ -38,8 +45,9 @@
 
 ## 2. 修改后交付
 
-目录迁移用 `bash tools/push.sh --preserve -- 旧路径 新路径`。创作目录发生文件删除或移动时自动检查原文。只有已确认的有意删除或内容改写才能使用 `--reviewed-removal`，它与 `--preserve` 二选一，放在 `--include-pending` 前。推送前同步技能。未通过检查的提交保留在本地，查看日志及完整待推差异后再处理。
+目录迁移用 `bash tools/push.sh --preserve -- 旧路径 新路径`。每次交付均对照远端。常规检查拦截未匹配删除、清空、创作文件字节或有效行显著缩减、部分目录的原有行换序、核心原文改写、二进制及链接异常。它不能识别所有小改动。迁移时选严格模式。
 
+失败可能已创建本地提交。先执行 `git fetch origin main`、`git log origin/main..HEAD`、`git diff origin/main HEAD` 和 `git rev-parse HEAD`，另查回执所列工作树及其中的自动维护差异。若误删，找回后用 `--include-pending 完整提交号 -- 修复文件` 一起交付。只有确认有意改写且有授权时才可用 `bash tools/push.sh --reviewed 差异核对码 --pending 完整提交号`。核对码来自 agent-push.log，绑定检查时变更的路径和前后内容。改动后需重新核对。严格模式不能同时使用核对码。核对码是防误操作提示，不替代权限审核。
 
 假设本次只修改了三更角色页，而同一工作区还有别人的夜鹭草稿。先用 `git diff HEAD -- "01_世界/角色/三更.md"` 核对三更这份文件的改动，再按下表交付。指定路径会保存该文件**当前的工作区内容**，因此同一个文件里混有其他任务的改动时，先把各自改动放到独立工作树，再交付。
 
@@ -50,17 +58,17 @@
 | 只改三更角色页 | `bash tools/push.sh -- "01_世界/角色/三更.md"` | 这一份角色页。 |
 | 同一任务同时改了两份角色页 | `bash tools/push.sh -- "01_世界/角色/三更.md" "01_世界/角色/夜鹭.md"` | 这两份角色页。 |
 | 同一任务重命名了一个待审稿 | `bash tools/push.sh -- "02_作品/旧试稿.md" "02_作品/新试稿.md"` | 旧路径的删除和新路径的内容。两条路径换成本次实际路径。 |
-| 文件已保存为提交，只需重试远端交付 | `bash tools/push.sh` | 当前分支上待推送的提交。未提交的工作区修改需要再指定路径。 |
+| 文件已保存为提交，只需重试远端交付 | `bash tools/push.sh --pending 完整提交号` | 当前分支上待推送的提交。未提交的工作区修改需要再指定路径。 |
 
-交付支持 `work` 或 `main` 分支，向项目的 `origin/main` 推送。按路径交付遇到历史待推提交会停止。同一文件同时有已暂存和未暂存修改也会停止。核对后若确需合并交付，显式使用 `bash tools/push.sh --include-pending -- 文件`。无参数会交付所有待推提交，重试前也必须先核对。如果分支由不同任务共用，先查看 `git log --oneline origin/main..HEAD`，确认待推提交都在授权范围内。这里的 `origin/main` 是本地上次获取的远端记录。脚本先在本地保存指定文件，再用独立工作树合并远端提交、维护文档并按变更跑检查。交付还可能生成相关的索引、引用和版本更新。它会核验远端提交，成功只回 `OK`，收到后结束同步。只读任务跳过此步骤。
+交付支持 `work` 或 `main` 分支，向项目的 `origin/main` 推送。按路径交付遇到历史待推提交会停止。同一文件同时有已暂存和未暂存修改也会停止。核对后若确需合并交付，显式使用 `bash tools/push.sh --include-pending 完整提交号 -- 文件`。空参数、仅选项或提交号不符均拒绝交付，重试前也必须先核对。如果分支由不同任务共用，先查看 `git log --oneline origin/main..HEAD`，确认待推提交都在授权范围内。这里的 `origin/main` 是本地上次获取的远端记录。脚本先在本地保存指定文件，再用独立工作树合并远端提交、维护文档并按变更跑检查。交付还可能生成相关的索引、引用和版本更新。它会核验远端提交，成功只回 `OK`，收到后结束同步。只读任务跳过此步骤。
 
 | 回执或日志线索 | 处理实例 |
 |---|---|
 | `BUSY` | 等同仓库里正在运行的启动、归档或交付命令结束，再调用一次。 |
 | `失败 保存指定文件` | 核对是否从仓库根目录运行、路径是否对应单个文件。重命名时补上漏传的旧路径。 |
-| `失败 拉取`、`推送` 或 `核验` | 查看 Git 目录的 `agent-push.log`。连接或权限恢复后，如果日志显示修改已保存为提交，运行 `bash tools/push.sh` 重试。 |
+| `失败 拉取`、`推送` 或 `核验` | 查看 Git 目录的 `agent-push.log`。连接或权限恢复后，如果日志显示修改已保存为提交，运行 `bash tools/push.sh --pending 完整提交号` 重试。 |
 | `失败 合并` 并附工作树路径 | 先在回执给出的路径执行 `git -C "交付工作树路径" status --short`，查看冲突，再决定应保留或合并的内容。确认该工作树有进行中的合并后，按下方步骤恢复。 |
-| `失败 维护与检查` | 从日志定位报错。比如 `#某个标题` 已失效，先打开被引用的文档查到实际标题，修原工作区里的引用后，带该文件路径重试。 |
+| `失败 维护与检查` | 从日志定位报错。比如 `#某个标题` 已失效，先打开被引用的文档查到实际标题，修原工作区里的引用后，核对本地提交，再按上文合并修复文件重试。 |
 
 ### 实例：两端同时改了三更角色页
 
@@ -85,8 +93,13 @@
 
    ```bash
    git -C "$delivery" commit --no-edit &&
-     git merge --ff-only "$(git -C "$delivery" rev-parse HEAD)" &&
-     bash tools/push.sh
+     resolved=$(git -C "$delivery" rev-parse HEAD) &&
+     python3 tools/guard.py "$resolved" &&
+     git merge --ff-only --no-overwrite-ignore "$resolved"
+   git log origin/main..HEAD
+   git diff origin/main HEAD
+   git rev-parse HEAD
+   # 核对无误后另行执行 bash tools/push.sh --pending 完整提交号
    ```
 
 若快进被阻止，先检查原分支是否有新提交，或原工作区是否有重叠的未提交修改。保留双方文件，直至确认恢复并收到 `OK`。
@@ -143,9 +156,34 @@ python3 tools/recovery.py restore "$backup_id" "/tmp/恢复的等人原稿.md"
 
 保存会将指定文件写入独立的恢复分支并核验内容，只要保有备份编号和仓库访问权限，就能在新克隆中取回。恢复成功输出 `OK`，目标文件已存在时会报错并保留它。改用另一个文件名即可重试。恢复文件经核对后，再由 Agent 决定是否纳入作品交付。
 
+### 私有整库迁移
+
+在可信的独立磁盘上选择全新文件名。此包包含当前 HEAD 历史和当前工作树的快照历史，可能含私稿，不可公开。其他工作树、旧版引用、忽略素材、Git 目录里的独立原稿和平台冲突记录须另存。将包和记录的编号一起保管。
+
+```bash
+umask 077
+bundle=/mnt/backup/maomao-new.bundle
+test ! -e "$bundle" &&
+  snap=$(python3 tools/vault.py save) &&
+  ref=$(python3 tools/vault.py ref) &&
+  git bundle create "$bundle" HEAD "$ref" &&
+  git bundle verify "$bundle" &&
+  printf '%s\n' "$snap" "$ref"
+```
+
+在另一台机器设好同样的 bundle、ref、snap 变量，使用全新的目录。完成后核对 COMPLETE 与快照号，并与已知原件比对。
+
+```bash
+git clone "$bundle" /tmp/maomao-restore &&
+  cd /tmp/maomao-restore &&
+  git fetch "$bundle" "$ref:refs/recovered/vault" &&
+  git fsck --full &&
+  python3 tools/vault.py export "$snap" /tmp/maomao-export
+```
+
 ## 5. 检索创作资料
 
-默认查询供创作定位，优先返回篇章入口和作品正文。缓存按内容刷新，按角色控制范围，未截取的内容仍在原文。完整模式直接读取工作区，含未忽略新稿、旧稿、引用、代码、表格及素材文字清单，跨角色。每个命中行保留路径、行号及全文。
+默认查询供创作定位，优先匹配角色页、作品标题和世界书章节。可用 `--intent facts` 提高世界设定排名，work、research、case、voice、visual 分别提高作品、导航对谈、案例、声音技能和视觉技能排名。选对应角色再查该角色技能。偏好仅影响排序。缓存按内容刷新，按角色控制范围，未截取的内容仍在原文。完整模式直接读取工作区，含未忽略新稿、旧稿、引用、代码、表格及素材文字清单，跨角色。每个命中行保留路径、行号及全文。
 
 - `python3 tools/context.py mm 旧篓 --limit 1` 找当前另稿。
 - `python3 tools/context.py mm 旧篓 --count` 仅看覆盖和命中行数。加 `--all` 取代 `--count` 输出全部。多词按任一词命中、不分大小写，默认不改写查询，`--aliases` 才展开别名。

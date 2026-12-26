@@ -76,7 +76,7 @@ class Workspace(unittest.TestCase):
         self.assertNotIn('a.md', self.cmd('git', 'ls-tree', 'origin/main'))
         self.cmd('git', 'add', 'b.md')
         self.put('b.md', 'another version')
-        self.cmd('bash', 'tools/push.sh', '--include-pending', '--', 'b.md', ok=False)
+        self.cmd('bash', 'tools/push.sh', '--include-pending', self.cmd('git', 'rev-parse', 'HEAD'), '--', 'b.md', ok=False)
         self.assertEqual(self.cmd('git', 'show', ':b.md'), 'b')
 
     def test_scoped_delivery_and_mirrors(self):
@@ -105,3 +105,153 @@ class Workspace(unittest.TestCase):
         self.cmd('python3', 'tools/preserve.py', 'HEAD')
         self.put('01_世界/地理/新址.md', '删掉了一行')
         self.cmd('python3', 'tools/preserve.py', 'HEAD', ok=False)
+
+    def test_pending_requires_reviewed_tip(self):
+        self.put('local.md', '未发布')
+        self.cmd('git', 'add', 'local.md')
+        self.cmd('git', 'commit', '-qm', 'pending')
+        tip = self.cmd('git', 'rev-parse', 'HEAD')
+        for args in [[], ['--'], ['--preserve'], ['--reviewed-removal'],
+                     ['--include-pending', tip], ['--pending', 'HEAD'], ['--pending', '0'*40]]:
+            self.cmd('bash', 'tools/push.sh', *args, ok=False)
+        self.assertNotIn('local.md', self.cmd('git', 'ls-tree', 'origin/main'))
+        self.cmd('bash', 'tools/push.sh', '--pending', tip)
+        self.assertEqual(self.cmd('git', 'rev-parse', 'origin/main'), tip)
+
+    def test_empty_file_cannot_silently_ship(self):
+        path = '01_世界/地理/小镇.md'
+        self.put(path, '')
+        self.cmd('bash', 'tools/push.sh', '--', path, ok=False)
+        self.assertEqual(self.cmd('git', 'show', 'origin/main:' + path), '旧篓')
+        log = (self.root / '.git/agent-push.log').read_text()
+        token = log.split('需要核对本次变更 ')[1].split()[0]
+        tip = self.cmd('git', 'rev-parse', 'HEAD')
+        self.put(path, ' ')
+        self.cmd('python3', 'tools/preserve.py', 'origin/main', '--routine', '--reviewed', token, ok=False)
+        self.put(path, '恢复了内容\n')
+        self.cmd('bash', 'tools/push.sh', '--include-pending', tip, '--', path)
+        self.assertEqual(self.cmd('git', 'show', 'origin/main:' + path), '恢复了内容')
+
+    def test_preserve_order_links_core_and_duplicate(self):
+        main = '01_世界/地理/小镇.md'
+        text = '一\n二\n三\n[看](甲.md)\n'
+        self.put(main, text)
+        self.put('01_世界/乙.md', text)
+        core = self.put('00_导航/创作对谈_测试.md', '原话')
+        self.cmd('git', 'add', '.')
+        self.cmd('git', 'commit', '-qm', 'sources')
+        check = ['python3', 'tools/preserve.py', 'HEAD']
+        self.put(main, text.replace('甲', '乙'))
+        self.cmd(*check, ok=False)
+        self.put(main, text.replace('一\n二', '二\n一'))
+        self.cmd(*check, '--routine', ok=False)
+        self.put(main, '一')
+        self.cmd(*check, '--routine', ok=False)
+        self.put(main, text)
+        core.write_text('改写')
+        self.cmd(*check, '--routine', ok=False)
+        core.write_text('原话\n补充')
+        self.cmd(*check, '--routine')
+        self.cmd(*check, ok=False)
+        core.write_text('原话')
+        (self.root / main).rename(self.root / '01_世界/新.md')
+        (self.root / '01_世界/乙.md').unlink()
+        self.cmd(*check, ok=False)
+
+    def test_stages_export_exclusive_and_worktree_isolation(self):
+        self.put('draft', 'index')
+        self.cmd('git', 'add', 'draft')
+        self.put('draft', 'disk')
+        (self.root / 'shortcut').symlink_to('draft')
+        vault = ['python3', 'tools/vault.py']
+        first = self.cmd(*vault, 'save')
+        self.cmd(*vault, 'restore-index', first, 'draft', '../recovered')
+        self.assertEqual((self.root.parent / 'recovered').read_text(), 'index')
+        self.cmd(*vault, 'export', first, '../export')
+        self.cmd(*vault, 'export', first, '../export', ok=False)
+        copy = self.root.parent / 'export'
+        self.assertEqual((copy / 'COMPLETE').read_text().strip(), first)
+        self.assertEqual((copy / 'disk/draft').read_text(), 'disk')
+        self.assertEqual((copy / 'index/0/draft').read_text(), 'index')
+        self.assertFalse((copy / 'disk/shortcut').is_symlink())
+        self.assertEqual((copy / 'disk/shortcut').read_text(), 'draft')
+        self.cmd('git', 'worktree', 'add', '--detach', '../other', 'HEAD')
+        other_ref = self.cmd('bash', '-c', 'cd ../other && python3 tools/vault.py ref')
+        self.assertNotEqual(self.cmd(*vault, 'ref'), other_ref)
+
+    def test_preflight_blocks_local_media_and_path_aliases(self):
+        self.put('.gitignore', '*.wav\n')
+        self.put('声/猫.wav', 'incoming')
+        self.cmd('git', 'add', '-f', '声/猫.wav')
+        incoming = self.cmd('git', 'write-tree')
+        revision = self.cmd('git', 'commit-tree', incoming, '-p', 'HEAD', '-m', 'incoming')
+        self.cmd('git', 'restore', '--staged', '声/猫.wav')
+        local = self.put('声/猫.wav', 'local')
+        self.cmd('python3', 'tools/guard.py', revision, ok=False)
+        self.assertEqual(local.read_text(), 'local')
+        local.rename(local.with_suffix('.WAV'))
+        self.cmd('python3', 'tools/guard.py', revision, ok=False)
+        (self.root / '声').rename(self.root / '备')
+        (self.root / '声').symlink_to('备')
+        self.cmd('python3', 'tools/guard.py', revision, ok=False)
+        (self.root / '声').unlink()
+        self.cmd('python3', 'tools/guard.py', revision)
+
+    def test_missing_assets_and_paths(self):
+        path = '01_世界/地理/小镇.md'
+        for ref in ('missing.png', 'missing/', 'missing.csv'):
+            self.put(path, f'![缺失]({ref})')
+            self.cmd('python3', 'tools/maintain.py', 'check', '--verify', ok=False)
+        self.put('01_世界/地理/存在.csv', '内容')
+        self.put(path, '[资料](存在.csv)')
+        self.cmd('python3', 'tools/maintain.py', 'check', '--verify')
+
+    def test_rank_alias_and_long_lines(self):
+        self.put('01_世界/角色/夜鹭.md', '# 夜鹭\n' + '字'*400 + '独特线索')
+        self.put('02_作品/番外/夜鹭写作素材/习惯.md', '# 夜鹭\n另一份')
+        context = ['python3', 'tools/context.py', 'mm', '--limit', '1']
+        self.assertIn('01_世界/角色/夜鹭.md', self.cmd(*context, 'Night Heron'))
+        self.assertIn('番外', self.cmd(*context, '夜鹭', '--intent', 'work'))
+        self.assertIn('独特线索', self.cmd(*context, '独特线索'))
+
+    def test_offline_watch_survives_fetch_failure(self):
+        import signal
+        # Same URL as production, but prohibit every network protocol in this process.
+        self.cmd('git', 'remote', 'set-url', 'origin', 'https://github.com/HenryLeaf/maomaoyouji.git')
+        env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+        env.update(GIT_ALLOW_PROTOCOL='file', PYTHONDONTWRITEBYTECODE='1')
+        start = subprocess.Popen(['bash', 'tools/start.sh'], cwd=self.root, env=env,
+                                 start_new_session=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            start.communicate(timeout=30)
+            self.assertNotEqual(start.returncode, 0)
+            self.assertIn('transport', (self.root / '.git/agent-start.log').read_text())
+            self.cmd('python3', 'tools/vault.py', 'status')
+            self.put('new.md', '已离线')
+            self.cmd('python3', 'tools/vault.py', 'save')
+            self.cmd('python3', 'tools/vault.py', 'status')
+            self.assertEqual(self.cmd('bash', 'tools/start.sh', '--offline'), 'OK')
+        finally:
+            try:
+                os.killpg(start.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            start.wait(timeout=5)
+
+    def test_unmerged_index_recovery(self):
+        path = '01_世界/地理/小镇.md'
+        self.cmd('git', 'switch', '-qc', 'another')
+        self.put(path, '他方')
+        self.cmd('git', 'commit', '-qam', 'other')
+        self.cmd('git', 'switch', '-q', 'work')
+        self.put(path, '我方')
+        self.cmd('git', 'commit', '-qam', 'ours')
+        self.cmd('git', 'merge', 'another', ok=False)
+        original = self.cmd('git', 'ls-files', '--unmerged')
+        snap = self.cmd('python3', 'tools/vault.py', 'save')
+        self.cmd('python3', 'tools/vault.py', 'export', snap, '../dump')
+        target = self.root.parent / 'dump'
+        for stage, text in enumerate(['旧篓\n', '我方', '他方'], 1):
+            self.assertEqual((target / 'index' / str(stage) / path).read_text(), text)
+        self.assertEqual((target / 'disk' / path).read_bytes(), (self.root / path).read_bytes())
+        self.assertEqual(original, self.cmd('git', 'ls-files', '--unmerged'))
