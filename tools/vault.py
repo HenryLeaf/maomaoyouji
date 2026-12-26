@@ -17,15 +17,43 @@ def git(*args, data=None, env=None):
 
 
 def reference(directory):
-    path = directory / 'vault.id'
-    if not path.exists():
-        try:
-            with path.open('x') as out:
-                out.write(uuid.uuid4().hex)
-        except FileExistsError:
-            pass
-    identifier = uuid.UUID(path.read_text().strip()).hex
-    return 'refs/agent-backups/v2/' + identifier
+    prefix = 'refs/agent-backups/v2/'
+    with (directory / 'vault.identity.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        paths = [directory / name for name in ('vault.id', 'vault.id.backup')]
+        ids = {uuid.UUID(p.read_text().strip()).hex for p in paths if p.exists()}
+        stamp = directory / 'vault-v2.checked'
+        if not ids and stamp.exists():
+            last = stamp.read_text().split()[0]
+            refs = git('for-each-ref', '--contains', last, '--format=%(refname)', prefix)
+            ids = {uuid.UUID(r.removeprefix(prefix)).hex for r in refs.decode().splitlines()}
+            if len(ids) != 1:
+                raise ValueError('无法唯一识别快照历史，请核对私有引用')
+        if len(ids) > 1:
+            raise ValueError('快照身份副本不一致，保留现场')
+        identifier = next(iter(ids)) if ids else uuid.uuid4().hex
+        for path in paths:
+            if not path.exists():
+                write_bytes(path, identifier.encode())
+        return prefix + identifier
+
+
+def bundle(directory, ref, destination):
+    target = Path(destination).resolve()
+    if target.is_relative_to(Path.cwd().resolve()):
+        raise ValueError('私有备份必须放在仓库之外')
+    with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
+        output = Path(tmp) / 'backup.bundle'
+        with (directory / 'vault.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            oid = snapshot(directory, ref)
+            git('bundle', 'create', output, 'HEAD', ref)
+        git('bundle', 'verify', output)
+        if git('bundle', 'list-heads', output, ref).split()[0] != oid:
+            raise ValueError('快照校验失败')
+        output.chmod(0o600)
+        os.link(output, target)
+    print(oid.decode(), ref)
 
 
 def files():
@@ -128,7 +156,7 @@ def restore(action, params):
 
 
 def main():
-    counts = {'restore': 3, 'restore-index': 3, 'export': 2, 'save': 0,
+    counts = {'bundle': 1, 'restore': 3, 'restore-index': 3, 'export': 2, 'save': 0,
               'watch': 0, 'status': 0, 'ref': 0, 'log': 0}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=counts)
@@ -137,6 +165,8 @@ def main():
     if len(args.params) != counts[args.action]:
         parser.error('参数数量错误，详见 tools/README.md')
     directory = Path(os.fsdecode(git('rev-parse', '--absolute-git-dir').strip()))
+    if args.action == "bundle":
+        return bundle(directory, reference(directory), args.params[0])
     if args.params:
         return restore(args.action, args.params)
     ref = reference(directory)

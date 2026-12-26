@@ -32,7 +32,7 @@ def ordered(old, new):
 
 def previous(base):
     rev = subprocess.check_output(['git', 'rev-parse', '--verify', '--end-of-options',
-                                   base + '^{commit}']).strip()
+                                   base + '^{tree}']).strip()
     rows = subprocess.check_output(['git', 'ls-tree', '-rz', rev]).split(b'\0')
     with subprocess.Popen(['git', 'cat-file', '--batch'], stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE) as proc:
@@ -91,14 +91,19 @@ def reason(path, before, after, strict):
             return '既有行次序变化'
 
 
-def check(base, strict=True, approval=None):
+def check(base, strict=True, approval=None, staged=False):
     source = dict(previous(base))
     old = {p: data for p, (_, data) in source.items()}
-    new = {p: p.read_bytes() for p in workspace_files()}
-    links = {Path(os.fsdecode(name)) for name in subprocess.check_output(
-        ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard']).split(b'\0') if name}
-    links = {p for p in links if not any(d.is_symlink() for d in p.parents) and p.is_symlink()}
-    new.update({p: os.fsencode(os.readlink(p)) for p in links})
+    if staged:
+        index = dict(previous(subprocess.check_output(['git', 'write-tree']).decode().strip()))
+        new = {p: data for p, (_, data) in index.items()}
+        links = {p for p, (link, _) in index.items() if link}
+    else:
+        new = {p: p.read_bytes() for p in workspace_files()}
+        links = {Path(os.fsdecode(name)) for name in subprocess.check_output(
+            ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard']).split(b'\0') if name}
+        links = {p for p in links if not any(d.is_symlink() for d in p.parents) and p.is_symlink()}
+        new.update({p: os.fsencode(os.readlink(p)) for p in links})
     # A move consumes exactly one new destination, within the same collection.
     additions = Counter((p.parts[0], sha256(data).digest()) for p, data in new.items() if p not in old and p not in links)
     changes = []
@@ -142,5 +147,6 @@ if __name__ == '__main__':
     parser.add_argument('base')
     parser.add_argument('--routine', action='store_true')
     parser.add_argument('--reviewed')
+    parser.add_argument('--staged', action='store_true')
     args = parser.parse_args()
-    check(args.base, not args.routine, args.reviewed)
+    check(args.base, not args.routine, args.reviewed, args.staged)

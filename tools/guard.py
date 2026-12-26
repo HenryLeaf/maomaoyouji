@@ -14,7 +14,8 @@ def key(name):
     return unicodedata.normalize('NFC', name).casefold()
 
 
-def preflight(target):
+def preflight(target, allowed=()):
+    allowed = {os.fsencode(item) for item in allowed}
     revision = git('rev-parse', '--verify', '--end-of-options', target + '^{commit}').strip()
     tree = git('ls-tree', '-rz', '--name-only', revision).split(b'\0')
     known = set(git('ls-files', '-z').split(b'\0'))
@@ -42,10 +43,10 @@ def preflight(target):
                 if identity[1]:
                     if path.is_symlink() or not path.is_dir():
                         raise SystemExit(f'目录被占用 {path}')
-                elif raw not in known or (path.is_dir() and not path.is_symlink()):
+                elif (raw not in known and raw not in allowed) or (path.is_dir() and not path.is_symlink()):
                     raise SystemExit(f'本地原件或目录与远端同名 {path}')
             parent = path
 
 
 if __name__ == '__main__':
-    preflight(sys.argv[1])
+    preflight(sys.argv[1], sys.argv[2:])

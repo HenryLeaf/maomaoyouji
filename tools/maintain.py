@@ -105,6 +105,29 @@ def category(path):
     return "试写" if len(path.parts) > 3 else "选题与索引"
 
 
+# The six existing generated regions predate inline checksums.
+LEGACY_GENERATED = {
+    "650088f2c7e65ec3c8671ffc00d5cafc3981c563630c3d6c63e25547990688ed",
+    "630a1750be0d5eb7a8d13c085f563c5266daa65899bcd63693901fe7f440746b",
+    "7529ba22226ffcd6400138efc6e471151d6dbfd34debdd8828246a6ffad9ca72",
+    "4b52e000dc6566caa1f865a351cbce55a555a9c73239b8212b225da502808d8f",
+    "221b53ba5ca41c9414fa62a983e04b32e348f1b824271c1fd3cab629afda2ecd",
+    "9d890626a1373cd5b543909475545f653bc314fb0530f81636dd09a9ebaac863",
+}
+
+
+def generated_region(path, old, new):
+    if old == new:
+        return old
+    if old is not None and sha256(old.encode()).hexdigest() not in LEGACY_GENERATED:
+        payload, sep, checksum = old.rpartition("<!-- generated-sha256: ")
+        if not sep or checksum != sha256(payload.encode()).hexdigest() + " -->\n":
+            raise ValueError(f"生成区含未识别的修改，保留原文 {path}")
+        if payload == new:
+            return old
+    return new + "<!-- generated-sha256: " + sha256(new.encode()).hexdigest() + " -->\n"
+
+
 def catalogue(files):
     root = Path("02_作品")
     index = root / "README.md"
@@ -128,7 +151,9 @@ def catalogue(files):
         label = ref.split("/", 1)[-1][:-3].replace("[", "［").replace("]", "］")
         link = ref.translate(str.maketrans({" ": "%20", "#": "%23", "(": "%28", ")": "%29", "%": "%25", "?": "%3F"}))
         output.append(f"- {category(path)} · [{label}]({link})")
-    write(index, "\n".join(output) + "\n")
+    generated = "\n".join(output) + "\n"
+    old = index.read_bytes().decode() if index.exists() else None
+    write(index, generated_region(index, old, generated))
 
 
 def cases():
@@ -150,8 +175,8 @@ def indexes(found):
     counts = Counter(path for path, _ in found.values())
     for folder in [CASE_ROOT, *(CASE_ROOT / medium for medium in MEDIA)]:
         index = folder / "00_索引.md"
-        parts = index.read_text().split(BEGIN)
-        if len(parts) > 2 or (len(parts) == 2 and parts[1].count(END) != 1):
+        parts = index.read_bytes().decode().split(BEGIN)
+        if len(parts) > 2 or END in parts[0] or (len(parts) == 2 and parts[1].count(END) != 1):
             raise ValueError(f"生成区标记错误 {index}")
         output = ["## 案例目录", "", "| 位置 | 记录数 |", "|---|---|"]
         for location in sorted(counts if folder != CASE_ROOT else (CASE_ROOT / m for m in MEDIA)):
@@ -163,9 +188,10 @@ def indexes(found):
             output.append(f"| [{name}]({quote(target.relative_to(folder).as_posix(), safe='/')}) | {count} |")
         if len(output) == 4:
             output.append("| 暂无记录 | 0 |")
-        output.extend(["", END])
-        tail = parts[1].split(END, 1)[1] if len(parts) == 2 else "\n"
-        write(index, parts[0].rstrip() + "\n\n" + BEGIN + "\n" + "\n".join(output) + tail)
+        old, tail = parts[1].split(END) if len(parts) == 2 else (None, "\n")
+        body = generated_region(index, old, "\n" + "\n".join(output) + "\n\n")
+        prefix = parts[0] if old is not None else parts[0] + "\n"
+        write(index, prefix + BEGIN + body + END + tail)
 
 
 def paths_from_diff(base):

@@ -47,7 +47,9 @@
 
 目录迁移用 `bash tools/push.sh --preserve -- 旧路径 新路径`。每次交付均对照远端。常规检查拦截未匹配删除、清空、创作文件字节或有效行显著缩减、部分目录的原有行换序、核心原文改写、二进制及链接异常。它不能识别所有小改动。迁移时选严格模式。
 
-失败可能已创建本地提交。先执行 `git fetch origin main`、`git log origin/main..HEAD`、`git diff origin/main HEAD` 和 `git rev-parse HEAD`，另查回执所列工作树及其中的自动维护差异。若误删，找回后用 `--include-pending 完整提交号 -- 修复文件` 一起交付。只有确认有意改写且有授权时才可用 `bash tools/push.sh --reviewed 差异核对码 --pending 完整提交号`。核对码来自 agent-push.log，绑定检查时变更的路径和前后内容。改动后需重新核对。严格模式不能同时使用核对码。核对码是防误操作提示，不替代权限审核。
+候选稿先在隔离工作树合并和检查。检查失败时，原分支和原暂存区保留原状。修好后从原目录按文件重试。禁止将失败工作树的提交合回主分支，否则私稿可能进入历史。确需改写且有授权时，核对 agent-push.log 中的差异核对码和隔离工作树内容，再用 `bash tools/push.sh --reviewed 差异核对码 -- 文件`。严格模式与核对码互斥。
+
+若已通过检查但网络交付失败，先运行 `git fetch origin main`、`git log -p origin/main..HEAD` 和 `git rev-parse HEAD`。只有逐个确认所有中间版本都能公开给仓库读者，才能用 `--pending 完整提交号`。已有待推提交时禁止夹带新修改。失败后保留的隔离工作树可用 `git worktree list` 定位。
 
 假设本次只修改了三更角色页，而同一工作区还有别人的夜鹭草稿。先用 `git diff HEAD -- "01_世界/角色/三更.md"` 核对三更这份文件的改动，再按下表交付。指定路径会保存该文件**当前的工作区内容**，因此同一个文件里混有其他任务的改动时，先把各自改动放到独立工作树，再交付。
 
@@ -60,7 +62,7 @@
 | 同一任务重命名了一个待审稿 | `bash tools/push.sh -- "02_作品/旧试稿.md" "02_作品/新试稿.md"` | 旧路径的删除和新路径的内容。两条路径换成本次实际路径。 |
 | 文件已保存为提交，只需重试远端交付 | `bash tools/push.sh --pending 完整提交号` | 当前分支上待推送的提交。未提交的工作区修改需要再指定路径。 |
 
-交付支持 `work` 或 `main` 分支，向项目的 `origin/main` 推送。按路径交付遇到历史待推提交会停止。同一文件同时有已暂存和未暂存修改也会停止。核对后若确需合并交付，显式使用 `bash tools/push.sh --include-pending 完整提交号 -- 文件`。空参数、仅选项或提交号不符均拒绝交付，重试前也必须先核对。如果分支由不同任务共用，先查看 `git log --oneline origin/main..HEAD`，确认待推提交都在授权范围内。这里的 `origin/main` 是本地上次获取的远端记录。脚本先在本地保存指定文件，再用独立工作树合并远端提交、维护文档并按变更跑检查。交付还可能生成相关的索引、引用和版本更新。它会核验远端提交，成功只回 `OK`，收到后结束同步。只读任务跳过此步骤。
+交付支持 `work` 或 `main` 分支，向项目的 `origin/main` 推送。按路径交付遇到历史待推提交会停止。同一文件同时有已暂存和未暂存修改也会停止。交付每次会拉取远端，合并后自动维护并检查生成内容。推送时使用检查后的文件树。它会核验远端提交，成功只回 `OK`，收到后结束同步。只读任务跳过此步骤。
 
 | 回执或日志线索 | 处理实例 |
 |---|---|
@@ -68,43 +70,15 @@
 | `失败 保存指定文件` | 核对是否从仓库根目录运行、路径是否对应单个文件。重命名时补上漏传的旧路径。 |
 | `失败 拉取`、`推送` 或 `核验` | 查看 Git 目录的 `agent-push.log`。连接或权限恢复后，如果日志显示修改已保存为提交，运行 `bash tools/push.sh --pending 完整提交号` 重试。 |
 | `失败 合并` 并附工作树路径 | 先在回执给出的路径执行 `git -C "交付工作树路径" status --short`，查看冲突，再决定应保留或合并的内容。确认该工作树有进行中的合并后，按下方步骤恢复。 |
-| `失败 维护与检查` | 从日志定位报错。比如 `#某个标题` 已失效，先打开被引用的文档查到实际标题，修原工作区里的引用后，核对本地提交，再按上文合并修复文件重试。 |
+| `失败 维护与检查` | 从日志定位报错。比如 `#某个标题` 已失效，先打开被引用的文档查到实际标题，修原工作区里的引用后再按文件重试。 |
 
-### 实例：两端同时改了三更角色页
+### 两端同时改了三更角色页
 
-假设回执显示 `失败 合并`，并给出一条以 `delivery.` 开头的工作树路径。从原仓库根目录开始。
+用 `git -C "交付工作树路径" status --short` 定位冲突，再从隔离工作树提取双方版本到仓库外的新文件。确认已保存本地快照，在干净的新工作树从最新 origin/main 开始，逐个合并获准交付的文件后按路径提交。保留原工作树和冲突现场，直到远端内容核对完成。
 
-1. 把回执里的完整路径填入 `delivery`。运行 `status`，确认冲突文件，再检查是否确有未完成的合并。
+### 自检和生成区
 
-   ```bash
-   delivery='/回执给出的完整工作树路径'
-   git -C "$delivery" status --short
-   git -C "$delivery" rev-parse --verify MERGE_HEAD
-   ```
-
-2. 若上一步确认是合并冲突，编辑**交付工作树里**的文件。假设冲突只有三更角色页，核对双方改动后按下面提交。若还有其他冲突文件，逐个处理并加入暂存。若 `MERGE_HEAD` 不存在，根据日志追查原错误。
-
-   ```bash
-   git -C "$delivery" add -- "01_世界/角色/三更.md"
-   git -C "$delivery" diff --name-only --diff-filter=U
-   ```
-
-3. 第二条命令没有输出时，完成合并并接回当前分支。用 `&&` 确保中途失败就停止，保留两边工作树。
-
-   ```bash
-   git -C "$delivery" commit --no-edit &&
-     resolved=$(git -C "$delivery" rev-parse HEAD) &&
-     python3 tools/guard.py "$resolved" &&
-     git merge --ff-only --no-overwrite-ignore "$resolved"
-   git log origin/main..HEAD
-   git diff origin/main HEAD
-   git rev-parse HEAD
-   # 核对无误后另行执行 bash tools/push.sh --pending 完整提交号
-   ```
-
-若快进被阻止，先检查原分支是否有新提交，或原工作区是否有重叠的未提交修改。保留双方文件，直至确认恢复并收到 `OK`。
-
-需要人工排查时，用 `git rev-parse --absolute-git-dir` 找到日志目录。它可能因工作树而与仓库根目录下的 `.git` 文件不同。
+`bash tools/check.sh` 独立检查暂存区与工作区。仅检查暂存内容可用 `python3 tools/preserve.py HEAD --staged --routine`。作品总览全文和案例索引标记内的内容按校验值保护。旧版六个生成区在首次更新时自动添加校验值。检测到手写内容时先另存并核对，再把心得移入独立文档，案例索引可写在生成区外。
 
 ## 3. 返修留底与 badcase 归档
 
@@ -158,18 +132,9 @@ python3 tools/recovery.py restore "$backup_id" "/tmp/恢复的等人原稿.md"
 
 ### 私有整库迁移
 
-在可信的独立磁盘上选择全新文件名。此包包含当前 HEAD 历史和当前工作树的快照历史，可能含私稿，不可公开。其他工作树、旧版引用、忽略素材、Git 目录里的独立原稿和平台冲突记录须另存。将包和记录的编号一起保管。
+运行 `python3 tools/vault.py bundle /mnt/backup/maomao-new.bundle`，选仓库外可信独立磁盘上的新文件名。命令自动保存并核验，输出快照号 snap 和引用 ref。把这两个值与包一起保管，勿公开私稿。包只包含 HEAD 和本工作树的快照历史。忽略素材、旧版私有引用、独立原稿、其他工作树和平台冲突记录需另存。定期用下方命令在新目录演练恢复。
 
-```bash
-umask 077
-bundle=/mnt/backup/maomao-new.bundle
-test ! -e "$bundle" &&
-  snap=$(python3 tools/vault.py save) &&
-  ref=$(python3 tools/vault.py ref) &&
-  git bundle create "$bundle" HEAD "$ref" &&
-  git bundle verify "$bundle" &&
-  printf '%s\n' "$snap" "$ref"
-```
+每个工作树的 vault.id 与 vault.id.backup 互为副本。两份都缺失时按最近成功心跳寻找唯一引用。有歧义会停止，先用 `git for-each-ref refs/agent-backups/v2` 核对历史。若全部身份记录和心跳都丢失，仍可按旧引用导出，不能保证自动关联。
 
 在另一台机器设好同样的 bundle、ref、snap 变量，使用全新的目录。完成后核对 COMPLETE 与快照号，并与已知原件比对。
 

@@ -255,3 +255,79 @@ class Workspace(unittest.TestCase):
             self.assertEqual((target / 'index' / str(stage) / path).read_text(), text)
         self.assertEqual((target / 'disk' / path).read_bytes(), (self.root / path).read_bytes())
         self.assertEqual(original, self.cmd('git', 'ls-files', '--unmerged'))
+
+    def test_rejected_draft_never_reaches_origin(self):
+        path = '01_世界/地理/小镇.md'
+        before = self.cmd('git', 'rev-parse', 'HEAD')
+        self.put(path, '')
+        self.put('private.md', 'private')
+        self.cmd('bash', 'tools/push.sh', '--', path, 'private.md', ok=False)
+        self.assertEqual(before, self.cmd('git', 'rev-parse', 'HEAD'))
+        self.put(path, '旧篓\n')
+        self.put('public.md', 'public')
+        self.cmd('bash', 'tools/push.sh', '--', 'public.md')
+        self.assertFalse(self.cmd('git', '--git-dir', str(self.origin), 'log', '--all',
+                                  '--format=%H', '--', 'private.md'))
+        self.assertEqual(self.cmd('git', 'show', 'origin/main:public.md'), 'public')
+
+    def test_generated_edits_are_not_discarded(self):
+        self.put('02_作品/风物志/山下镇手记.md', '# 入口')
+        self.put('00_导航/创作进度.md', '# 进度')
+        self.cmd('python3', 'tools/maintain.py', 'check')
+        for name in ['02_作品/README.md', '04_bad_case/文本/00_索引.md']:
+            index = self.root / name
+            original = index.read_text()
+            for extra in ['## 珍贵心得', '- 试写 · [心得](心得.md)', '一段原话']:
+                edited = original.replace('## ', extra + '\n## ', 1)
+                index.write_text(edited)
+                self.cmd('python3', 'tools/maintain.py', 'check', ok=False)
+                self.assertEqual(index.read_text(), edited)
+            index.write_text(original)
+
+    def test_staged_erasure_hidden_by_disk(self):
+        path = '01_世界/地理/小镇.md'
+        self.put(path, '')
+        self.cmd('git', 'add', path)
+        self.put(path, '旧篓\n')
+        self.cmd('bash', 'tools/check.sh', ok=False)
+        self.assertIn('内容清空', (self.root / '.git/agent-check.log').read_text())
+
+    def test_identity_and_private_bundle(self):
+        v = ['python3', 'tools/vault.py']
+        self.put('draft', 'staged')
+        self.cmd('git', 'add', 'draft')
+        self.put('draft', 'disk')
+        snap = self.cmd(*v, 'save')
+        ref = self.cmd(*v, 'ref')
+        (self.root / '.git/vault.id').unlink()
+        self.assertEqual(ref, self.cmd(*v, 'ref'))
+        self.assertIn(snap, self.cmd(*v, 'log'))
+        (self.root / '.git/vault-v2.checked').write_text(snap + ' 0')
+        for name in ['vault.id', 'vault.id.backup']:
+            (self.root / '.git' / name).unlink()
+        self.assertEqual(ref, self.cmd(*v, 'ref'))
+        self.cmd(*v, 'bundle', '../private.bundle')
+        self.cmd(*v, 'bundle', '../private.bundle', ok=False)
+        self.cmd('git', 'clone', '-q', '../private.bundle', '../restored')
+        self.cmd('git', '-C', '../restored', 'fetch', '../private.bundle', ref + ':refs/recovered/test')
+        self.cmd('bash', '-c', 'cd ../restored && python3 tools/vault.py export refs/recovered/test ../dump')
+        dest = self.root.parent / 'dump'
+        self.assertEqual((dest / 'disk/draft').read_text(), 'disk')
+        self.assertEqual((dest / 'index/0/draft').read_text(), 'staged')
+
+    def test_remote_advance_with_new_catalogue_and_unrelated_stage(self):
+        self.cmd('git', 'clone', '-qb', 'main', str(self.origin), '../peer')
+        (self.root.parent / 'peer/remote.md').write_text('remote')
+        self.cmd('git', '-C', '../peer', 'add', 'remote.md')
+        self.cmd('git', '-C', '../peer', 'commit', '-qm', 'peer')
+        self.cmd('git', '-C', '../peer', 'push', 'origin', 'main')
+        self.put('private.md', 'private')
+        self.cmd('git', 'add', 'private.md')
+        paths = ['02_作品/风物志/山下镇手记.md', '00_导航/创作进度.md']
+        for path in paths:
+            self.put(path, '# 入口\n')
+        self.cmd('bash', 'tools/push.sh', '--', *paths)
+        self.assertEqual((self.root / 'remote.md').read_text(), 'remote')
+        self.assertTrue((self.root / '02_作品/README.md').is_file())
+        self.assertEqual(self.cmd('git', 'diff', '--cached', '--name-only'), 'private.md')
+        self.assertEqual(self.cmd('git', 'diff', '--name-only'), '')

@@ -60,6 +60,11 @@ elif [[ -n $(git rev-list -1 origin/main..HEAD) ]]; then
     exit 1
 fi
 local_commit=$before
+candidate=$before
+if [[ -n $pending && $# -gt 0 && -n $(git rev-list -1 origin/main..HEAD) ]]; then
+    echo '待推历史与新修改不可合并交付，请先独立核对待推历史' >&3
+    exit 1
+fi
 if (($#)); then
     stage=保存指定文件
     for path in "$@"; do
@@ -96,10 +101,7 @@ if (($#)); then
         commit=$(git commit-tree "$tree" -p "$before" -m "保存指定修改 $(date -u +%FT%TZ)")
         [[ "$(git symbolic-ref --quiet --short HEAD)" == "$branch" &&
            "$(git write-tree)" == "$original_index" ]] || { echo '分支或暂存区已变化' >&3; exit 1; }
-        git update-ref "refs/heads/$branch" "$commit" "$before"
-        local_commit=$commit
-        # Reconcile only the selected entries, leaving other staged files intact.
-        git --literal-pathspecs reset -q "$commit" -- "$@"
+        candidate=$commit
     fi
     rm -- "$index"
     rmdir -- "$(dirname -- "$index")"
@@ -116,7 +118,7 @@ if [[ $local_commit == "$remote" && $# == 0 ]]; then
 fi
 stage=准备交付工作树
 workspace=$(mktemp -d "$gitdir/delivery.XXXXXXXX")
-git worktree add --detach "$workspace" "$local_commit"
+git worktree add --detach "$workspace" "$candidate"
 for attempt in 1 2 3; do
     stage=合并
     git -C "$workspace" merge --no-overwrite-ignore --no-edit --ff "$remote"
@@ -124,7 +126,8 @@ for attempt in 1 2 3; do
     (
         cd -- "$workspace"
         python3 tools/maintain.py check --base "$remote"
-        if ! git diff --quiet; then
+        if [[ -f 02_作品/README.md ]]; then git add -- 02_作品/README.md; fi
+        if ! git diff --quiet HEAD; then
             git add -u
             git commit -m '维护本次交付的索引和引用'
         fi
@@ -134,14 +137,46 @@ for attempt in 1 2 3; do
         if ! git diff --quiet "$remote" HEAD; then
             PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/tests
         fi
+        git diff --exit-code HEAD
+        [[ -z $(git status --porcelain) ]]
     )
     stage=更新本地提交
-    head=$(git -C "$workspace" rev-parse HEAD)
+    checked=$(git -C "$workspace" rev-parse HEAD)
+    # Only publish the checked tree. The disposable candidate is never a parent.
+    if [[ $candidate == "$before" ]]; then
+        head=$checked
+    else
+        git merge-base --is-ancestor "$before" "$remote"
+        head=$(git commit-tree "$(git rev-parse "$checked^{tree}")" -p "$remote" -m "交付已核验修改 $(date -u +%FT%TZ)")
+    fi
     [[ "$(git rev-parse HEAD)" == "$local_commit" ]]
     [[ $(git symbolic-ref --quiet --short HEAD) == "$branch" ]]
-    python3 tools/guard.py "$head"
-    git merge --ff-only --no-overwrite-ignore "$head"
+    python3 tools/guard.py "$head" "$@"
+    if (($#)); then
+        [[ "$(git write-tree)" == "$original_index" ]] || exit 1
+        # Rebuild from disk so new, removed and tracked files receive identical checks.
+        verify_index=$(mktemp -d "$gitdir/verify-index.XXXXXXXX")/index
+        (
+            export GIT_INDEX_FILE="$verify_index"
+            git read-tree "$before"
+            git --literal-pathspecs add -A -- "$@"
+            [[ $(git write-tree) == "$tree" ]] || { echo '交付期间文件已变化' >&3; exit 1; }
+        )
+        rm -- "$verify_index"
+        rmdir -- "$(dirname -- "$verify_index")"
+        git --literal-pathspecs restore --staged --source="$candidate" -- "$@"
+        if ! git read-tree -m -u "$candidate" "$head"; then
+            git --literal-pathspecs restore --staged --source="$original_index" -- "$@"
+            exit 1
+        fi
+        git update-ref "refs/heads/$branch" "$head" "$before"
+    else
+        git merge --ff-only --no-overwrite-ignore "$head"
+    fi
     local_commit=$head
+    candidate=$head
+    git -C "$workspace" switch --detach "$head"
+    set --
     stage=技能同步
     node tools/sync-skills.mjs
     if [[ -n $(git status --porcelain -- skill/) ]] && ! git diff --quiet "$remote" HEAD -- skill/; then
