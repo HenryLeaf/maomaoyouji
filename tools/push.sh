@@ -11,7 +11,7 @@ if (($#)); then
     shift
     (($#)) || { echo '请指定文件路径' >&2; exit 2; }
 fi
-export GIT_TERMINAL_PROMPT=0 GIT_MERGE_AUTOEDIT=no GIT_LITERAL_PATHSPECS=1
+export GIT_TERMINAL_PROMPT=0 GIT_MERGE_AUTOEDIT=no
 gitdir=$(git rev-parse --absolute-git-dir)
 exec 9>"$gitdir/agent-push.lock"
 flock -n 9 || { echo BUSY >&2; exit 1; }
@@ -51,7 +51,7 @@ if (($#)); then
                 echo "找不到指定文件或路径指向目录 $path"; exit 2;
             }
         fi
-        git add -A -- "$path"
+        git --literal-pathspecs add -A -- "$path"
     done
     tree=$(git write-tree)
     unset GIT_INDEX_FILE
@@ -59,7 +59,7 @@ if (($#)); then
         commit=$(git commit-tree "$tree" -p "$before" -m "保存指定修改 $(date -u +%FT%TZ)")
         git update-ref "refs/heads/$branch" "$commit" "$before"
         # Reconcile only the selected entries, leaving other staged files intact.
-        git reset -q "$commit" -- "$@"
+        git --literal-pathspecs reset -q "$commit" -- "$@"
     fi
     rm -- "$index"
     rmdir -- "$(dirname -- "$index")"
@@ -79,6 +79,7 @@ git worktree add --detach "$workspace" "$local_commit"
 for attempt in 1 2 3; do
     stage=合并
     git -C "$workspace" merge --no-edit --ff "$remote"
+    stage=维护与检查
     (
         cd -- "$workspace"
         python3 tools/maintain.py check --base "$remote"
