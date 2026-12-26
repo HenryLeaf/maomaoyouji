@@ -1,9 +1,5 @@
 # AGENTS.md
 
-请先完整阅读仓库根目录的 **`README.md`**，然后执行一次技能双向同步：
+先读 [README.md](README.md)，在仓库根目录执行 `bash tools/start.sh`。完成修改后执行 `bash tools/push.sh`。成功回执为 `OK`。
 
-```bash
-node tools/sync-skills.mjs
-```
-
-所有规则与说明都在 `README.md`（`skill/` 是唯一真源，与 `.workbuddy/skills/`、`.claude/skills/`、`.agents/skills/` **双向同步**；改完技能务必再执行一次同步）。
+机械维护优先调用脚本。创作规则和各岗位入口见 README。

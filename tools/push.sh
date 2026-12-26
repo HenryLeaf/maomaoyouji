@@ -19,17 +19,28 @@ esac
 for state in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply sequencer; do
     if [[ -e "$gitdir/$state" ]]; then stage="未完成 $state"; exit 1; fi
 done
+save_work() {
+    if ! git diff --cached --quiet; then
+        # Preserve partial staging independently from the full worktree.
+        index=$(git write-tree)
+        checkpoint=$(git commit-tree "$index" -p HEAD -m "保存暂存区")
+        git update-ref "refs/agent-backups/index/$checkpoint" "$checkpoint"
+    fi
+    git add -A
+    if ! git diff --cached --quiet; then
+        git commit -m "$1"
+    fi
+}
 stage=保存
-git add -A
-if ! git diff --cached --quiet; then
-    git commit -m "保存修改 $(date -u +%FT%TZ)"
-fi
+save_work "保存修改 $(date -u +%FT%TZ)"
+stage=同步技能
+node tools/sync-skills.mjs
+save_work "保存技能修改"
 stage=检查远端
 repo=https://github.com/HenryLeaf/maomaoyouji.git
 [[ "$(git remote get-url origin)" == "$repo" && "$(git remote get-url --push --all origin)" == "$repo" ]]
 for attempt in 1 2 3; do
     stage=拉取
-    before=$(git rev-parse HEAD)
     git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
     remote=$(git rev-parse refs/remotes/origin/main)
     stage=合并
@@ -38,8 +49,14 @@ for attempt in 1 2 3; do
         exit 1
     fi
     stage=同步技能
-    if ! git diff --quiet "$before" HEAD -- skill/ tools/sync-skills.mjs; then
-        node tools/sync-skills.mjs
+    node tools/sync-skills.mjs
+    save_work "保存合并后的技能修改"
+    stage=维护文档
+    python3 tools/maintain.py check --base "$remote"
+    save_work "更新文档索引与引用"
+    stage=检查
+    if ! git diff --quiet "$remote" HEAD -- skill/ 01_世界/ tools/; then
+        PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tools/tests
     fi
     stage=工作区另有修改
     [[ -z "$(git status --porcelain)" ]]

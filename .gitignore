@@ -67,3 +67,7 @@ _备份/
 !/03_素材/角色/世界书/豆豆.png
 !/03_素材/角色/世界书/聪聪.png
 !/03_素材/角色/世界书/岸岸.png
+
+# Python maintenance cache
+__pycache__/
+*.pyc

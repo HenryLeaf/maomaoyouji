@@ -4,102 +4,38 @@
 
 ---
 
-## 🤖 所有平台 Agent 的启动步骤（必读）
+## Agent 工作入口
 
-**无论你是哪个平台（WorkBuddy / Claude Code / CodeBuddy / Codex / Cursor / Gemini CLI / GitHub Copilot 等），进入本仓库修改项目前，先完成以下步骤：**
+在仓库根目录执行以下命令。日常维护由确定性脚本完成，脚本内部零模型调用。两条命令均在前台执行，成功只回 `OK`。
 
-**第 1 步：读完本 README。** 各平台会自动读取的入口文件（`AGENTS.md`、`CLAUDE.md`、`GEMINI.md`、`.github/copilot-instructions.md`）都指向这里。
-
-**第 2 步：在仓库根目录执行一次技能双向同步：**
-
-```bash
-node tools/sync-skills.mjs
-```
-
-- 只预览、不落盘：`node tools/sync-skills.mjs --dry-run`
-- Windows 也可双击 `tools\sync-skills.bat`
-- 输出「两边已一致」或列出变更都属正常；有变更时脚本已自动改好，直接继续工作即可
-- **运行环境**：Node.js 16+，只用内置模块，无第三方依赖，Windows / macOS / Linux 通用
-
-执行完同步后，以 `skill/` 为唯一真源继续工作。**改动了 `skill/` 或任一平台入口副本后，必须再执行一次同步。**
-
----
-
-## 每次修改完成后，Agent 主动推送（必做）
-
-在仓库根目录执行一次，等这一条命令返回。
-
-```bash
-bash tools/push.sh
-```
-
-- **成功只回 `OK`。** 脚本已核验 GitHub `main` 与本地提交一致。Agent 到此结束同步，不再查询状态、读日志、轮询或单独汇报推送。只读任务不调用。禁止后台监视、定时推送及启动时检查推送进程。
-- **先保存，先拉后推。** 脚本在 `work` 或 `main` 上将全部未忽略的改动保存为本地提交，再拉取并合并 `origin/main`，必要时同步技能，最后正常推送并核验。远端并发更新时脚本内部最多尝试三轮。不要把密钥、临时文件或无关改动放进待提交范围。
-- **异常才介入。** 失败返回非零状态，详情留在 Git 目录的 `agent-push.log`。`BUSY` 表示已有调用在运行。断网或推送失败时保留本地提交，恢复后再调用。冲突时保留双方提交和现场，先解决冲突并完成合并，再调用同一脚本。禁止强推或丢弃修改。未收到 `OK` 不算完成。
-
----
-
-## 🔁 技能同步是「双向」的（重点）
-
-不是单向把 `skill/` 拷贝到各平台，而是 **`skill/` 与各平台入口互为真身、双向同步**：
-
-- 三只猫共享[原初 · 创作者之心](skill/原初/创作者之心.md)与[创作哲学与求证](skill/原初/创作哲学与求证.md)。共享文档随技能同步，不单独注册为技能。
-- **唯一真源**：`skill/原初/`、`skill/mm/`、`skill/mm-dashi/`、`skill/mm-voice/`（git 跟踪）。
-- **各平台加载入口**（真实目录副本，不用软链 / 联接）：
-  - WorkBuddy 桌面版：`.workbuddy/skills/`
-  - Claude Code：`.claude/skills/`
-  - 通用 `.agents`（Agent Skills 标准）：`.agents/skills/`
-  - CodeBuddy / CLI：`.codebuddy/skills/`（入库的符号链接，直接指向 `skill/`，**不参与同步**）
-- **双向流动**：
-  - `skill/` 有新增 / 修改 / 删除 → 自动同步到所有平台入口；
-  - **任一平台入口**里新增 / 修改 / 删除了文件 → 先**回写 `skill/`**，再自动分发到其他平台入口；
-  - 一次执行会自动多轮收敛，直到 `skill/` 与所有入口完全一致。
-
-**同步规则**（脚本内写死，无需人工确认）：
-
-| 情况 | 行为 |
+| 时机 | 命令 |
 |---|---|
-| 任意一边新增文件 | 自动复制到另一边 |
-| 两边都有、内容不同 | 修改时间（mtime）较新的一方覆盖较旧的一方 |
-| 两边都改过、mtime 完全相同 | 强制以 `skill/` 为准，并报告冲突 |
-| 一边删除、另一边自上次同步后未改 | 同步删除 |
-| 两边内容一致 | 无动作 |
+| 会话开始 | `bash tools/start.sh` |
+| 完成修改 | `bash tools/push.sh` |
 
-**必须在这些时候执行同步**：
+交付脚本先保存本地工作，再拉取和合并 `origin/main`，维护索引、引用和版本，按变更执行检查，最后推送并核验。正常回执即为交付完成。异常仅返回失败阶段，完整记录在 Git 目录的 `agent-start.log` 或 `agent-push.log`。冲突保留双方提交和现场。恢复后调用原入口。同步由 Agent 按需调用，禁止后台或定时推送。只读任务跳过交付。
 
-1. **每个会话 / 每个平台 Agent 开始工作时**（启动步骤第 2 步）；
-2. 修改了 `skill/` 下任何文件之后；
-3. 修改了 `.workbuddy/skills/`、`.claude/skills/` 或 `.agents/skills/` 下任何文件之后；
-4. `git pull` 之后（`skill/` 可能更新；`拉取最新代码.bat` 已内置自动同步）；
-5. 发现副本与 `skill/` 不一致时（先 `--dry-run` 看一眼再执行）。
+运行环境需要 Git、Node.js 16+、Python 3.9+ 和带 `flock` 的 Bash。Windows 可用 WSL 执行两个入口，现有批处理仍支持拉取和同步。
 
-**注意**：
+## 维护工具
 
-- 不要手动复制 / 删除入口副本目录；只用同步脚本。
-- `.workbuddy/`、`.claude/`、`.agents/` 是本地环境目录，已在 `.gitignore` 忽略：**不要提交，也不要删**（删了对应平台的技能会消失）。
-- 同步状态记录在 `.workbuddy/sync-state.json`、`.claude/sync-state.json`、`.agents/sync-state.json`（记住上次同步的哈希，用于判断新增 / 删除），同样不入库。
-- **新增平台入口**：在 `tools/sync-skills.mjs` 顶部的 `TARGETS` 数组加一行 `{ name, dir, state }` 即可，规则自动生效。
-
----
-
-## 各平台自动读取的入口文件
-
-| 平台 | 入口文件 |
+| 用途 | 命令 |
 |---|---|
-| WorkBuddy、Codex、Cursor 等通用 | `AGENTS.md` → 指向本 README |
-| Claude Code | `CLAUDE.md`（导入本 README） |
-| Gemini CLI | `GEMINI.md` → 指向本 README |
-| GitHub Copilot | `.github/copilot-instructions.md` → 指向本 README |
-| CodeBuddy / CLI | `.codebuddy/skills/` 软链 + `AGENTS.md` |
+| 归档已判定的 badcase | `python3 tools/maintain.py archive 文本 人物塑造 动机误判 "案例标题" 原稿.md 复盘.md` |
+| 预存返修前的未提交原稿 | `python3 tools/maintain.py snapshot 文件.md` |
+| 查作者偏好、案例和世界书 | `python3 tools/context.py mm 三更 人物塑造` |
+| 批量登记和质检 | `python3 tools/media.py 素材目录 清单.json --aspect 9/16 --loudness --decode` |
 
----
+归档工具按给定类别分配编号，保存原稿字节并更新目录。续案沿用原编号，创作判断见[复盘规则](04_bad_case/00_规则.md)。文档检查按 Git 已识别的重命名修复相对链接，为制作规范已有版本头更新日期和次版本。精简检索附原文位置，核心技能与创作哲学按原要求读取。媒体工具需要 FFmpeg，清单包含散列、重复指向和规格检查结果，传入 `--copy-to 归档目录` 可按内容散列分类复制，无需移动原素材。
+
+技能同步按上次共同内容比较 `skill/` 与 `.workbuddy/skills/`、`.claude/skills/`、`.agents/skills/`。CodeBuddy 继续直接链接 `skill/`。单边变更传播到各入口，已知共同原文的无冲突编辑可合并。有冲突时保留各端原文，Git 目录下 `skill-sync/` 存有内容副本和冲突报告。处理时将各端同一文件改成选定或合并后的内容，再运行启动脚本。三只猫共享[创作者之心](skill/原初/创作者之心.md)和[创作哲学与求证](skill/原初/创作哲学与求证.md)。
 
 ## 目录速览
 
 | 路径 | 内容 |
 |---|---|
 | `skill/` | 技能真源：`mm/`（世界观、审稿口径）、`mm-dashi/`（电影级生图 / 视频流程）、`mm-voice/`（声音创作与审听） |
-| `tools/` | 维护脚本：`sync-skills.mjs`（技能双向同步） |
+| `tools/` | 启动、交付、检索与资料维护脚本 |
 | [00_导航](00_导航/项目总览.md) | [对象索引](00_导航/对象索引.md)、[创作进度](00_导航/创作进度.md)、文档职责与规划 |
 | [01_世界](01_世界/) | 世界书、风物志、彩蛋、角色和地理档案 |
 | [02_作品](02_作品/) | 故事主线、风物志短视频、番外 |
@@ -109,7 +45,7 @@ bash tools/push.sh
 
 ## 工作口径
 
-- 成片规范与维护约定：`02_作品/风物志/制作规范/00_总纲与维护约定.md`（改文档后按约定更新头部版本号和日期）。
+- 成片规范与维护约定：`02_作品/风物志/制作规范/00_总纲与维护约定.md`（交付时自动维护已有版本和日期）。
 - 世界观与设定：`01_世界/`（以 Markdown 原文为准，另有 `02_作品/风物志/` 系列 md 为工作稿）。
 - 做生图 / 视频 / 剧本 / 审稿前，先打开相关技能的入口。剧本与审稿用 `skill/mm/SKILL.md`，视觉制作与分镜用 `skill/mm-dashi/SKILL.md`，声线、音效、环境声、配乐与混音用 `skill/mm-voice/SKILL.md`。按入口读取当前阶段对应的章节与必读引用。
 - **生成前先看 bad case。** 创作、返修或审核前查 `04_bad_case/00_索引.md` 和文本、图片、音频或视频相关案例，先避开已确认的缺陷。重试前按 `04_bad_case/00_规则.md` 分流，缺陷建案或续记，探索、取舍、需求变化和技术重试在原任务留痕。跨案例复盘查共同根因，用陌生场景验证假设。
