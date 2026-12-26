@@ -199,6 +199,7 @@ def main():
         except BlockingIOError:
             return
         stamp.unlink(missing_ok=True)
+    job = None
     while True:
         try:
             with (directory / 'vault.lock').open('a') as lock:
@@ -209,6 +210,8 @@ def main():
             if not watching:
                 print(commit.decode())
                 return
+            if (directory / 'safety.target').exists() and (job is None or job.poll() is not None):
+                job = subprocess.Popen(['python3', 'tools/safety.py', 'due'])
             time.sleep(300)
         except (OSError, ValueError, subprocess.CalledProcessError):
             if not watching:

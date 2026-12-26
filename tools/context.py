@@ -1,28 +1,26 @@
 """从当前工作区定位有出处的资料。仅检索原文。"""
 import argparse
-from hashlib import sha256
+from knowledge import TOPICS, sources, label
 import json
 from pathlib import Path
 import re
 
-from maintain import CASE_ROOT, git, md_files, visible_lines, write, workspace_files, category
+from maintain import CASE_ROOT, visible_lines, workspace_files, category
 
 
 def sections(path, text):
-    heading, start, lines = path.stem, 1, []
+    heading, start, lines = None, 1, []
     for number, (line, visible) in enumerate(visible_lines(text), 1):
         if not visible:
             continue
-        if line.startswith("## 存稿全文"):
-            break
         if re.match(r"^#{1,6} ", line):
-            if lines:
-                yield heading, start, lines
+            if lines or heading:
+                yield heading or path.stem, start, lines
             heading, start, lines = line.lstrip("# ").strip(), number, []
         elif line.strip() and not line.startswith(("<!--", "<a id=", "|---")):
             lines.append((number, line.strip()))
-    if lines:
-        yield heading, start, lines
+    if lines or heading:
+        yield heading or path.stem, start, lines
 
 
 def query_groups(terms, aliases):
@@ -108,6 +106,7 @@ def main():
     parser.add_argument("terms", nargs="+", help="人物、地点、作品或主题，可混合使用")
     parser.add_argument("--intent", choices=["auto", *INTENTS], default="auto",
                         help="定位模式优先资料类别，不过滤全库结果")
+    parser.add_argument("--related", action="store_true", help="补充同题来源和反例")
     parser.add_argument("--limit", type=int, default=6)
     parser.add_argument("--chars", type=int, default=2400)
     parser.add_argument("--all", action="store_true", help="全库逐行精确检索，不扩展别名")
@@ -126,50 +125,82 @@ def main():
         exact = [term.casefold() for term in args.terms if term]
         exhaustive(query_groups(exact, aliases if args.aliases else []), args.count)
         return
+    intent = args.intent
+    terms_text = ' '.join(terms)
+    topics = [r for r in TOPICS if any(key in terms_text for key in r[2].split('|'))]
+    if intent == 'auto' and any(k in terms_text for k in ('失败', '反例', 'bad case', 'badcase')):
+        intent = 'case'
+    if intent == 'auto' and any(r[1] == args.role for r in topics):
+        intent = {'mm-voice': 'voice', 'mm-dashi': 'visual'}.get(args.role, 'auto')
     groups = query_groups(terms, aliases)
-    cache = Path(git("rev-parse", "--absolute-git-dir").strip()) / "context-index.json"
-    try:
-        previous = json.loads(cache.read_text())
-    except (OSError, ValueError):
-        previous = {}
-    if not isinstance(previous, dict):
-        previous = {}
-    index = {}
+    if len(terms) == 1 and len(terms_text) > 5 and not args.all:
+        keywords = [w for group in aliases for w in group if w.casefold() in terms_text]
+        keywords += [k for r in topics for k in r[2].split('|') if k in terms_text]
+        if keywords and terms_text not in (w.casefold() for w in keywords):
+            groups += [g for g in query_groups([w.casefold() for w in keywords], aliases) if g not in groups]
+    linked = {name for r in topics for name in sources(r)} if args.related else set()
+    selected_role = {'voice': 'mm-voice', 'visual': 'mm-dashi'}.get(intent, args.role)
+    primary = {r[3] for r in topics if r[1] == selected_role}
     hits = []
-    for path in md_files():
-        if path.parts[0] not in {"00_导航", "01_世界", "02_作品", str(CASE_ROOT), "skill"}:
+    for path in workspace_files():
+        if path.suffix.lower() != '.md' or path.parts[0] not in {
+                '00_导航', '01_世界', '02_作品', '03_素材', str(CASE_ROOT), 'skill'}:
             continue
-        if path.parts[0] == "skill" and path.parts[1] not in {args.role, "原初"}:
+        if path.parts[0] == 'skill' and path.parts[1] not in {selected_role, '原初'}:
             continue
-        if "原稿" in path.parts:
+        if '原稿' in path.parts:
             continue
-        content = path.read_bytes()
-        digest = sha256(content).hexdigest()
-        record = previous.get(str(path))
-        if not isinstance(record, list) or len(record) != 2 or record[0] != digest or not isinstance(record[1], list):
-            record = [digest, list(sections(path, content.decode()))]
-        index[str(path)] = record
-        for heading, start, lines in record[1]:
+        name = str(path)
+        try:
+            content = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        if name not in linked and not score((name + content).casefold(), groups):
+            continue
+        for heading, start, lines in sections(path, content):
             title = (str(path) + heading).casefold()
             combined = "\n".join(line for _, line in lines).casefold()
             matched = score(title + "\n" + combined, groups)
-            if not matched:
+            if not matched and name not in linked:
                 continue
             selected = sorted(lines, key=lambda pair: (
                 -score(pair[1].casefold(), groups), pair[0]))[:2]
-            weight = priority(path, heading.casefold(), groups, args.intent)
-            hits.append((-(matched * 20 + weight + score(title, groups)),
-                         str(path), start, heading, selected))
-    if index != previous:
-        try:
-            write(cache, json.dumps(index, ensure_ascii=False))
-        except OSError:
-            pass  # An unavailable cache must not prevent retrieval.
-    used = 0
-    count = 0
-    for _, path, start, heading, selected in sorted(hits):
-        entry = f"{path}:{start} · {category(Path(path))} · {heading}\n" + "\n".join(
-            f"  {number} {excerpt(line, groups)}" for number, line in selected)
+            weight = priority(path, heading.casefold(), groups, intent)
+            source = label(path)
+            negative = source == '反例与复盘'
+            if negative and intent != 'case':
+                weight -= 24
+            if name in primary and intent in ('auto', 'visual', 'voice'):
+                weight += 8
+            if intent in ('voice', 'visual') and name in primary and score(heading.casefold(), groups):
+                weight += 15
+            if path.parts[0] == '03_素材':
+                weight -= 12
+            if path.name == '03_作者偏好.md' and intent == 'case':
+                weight -= 4
+            if intent == 'case' and negative:
+                weight += 20
+            if intent == 'auto' and path.stem.casefold() in terms and path.parts[0] in ('01_世界', '02_作品'):
+                weight += 10
+            if name in linked and name in primary and intent == 'auto':
+                weight += 12
+            if not matched:
+                source += '·同题延伸'
+            hits.append((-(matched * 20 + weight + score(title, groups) + score(heading.casefold(), groups)),
+                         name, start, heading, selected, source))
+    used = count = 0
+    seen = set()
+    ordered = sorted(hits)
+    if args.related:
+        ordered.sort(key=lambda h: h[1] not in linked)
+    first, later = [], []
+    for hit in ordered:
+        (later if hit[1] in seen else first).append(hit)
+        seen.add(hit[1])
+    for _, path, start, heading, selected, source in first + later:
+        entry = f"{path}:{start} · {source} · {heading}"
+        for number, line in selected:
+            entry += f"\n  {number} {excerpt(line, groups)}"
         if used + len(entry) + 1 > args.chars:
             if count:
                 continue

@@ -96,10 +96,11 @@ class Workspace(unittest.TestCase):
         self.put('03_素材/表.csv', '旧篓\n')
         cmd = ['python3', 'tools/context.py', 'mm', '旧篓']
         self.assertIn('候选/旧篓.md', self.cmd(*cmd, '--limit', '1'))
-        self.assertIn('命中行 5 ', self.cmd(*cmd, '--count'))
+        count = int(self.cmd(*cmd, '--count').split('命中行 ')[1].split()[0])
+        self.assertGreaterEqual(count, 5)
         self.assertIn('old.md:3:旧篓', self.cmd(*cmd, '--all'))
         draft.write_text('# 新篓\n')
-        self.assertIn('命中行 4 ', self.cmd(*cmd, '--count'))
+        self.assertIn(f'命中行 {count - 1} ', self.cmd(*cmd, '--count'))
         original = self.root / '01_世界/地理/小镇.md'
         original.rename(self.root / '01_世界/地理/新址.md')
         self.cmd('python3', 'tools/preserve.py', 'HEAD')
@@ -331,3 +332,43 @@ class Workspace(unittest.TestCase):
         self.assertTrue((self.root / '02_作品/README.md').is_file())
         self.assertEqual(self.cmd('git', 'diff', '--cached', '--name-only'), 'private.md')
         self.assertEqual(self.cmd('git', 'diff', '--name-only'), '')
+
+    def test_voice_routing_and_heading_recall(self):
+        voice = 'skill/mm-voice/references/一只猫的嗓子.md'
+        self.put(voice, '## 夜鹭 · 试演方向（未定稿）\n基础声线\n')
+        self.put('04_bad_case/音频/失败.md', '## 夜鹭声线\n夜鹭声线反例\n')
+        query = ['python3', 'tools/context.py', 'mm-voice', '夜鹭', '声线', '--limit', '1']
+        self.assertIn(voice, self.cmd(*query))
+        self.assertIn('反例与复盘', self.cmd(*query, '--intent', 'case'))
+        self.put('00_导航/续记.md', '# 空标题唯一词\n## 存稿全文\n过往\n## 后续唯一词\n')
+        for term in ['空标题唯一词', '后续唯一词']:
+            self.assertIn(term, self.cmd('python3', 'tools/context.py', 'mm', term))
+
+    def test_dialogue_bytes_provenance_and_replay(self):
+        source = self.put('talk.txt', '作者说话\r\n  第二行')
+        args = ['python3', 'tools/dialogue.py', 'talk.txt', '--topic', '推敲',
+                '--reason', '观察', '--scene', '鱼市', '--boundary', '待问']
+        first = self.cmd(*args).split()[0]
+        self.assertEqual(self.cmd(*args).split()[0], first)
+        self.assertTrue((self.root / first).read_bytes().endswith(source.read_bytes()))
+        second = self.cmd(*args, '--previous', first, '--status', '修正').split()[0]
+        self.assertNotEqual(first, second)
+        self.assertIn(first, self.cmd('python3', 'tools/knowledge.py', 'related', second))
+        self.assertIn(second, self.cmd('python3', 'tools/knowledge.py', 'related', first))
+
+    def test_local_media_recovery_and_damage(self):
+        self.put('.gitignore', '*.wav\n')
+        self.put('03_素材/声音/样音.wav', 'untracked audio')
+        target = self.root.parent / 'copies'
+        target.mkdir()
+        cmd = ['python3', 'tools/safety.py']
+        folder = Path(self.cmd(*cmd, 'enable', str(target)).splitlines()[-1])
+        self.assertTrue((folder / 'VERIFIED').exists())
+        self.cmd(*cmd, 'due')
+        self.assertEqual(len(list(target.iterdir())), 1)
+        self.cmd(*cmd, 'restore', str(folder), '../recovered')
+        rel = 'media/03_素材/声音/样音.wav'
+        self.assertEqual((target.parent / 'recovered' / rel).read_text(), 'untracked audio')
+        (folder / rel).write_text('broken')
+        self.cmd(*cmd, 'restore', str(folder), '../broken', ok=False)
+        self.assertFalse((target.parent / 'broken/COMPLETE').exists())

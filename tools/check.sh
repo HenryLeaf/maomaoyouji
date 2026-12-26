@@ -14,6 +14,8 @@ audit=("${1:-HEAD}")
 if (( $# == 0 )); then audit+=(--routine); fi
 python3 tools/preserve.py "${audit[@]}" --staged
 python3 tools/preserve.py "${audit[@]}"
+python3 tools/knowledge.py audit
+python3 tools/safety.py health
 python3 -m unittest discover -s tools/tests
 node tools/sync-skills.mjs --dry-run | grep '^0 个文件待同步$'
 git diff --check
