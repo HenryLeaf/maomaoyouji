@@ -9,3 +9,5 @@ node tools/sync-skills.mjs
 ```
 
 所有规则与说明都在 `README.md`（`skill/` 是唯一真源，与 `.workbuddy/skills/`、`.claude/skills/` **双向同步**；改完技能务必再执行一次同步）。
+
+**创作留底红线** 每次定名、纠正或确认设定后，转题和压缩前先用 dialogue.py 保存可见原话及推断边界。仅将授权公开的结论追加至 00_导航/公开定稿记录.md，同时回填正文并核对旧名与引用。已启用世界备份时执行 python3 tools/world_backup.py once 并查 status。明确区分本地、恢复分支和 main。获准推送后从远端回读逐项对照，未验证不得称完成。
