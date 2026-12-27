@@ -156,7 +156,7 @@ def main():
             continue
         if path.parts[0] == 'skill' and path.parts[1] not in {selected_role, '原初'}:
             continue
-        if '原稿' in path.parts or str(path) == JOINT['试作']:
+        if '原稿' in path.parts or str(path) in (JOINT['试作'], 'skill/原初/回到原文.md'):
             continue
         name = str(path)
         try:

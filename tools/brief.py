@@ -85,7 +85,7 @@ def brief(role, question, aliases, limit, budget):
         if path.suffix != '.md' or path.parts[0] not in {
                 '00_导航', '01_世界', '02_作品', '04_bad_case', 'skill'}:
             continue
-        if str(path) == JOINT['试作'] or '原稿' in path.parts or path.name in ('README.md', '00_索引.md'):
+        if str(path) in (JOINT['试作'], 'skill/原初/回到原文.md') or '原稿' in path.parts or path.name in ('README.md', '00_索引.md'):
             continue
         if path.parts[0] == 'skill' and path.parts[1] not in ('原初', role):
             continue
