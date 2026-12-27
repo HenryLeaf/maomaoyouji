@@ -45,7 +45,7 @@ class WritingSkill(unittest.TestCase):
         rest = next(line for line in QUICK.splitlines() if "**其余诸州**" in line)
         self.assertEqual([s for s in states if s in route], states[:7])
         self.assertEqual([s for s in states if s in rest], states[7:])
-        self.assertIn("枕江州、踏梅州", (REF / "地理方位表.md").read_text(encoding="utf-8"))
+        self.assertIn("云山州、长夏州", (REF / "地理方位表.md").read_text(encoding="utf-8"))
 
     def test_scope(self):
         entry = (MM / "SKILL.md").read_text(encoding="utf-8")
