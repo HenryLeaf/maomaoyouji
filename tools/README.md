@@ -272,7 +272,7 @@ python3 tools/dialogue.py /tmp/talk.txt --topic 求助 --reason '先分清谁开
 
 | 场景 | 在仓库根目录执行 | 看什么 |
 |---|---|---|
-| 写故事 | `python3 tools/inherit.py --begin --role mm` | 第一页末尾给下一页完整命令。省略岗位默认 mm。 |
+| 写故事 | `python3 tools/inherit.py --begin --role mm` | 逐页读完再执行页尾命令。勿用循环代读或合批翻页。省略岗位默认 mm。 |
 | 画面或声音 | `python3 tools/inherit.py --begin --role mm-dashi` 或 `python3 tools/inherit.py --begin --role mm-voice` | 读到页尾，依次照抄 --next 命令。勿用循环代读。换单岗重新开始。 |
 | 通读途中截断 | 重跑刚才那条命令 | 正文或页尾不全都要重看。压缩只保留最后完整页尾时沿它继续。卷号变了、页尾丢了或已离开通读阶段后丢失上下文，重新 --begin。 |
 | 查症状 | `python3 tools/inherit.py --case 拟人` | 跨岗按篇名或原段查找，返回路径和行号。没找到时换词并查地图，别把没有命中当成没有反例。 |

@@ -66,6 +66,7 @@ def show(role=None, token=None, layer=None):
     if number == len(chunks):
         print('末页完 · 按本场问题回读，用 --create --receipt', proof)
     else:
+        print('逐页阅读，勿用循环代读或合批翻页。截断就重跑本页。')
         print(f'第 {number} 页完 · python3 tools/inherit.py --next {proof}')
 
 

@@ -29,6 +29,31 @@ class Transmission(unittest.TestCase):
                     self.assertNotIn(row[7], body)
                     self.assertNotIn(row[3], body)
 
+    def test_packet_cast(self):
+        for variant in 'AB':
+            facts = run('--packet', 'mm', '--variant', variant).splitlines()[3]
+            for phrase in ('三更是家猫', '半句是一只夜鹭', '收帆题的两只猫是镇上的船家',
+                           '听雨题的旅伴是三更与半句'):
+                self.assertIn(phrase, facts)
+
+    def test_blind_drafts(self):
+        folder = ROOT / 'tools/tests/接手实测'
+        actual = []
+        for title in ('上岸听一回', '靠岸', '换题原稿'):
+            raw = (folder / (title + '.md')).read_bytes()
+            for part in raw.split('<!-- 作品 -->\n'.encode())[1:]:
+                story, end, _ = part.partition('<!-- 作品结束 -->'.encode())
+                self.assertTrue(end)
+                actual.append(sha256(story).hexdigest())
+        self.assertEqual(actual, [
+            '502a32e4745a53ccf873127221356e3cbe6a6faee69fe726da6f138739fbf5fb',
+            'e206a15143aff1660d1e6da7fca13ce0647c71fa55e9893b811327dc987f9605',
+            '0ae39313b416cdaf7cfdbdb20dd927da5ee5daccd0ef0b64566fe11a3f536edc',
+            'a4b98328d7ace76fd6e104a9d1ca776d963c1b08df0c4cbcd5fec9f8ddb66bb8',
+            '5fc2debb8c234f6bb2d6de53c2360934ea2bdf4da67421365e8297bf56c4898e',
+            '15603ce94238385de0593d8e4a98c05870250a64edca347482eb7f57c0e9df1d',
+        ])
+
     def test_census_includes_silent_sources(self):
         missed = run('未命中', '--path', '段-002_鱼市')
         found = ''.join(run(k, '--path', '段-002_鱼市') for k in ['自主', '视点'])
