@@ -70,3 +70,5 @@
 - 不要提交：`.workbuddy/`、`.claude/`、`.agents/`（含 `sync-state.json`）、`_备份/`、媒体大文件。
 
 遇到整句问题可用 `python3 tools/context.py mm "山下镇第一天夜鹭能陪他进店吗" --brief --limit 3` 找依据。跨模型试作见[三只猫看见的同一刻](skill/原初/同一刻.md)，取题和复核分开进行。
+
+首次接手创作的 Agent 按岗位先读[怎样认出这个世界](skill/原初/怎样认出这个世界.md)开头。追查一次判断从哪里来，读[创作思想传承审计](00_导航/创作思想传承审计.md)对应一行。只做维护可跳过。跨模型换题用 `python3 tools/philosophy.py --packet mm --variant A`，交首稿后再发 B，评阅时才打开复核材料。

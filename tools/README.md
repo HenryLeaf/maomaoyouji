@@ -229,3 +229,9 @@ python3 tools/dialogue.py /tmp/talk.txt --topic 求助 --reason '先分清谁开
 | 模型与档位 | 版本与题面 | 所读资料 | 首稿与证据 | 换条件后的复稿 | 反例和分歧 | 实图、实听、作者反馈 |
 |---|---|---|---|---|---|---|
 | 待填 | | | | | | 分别标未验或附依据 |
+
+## 创作思想普查与跨模型对照
+
+在根目录执行 `python3 tools/philosophy.py` 生成 Git 私有目录下的 philosophy.json，按路径保存命中行号。含未忽略的本地草稿，不上传。每次重算，行号以当前工作树为准。用 `python3 tools/philosophy.py 显现 --path 创作对谈` 或 `python3 tools/philosophy.py 未命中` 查漏。词表只用于发现线索，仍须回看作品、[对谈和反证](../00_导航/创作思想传承审计.md)。不改动现有 knowledge.json。
+
+跨模型对照沿用九道题，另加最少的情境条件。运行 `python3 tools/philosophy.py --packet mm-dashi --variant A`，首行是其后正文（不含结尾换行）的 UTF-8 SHA-256。另两岗可用 mm、mm-voice。首稿封存后再发 B。评阅用 `python3 tools/knowledge.py review mm-dashi`，存档示例见[文字复核](tests/三岗文字复核.md)。试题、底稿、审计中都有可能包含线索。独立测验只分发选定输入，禁用全库检索。命令不调用模型，不会替评阅者判断美感。
