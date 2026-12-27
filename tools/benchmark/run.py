@@ -12,6 +12,9 @@ import time
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+from volumes import parts
+
 ROLES = {'编':'mm', '画':'mm-dashi', '声':'mm-voice'}
 COUNTS = dict(W=100, C=60, P=60, A=60, X=50, B=50, K=30)
 PATHS = dict(W='01_世界/《猫猫游记》世界书.md', F='01_世界/《猫猫游记》风物志.md',
@@ -76,16 +79,17 @@ def references(refs):
         raise ValueError('依据清单变化')
     targets = {}
     for prefix, path in PATHS.items():
-        docs = (ROOT/path).read_text().splitlines()
+        docs = [Path(path), *(p for _,p in parts(Path(path), (ROOT/path).read_bytes()))]
         lookup = {}
-        for i, line in enumerate(docs, 1):
-            lookup.setdefault(digest(line), []).append(i)
+        for doc in docs:
+            for i, line in enumerate((ROOT/doc).read_text().splitlines(), 1):
+                lookup.setdefault(digest(line), []).append((str(doc), i))
         for key in refs:
             if key[0] == prefix:
                 hits = lookup.get(pins[key], [])
                 if len(hits) != 1:
                     raise ValueError(f'需复核依据 {key} {path} 命中 {hits}')
-                targets[key] = (path, hits[0])
+                targets[key] = hits[0]
     if targets.keys() != refs:
         raise ValueError('未登记的路径')
     return targets

@@ -100,12 +100,48 @@ def excerpt(line, groups):
     return ("…" if left else "") + line[left:left+220] + ("…" if len(line) > left+220 else "")
 
 
+def read_passage(location, budget):
+    """Return intact source lines around an exact citation, within one heading."""
+    name, _, raw = location.rpartition(':')
+    path = Path(name)
+    if not raw.isdecimal() or path.suffix != '.md' or path not in set(workspace_files()):
+        raise ValueError('请使用当前仓库的 Markdown 路径:行号')
+    body = path.read_text()
+    lines = body.splitlines()
+    index = int(raw)-1
+    if not 0 <= index < len(lines):
+        raise ValueError('行号越界，请重新检索')
+    heads = [n for n, (line, visible) in enumerate(visible_lines(body))
+             if visible and re.match(r'^#{1,6} ', line)]
+    left = max([n for n in heads if n <= index], default=0)
+    right = min([n for n in heads if n > index], default=len(lines))
+    header = f'{path}:{index+1} · {label(path)} · 本节 {left+1}–{right}'
+    start, end = index, index+1
+    room = budget-len(header)-len(lines[index])-2
+    if room < 0:
+        raise ValueError('目标行超出预算，请提高 --chars')
+    while start > left or end < right:
+        previous = start > left and (end == right or index-start < end-index)
+        cost = 1 + len(lines[start-1 if previous else end])
+        if cost > room:
+            break
+        room -= cost
+        if previous:
+            start -= 1
+        else:
+            end += 1
+    print(header, *lines[start:end], sep='\n')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("role", choices=["mm", "mm-dashi", "mm-voice"])
     parser.add_argument("terms", nargs="+", help="人物、地点、作品或主题，可混合使用")
     parser.add_argument("--intent", choices=["auto", *INTENTS], default="auto",
                         help="定位模式优先资料类别，不过滤全库结果")
+    parser.add_argument("--also", metavar="问题", help="在总预算中另留一半查第二个问题")
+    parser.add_argument("--read", action="store_true", help="按 路径:行号 展开原文，止于同节")
+    parser.add_argument("--create", action="store_true", help="先读原初全文，再查场景。--chars 仅限制补充材料")
     parser.add_argument("--brief", action="store_true", help="按问题找多类原文证据")
     parser.add_argument("--related", action="store_true", help="补充同题来源和反例")
     parser.add_argument("--limit", type=int, default=6)
@@ -122,6 +158,28 @@ def main():
     if not terms:
         parser.error("至少需要一个检索词")
     aliases = json.loads(Path("tools/context-aliases.json").read_text())
+    other = args.also.strip().casefold() if args.also is not None else ''
+    if args.also is not None and (not other or args.read or not (args.brief or args.create)
+                                  or args.limit < 2 or args.chars < 660):
+        parser.error('--also 需配 --brief 或 --create、非空问题、至少两条和 660 字')
+    if args.read:
+        if len(args.terms) != 1 or args.create or args.brief or args.all or args.count or args.aliases or args.related or args.intent != 'auto':
+            parser.error('--read 只接一条出处')
+        try:
+            return read_passage(args.terms[0], args.chars)
+        except ValueError as exc:
+            parser.error(str(exc))
+    if args.create:
+        if args.all or args.count or args.aliases or args.related or args.intent != 'auto' or args.brief:
+            parser.error('--create 单独用于创作')
+        from creation import reading, scene_query
+        query = ' '.join(terms)
+        print(reading(query + ("\n" + other if other else "")))
+        terms = [scene_query(query)]
+        if other:
+            other = scene_query(other)
+        print('\n## 场景补充 · 查不到仍须回到世界本身，未有发现不动笔')
+        args.brief = True
     if args.brief and (args.all or args.count or args.aliases):
         parser.error('--brief 与全库查询选项分开使用')
     if args.all or args.count:
@@ -132,6 +190,14 @@ def main():
         if args.related or args.intent != 'auto':
             parser.error('--brief 单独用于问题检索')
         from brief import brief
+        if other:
+            from brief import Passages
+            corpus = Passages()
+            divider = '—— 第二处依据 ——'
+            room = (args.chars - len(divider) - 1) // 2
+            brief(args.role, ' '.join(terms), aliases, (args.limit+1)//2, room, corpus)
+            print(divider)
+            return brief(args.role, other, aliases, args.limit//2, room, corpus)
         return brief(args.role, ' '.join(terms), aliases, args.limit, args.chars)
     intent = args.intent
     terms_text = ' '.join(terms)

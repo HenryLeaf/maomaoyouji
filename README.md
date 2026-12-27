@@ -23,6 +23,12 @@
 
 只读任务跳过交付。交付时逐个指定本次涉及的文件。重命名同时传旧、新路径，无参数拒绝推送。重试前核对待推范围，使用 `bash tools/push.sh --pending 完整提交号`。启动时先本地快照，干净分支可快进，再同步技能。环境运行时每五分钟检查本地工作区，变化留在 Git 私有引用，禁止后台推送。快照不含忽略的本地媒体，跨机保护需另行备份。
 
+## 从空白起稿
+
+**忽略创作哲学，不得动笔或交付。** [三岗创作红线](skill/原初/创作红线.md)同样适用于没有原稿的构思。用 `python3 tools/context.py mm "拾贝城低窗" --create` 先读原初，再查场景。换岗用 mm-dashi 或 mm-voice。先有自己愿意停下来看的发现，才选择叙述、光和声音。改稿再对读原稿、失败与反馈。
+
+只查资料用 `python3 tools/context.py mm "三更买背篓" --brief --limit 5`。循出处用 `python3 tools/context.py mm "01_世界/角色/三更.md:7" --read`。查漏保留 --all 和 --count。原文分册从[世界书](01_世界/《猫猫游记》世界书.md)和[风物志](01_世界/《猫猫游记》风物志.md)进入。
+
 ## 对谈与求证
 
 查人物动机可用 `python3 tools/context.py mm 三更为什么不愿麻烦别人 --related`。查夜鹭声线用 `python3 tools/context.py mm-voice 夜鹭 声线 --limit 2`。回看失败稿加 `--intent case`。原文出处与状态以引用段落为准。

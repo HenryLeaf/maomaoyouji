@@ -93,6 +93,10 @@ def audit():
         for name, needle in rule['read']:
             if needle not in Path(name).read_text():
                 raise SystemExit(f'前提依据变化 {name} {needle}')
+    from creation import audit as audit_creation
+    from volumes import audit as audit_volumes
+    audit_creation()
+    audit_volumes()
     queries = [
         (['mm','从夜鹭视角重写初遇','--brief'], '两次抢鱼才是相遇'),
         (['mm','山下镇第一天夜鹭能陪他进店吗','--brief'], '山下镇手记.md'),

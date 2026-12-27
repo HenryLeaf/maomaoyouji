@@ -8,6 +8,7 @@ import re
 import subprocess
 
 from maintain import workspace_files
+from volumes import BOOKS, exact_split, parts
 
 ROOTS = {'00_导航', '01_世界', '02_作品', '03_素材', '04_bad_case', '99_归档', 'skill'}
 
@@ -104,8 +105,13 @@ def check(base, strict=True, approval=None, staged=False):
             ['git', 'ls-files', '-z', '--cached', '--others', '--exclude-standard']).split(b'\0') if name}
         links = {p for p in links if not any(d.is_symlink() for d in p.parents) and p.is_symlink()}
         new.update({p: os.fsencode(os.readlink(p)) for p in links})
+    fresh = {p: data for p, data in new.items() if p not in old and p not in links}
+    split = {p for p in BOOKS if p in old and p not in links
+             and exact_split(p, old[p], new.get(p), fresh)}
+    # Reserve split destinations so a deletion cannot reuse their bytes.
+    reserved = {part for book in split for _, part in parts(book, new[book])}
     # A move consumes exactly one new destination, within the same collection.
-    additions = Counter((p.parts[0], sha256(data).digest()) for p, data in new.items() if p not in old and p not in links)
+    additions = Counter((p.parts[0], sha256(data).digest()) for p, data in fresh.items() if p not in reserved)
     changes = []
     for path, before in old.items():
         after = new.get(path)
@@ -113,7 +119,7 @@ def check(base, strict=True, approval=None, staged=False):
             if path not in links or not source[path][0] or after != before:
                 changes.append((path, '链接变化'))
             continue
-        if after == before:
+        if after == before or path in split:
             continue
         if after is None and not core(path):
             k = (path.parts[0], sha256(before).digest())

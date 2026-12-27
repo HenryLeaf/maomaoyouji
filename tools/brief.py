@@ -1,5 +1,6 @@
 """Rank original passages for a creative question, including one-hop evidence."""
-from collections import Counter, defaultdict
+from collections import defaultdict
+from array import array
 from math import log
 from pathlib import Path
 import json
@@ -17,9 +18,9 @@ def conditions(query):
     for rule in BOUNDARIES:
         if all(any(term in query for term in group) for group in rule['when']):
             for name, needle in rule['read']:
-                if name in seen:
+                if (name,needle) in seen:
                     continue
-                seen.add(name)
+                seen.add((name,needle))
                 path = Path(name)
                 lines = path.read_text().splitlines() if path.is_file() else []
                 for number, line in enumerate(lines, 1):
@@ -47,135 +48,134 @@ VOCAB = {
 
 
 def pieces(text):
-    for part in re.findall(r'[一-鿿]+|[a-z0-9]+', text.casefold()):
+    for part in re.findall('[一-鿿]+|[a-z0-9]+', text.casefold()):
         if part.isascii():
             yield part
         else:
-            for size in (2, 3):
-                for i in range(len(part) - size + 1):
-                    yield part[i:i+size]
+            for i in range(len(part)-1):
+                yield part[i:i+2]
 
 
-def brief(role, question, aliases, limit, budget):
+class Passages:
+    """One in-memory snapshot per invocation. No generated knowledge or persistent index."""
+
+    def __init__(self):
+        self.rows = []
+        self.postings = defaultdict(lambda: array('I'))
+        self.links = defaultdict(set)
+        for path in workspace_files():
+            root = path.parts[0]
+            if path.suffix != '.md' or root not in {'00_导航','01_世界','02_作品','04_bad_case','skill'}:
+                continue
+            if str(path) == JOINT['试作'] or '原稿' in path.parts or path.name in {
+                    'README.md','00_索引.md','回到原文.md','创作红线.md'}:
+                continue
+            role = path.parts[1] if root == 'skill' else '原初'
+            weight = {'01_世界':2.7,'04_bad_case':2.2,'skill':2,'00_导航':1.25,'02_作品':1.1}[root]
+            if root == 'skill' and role == '原初':
+                weight = 2.8
+            if path.name == '01_共同根因.md':
+                weight = 3.45
+            if path.name.startswith('创作对谈_'):
+                weight = 2.1
+            if path.name == '03_作者偏好.md':
+                weight = 3
+            heading = ''
+            for number, (line, visible) in enumerate(visible_lines(path.read_text()), 1):
+                if not visible or not line.strip() or line.startswith(('<!--','<a id=','|---','[分册 · ')):
+                    continue
+                for link in LINK.finditer(line):
+                    target = local_target(link['href'])
+                    if target and target[0]:
+                        self.links[path].add(Path(os.path.normpath(path.parent / target[0])))
+                text = LINK.sub(lambda m: m[0].partition(']')[0].lstrip('!['), line).strip()
+                if text.startswith('#'):
+                    heading = text
+                words = set(pieces(text))
+                for word in words:
+                    self.postings[word].append(len(self.rows))
+                self.rows.append((path, number, text, role, weight/(1+len(words)/170), heading))
+
+    def ranked(self, role, query, aliases):
+        direct = set(pieces(query)) - set('了吗 什么 的吗 哪里 么办 怎么 哪个 如何 哪些 为什么 是不 不是 可不 可以 时候 能不 不能 该怎 怎样 出来'.split())
+        weights = dict.fromkeys(direct, 1)
+        related = set()
+        for row in TOPICS:
+            keys = row[2].split('|') + VOCAB.get(row[0], '').split()
+            if any(k.casefold() in query for k in keys):
+                related.update(Path(p) for p in sources(row))
+                for word in pieces(' '.join(keys)):
+                    weights.setdefault(word, .19)
+        for group in aliases:
+            if any(k.casefold() in query for k in group):
+                for word in pieces(' '.join(group)):
+                    weights.setdefault(word, .65)
+        hits = defaultdict(float)
+        for word, multiplier in sorted(weights.items()):
+            ids = self.postings.get(word, ())
+            value = multiplier * log((1+len(self.rows))/(1+len(ids)))
+            for i in ids:
+                hits[i] += value
+        rank = []
+        for i,value in hits.items():
+            path, number, text, owner, weight, heading = self.rows[i]
+            if owner not in ('原初',role):
+                continue
+            value += 2 * sum(w in heading for w in direct)
+            if path in related:
+                value += 4
+            if owner == role:
+                value *= 1.25
+            if path.parts[0] == '04_bad_case' and path.name not in ('03_作者偏好.md','01_共同根因.md'):
+                if not any(k in query for k in ('失败','复盘','反例','退稿','bad case')):
+                    value *= .65
+            rank.append((value*weight,i))
+        rank.sort(reverse=True)
+        if not rank or rank[0][0] < 5:
+            return
+        links = set()
+        for _,i in rank[:3]:
+            links.update(self.links[self.rows[i][0]])
+        ordered = sorted(rank, key=lambda x: -x[0]*(1.12 if self.rows[x[1]][0] in links else 1))
+        for score,i in ordered:
+            if score < rank[0][0]*.16:
+                continue
+            path,n,text,_,_,heading = self.rows[i]
+            kind = label(path)
+            if any(w in heading for w in ('未定稿','待定稿','候选','试演')):
+                kind += '·待定'
+            pos = max([text.casefold().find(w) for w in direct]+[0])
+            start = max(0, pos-85)
+            excerpt = ('…' if start else '') + text[start:start+165] + ('…' if len(text)>start+165 else '')
+            yield str(path), f'{path}:{n} · {kind}\n  {excerpt}'
+
+
+def brief(role, question, aliases, limit, budget, corpus=None):
     query = question.casefold()
     fixed = list(conditions(query))
-    for name, entry in fixed:
-        if budget <= 1 or not limit:
+    used = defaultdict(int)
+    selected = set()
+    marker = '依据不足，前提未列全，请扩大 --limit 或 --chars 并核对原文。'
+    for index,(name,entry) in enumerate(fixed):
+        reserve = len(marker)+1 if index+1 < len(fixed) else 0
+        if limit == 0 or budget < len(entry)+1+reserve:
+            print(marker)
             return
-        print(entry[:budget-1])
-        budget -= len(entry) + 1
+        print(entry)
+        used[name] += 1
+        selected.add(entry.partition(" · ")[0])
+        budget -= len(entry)+1
         limit -= 1
-    if not limit or budget < 120:
+    if not limit or budget < 60:
         return
-    words = set(pieces(query))
-    anchors = {group[0] for group in aliases if any(w.casefold() in query for w in group)}
-    routes = []
-    for row in TOPICS:
-        keys = row[2].split('|') + VOCAB.get(row[0], '').split()
-        matches = [w for w in keys if w.casefold() in query]
-        if matches:
-            routes.append((sum(map(len, matches)), row))
-    routes.sort(key=lambda pair: -pair[0])
-    hints = defaultdict(set)
-    for _, row in routes[:2]:
-        for path in sources(row):
-            hints[path].update([row[4], *row[2].split('|')])
-    passages, frequency, links = [], Counter(), defaultdict(set)
-    for path in workspace_files():
-        if path.suffix != '.md' or path.parts[0] not in {
-                '00_导航', '01_世界', '02_作品', '04_bad_case', 'skill'}:
+    for name,entry in (corpus or Passages()).ranked(role, query, aliases):
+        if entry.partition(" · ")[0] in selected or used[name] >= 2 or len(entry)+1 > budget:
             continue
-        if str(path) in (JOINT['试作'], 'skill/原初/回到原文.md') or '原稿' in path.parts or path.name in ('README.md', '00_索引.md'):
-            continue
-        if path.parts[0] == 'skill' and path.parts[1] not in ('原初', role):
-            continue
-        name = str(path)
-        if any(name == pinned for pinned, _ in fixed):
-            continue
-        heading = ''
-        seen = set()
-        for number, (line, visible) in enumerate(visible_lines(path.read_text()), 1):
-            if not visible or not line.strip() or line.startswith(('<!--', '<a id=', '|---')):
-                continue
-            for link in LINK.finditer(line):
-                parsed = local_target(link['href'])
-                if parsed and parsed[0]:
-                    dest = os.path.normpath(path.parent / parsed[0])
-                    links[name].add(dest)
-                    links[dest].add(name)
-            text = LINK.sub(lambda m: m[0].partition(']')[0].lstrip('!['), line).strip()
-            if text.startswith('#'):
-                heading = text.lstrip('# ')
-            indexed = (text + ' ' + heading).casefold()
-            hits = {word for word in words if word in indexed}
-            cue = sum(w.casefold() in indexed for w in hints.get(name, ()))
-            entities = sum(w in indexed or w in path.stem for w in anchors)
-            if hits or cue or entities:
-                direct = sum(w in text.casefold() for w in hits)
-                passages.append((name, number, line.strip(), hits, cue, entities, direct, heading))
-                seen.update(hits)
-        frequency.update(seen)
-    best = {}
-    for name, number, line, hits, cue, entities, direct, heading in passages:
-        value = sum(log(1 + 100 / frequency[w]) for w in hits) + direct + 5*entities + 4*cue
-        if name in hints:
-            value += 9
-        if name.startswith('skill/' + role + '/'):
-            value += 3
-        if line.startswith('#'):
-            value *= .78
-        if name not in best or value > best[name][0]:
-            best[name] = (value, number, line, heading)
-    if not best or (not anchors and not hints and max(v[0] for v in best.values()) < 5):
-        if not fixed:
-            print('依据不足，换用专名或 --all 查原文。')
-        return
-    seeds = sorted(best, key=lambda n: -best[n][0])[:3]
-    ranked = sorted(best, key=lambda n: -(best[n][0] + 3*sum(n in links[s] for s in seeds)))
-    groups = defaultdict(list)
-    floor = max(5, best[ranked[0]][0] * .30)
-    ranked = [name for name in ranked if best[name][0] >= floor or name in hints]
-    for name in ranked:
-        kind = label(Path(name))
-        if kind == '反例与复盘':
-            group = '反例'
-        elif name.startswith('skill/' + role + '/'):
-            group = '岗位'
-        elif name.startswith('skill/原初/'):
-            group = '原初'
-        elif name.startswith('01_世界/'):
-            group = '设定'
-        elif name == '04_bad_case/03_作者偏好.md' or '创作对谈_' in name:
-            group = '反馈'
-        elif name.startswith('02_作品/'):
-            group = '作品'
-        else:
-            group = '参考'
-        groups[group].append(name)
-    order = ['设定', '岗位', '反馈', '原初', '作品', '反例']
-    if role != 'mm':
-        order[:2] = ['岗位', '设定']
-    if any(w in query for w in ('反例', '失败', 'bad case')):
-        order.insert(0, order.pop())
-    chosen = [groups[g][0] for g in order if groups[g]]
-    if ranked and not any(w in query for w in ('反例', '失败', 'bad case')):
-        lead = next((n for n in ranked if label(Path(n)) != '反例与复盘'), None)
-        if lead and (not chosen or best[lead][0] > 1.5 * best[chosen[0]][0]):
-            chosen = [lead] + [n for n in chosen if n != lead]
-    chosen.extend(n for n in ranked if n not in chosen)
-    used = 0
-    for name in chosen[:limit]:
-        _, number, line, heading = best[name]
-        kind = label(Path(name))
-        if any(w in heading for w in ('未定稿', '待定稿', '候选', '试演')):
-            kind += '·待定'
-        terms = sorted(words | anchors | hints.get(name, set()), key=lambda x: (-len(x), x))
-        pos = next((line.casefold().index(w.casefold()) for w in terms if w.casefold() in line.casefold()), 0)
-        start = max(0, pos - 45)
-        snippet = ('…' if start else '') + line[start:start+165] + ('…' if len(line) > start+165 else '')
-        entry = f'{name}:{number} · {kind} · {heading[:46]}\n  {snippet}'
-        room = budget - used - 1
-        if room < len(entry) and used:
+        print(entry)
+        used[name] += 1
+        budget -= len(entry)+1
+        limit -= 1
+        if not limit or budget < 60:
             break
-        print(entry[:room])
-        used += len(entry) + 1
+    if not used:
+        print('依据不足，换用专名或 --all 查原文。')
