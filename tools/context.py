@@ -1,6 +1,6 @@
 """从当前工作区定位有出处的资料。仅检索原文。"""
 import argparse
-from knowledge import TOPICS, sources, label
+from knowledge import JOINT, TOPICS, sources, label
 import json
 from pathlib import Path
 import re
@@ -106,6 +106,7 @@ def main():
     parser.add_argument("terms", nargs="+", help="人物、地点、作品或主题，可混合使用")
     parser.add_argument("--intent", choices=["auto", *INTENTS], default="auto",
                         help="定位模式优先资料类别，不过滤全库结果")
+    parser.add_argument("--brief", action="store_true", help="按问题找多类原文证据")
     parser.add_argument("--related", action="store_true", help="补充同题来源和反例")
     parser.add_argument("--limit", type=int, default=6)
     parser.add_argument("--chars", type=int, default=2400)
@@ -121,10 +122,17 @@ def main():
     if not terms:
         parser.error("至少需要一个检索词")
     aliases = json.loads(Path("tools/context-aliases.json").read_text())
+    if args.brief and (args.all or args.count or args.aliases):
+        parser.error('--brief 与全库查询选项分开使用')
     if args.all or args.count:
         exact = [term.casefold() for term in args.terms if term]
         exhaustive(query_groups(exact, aliases if args.aliases else []), args.count)
         return
+    if args.brief:
+        if args.related or args.intent != 'auto':
+            parser.error('--brief 单独用于问题检索')
+        from brief import brief
+        return brief(args.role, ' '.join(terms), aliases, args.limit, args.chars)
     intent = args.intent
     terms_text = ' '.join(terms)
     topics = [r for r in TOPICS if any(key in terms_text for key in r[2].split('|'))]
@@ -148,7 +156,7 @@ def main():
             continue
         if path.parts[0] == 'skill' and path.parts[1] not in {selected_role, '原初'}:
             continue
-        if '原稿' in path.parts:
+        if '原稿' in path.parts or str(path) == JOINT['试作']:
             continue
         name = str(path)
         try:

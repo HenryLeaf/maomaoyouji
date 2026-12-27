@@ -14,6 +14,9 @@ from maintain import git, workspace_files, visible_lines, LINK, local_target, wr
 TOPICS = json.loads(Path(__file__).with_name('topics.json').read_text())
 
 
+JOINT = json.loads(Path(__file__).with_name('joint.json').read_text())
+
+
 def sources(row):
     return [row[3], row[5], *row[8:]]
 
@@ -29,6 +32,10 @@ def label(p):
     if root == 'skill':
         return '原初理念与求证' if p.parts[1] == '原初' else '岗位指南'
     if root == '01_世界':
+        if p.parent.name == '角色' and p.is_file() and '不是正典' in p.read_text()[:600]:
+            return '角色研究·未入正典'
+        if '草案' in p.stem or '踏勘' in p.stem:
+            return '草案·待核'
         return '世界设定'
     if root == '02_作品':
         return '制作规范' if '制作规范' in p.parts else '作品·核对稿次'
@@ -80,7 +87,19 @@ def audit():
             raise SystemExit('求证锚点变化 ' + row[0])
 
 
+    if not Path(JOINT['试作']).is_file():
+        raise SystemExit('缺少共题试作')
+    for rule in json.loads(Path('tools/boundaries.json').read_text()):
+        for name, needle in rule['read']:
+            if needle not in Path(name).read_text():
+                raise SystemExit(f'前提依据变化 {name} {needle}')
     queries = [
+        (['mm','山下镇第一天夜鹭能陪他进店吗','--brief'], '山下镇手记.md'),
+        (['mm-voice','夜鹭说话怎么听着太用力','--brief'], '一只猫的嗓子.md'),
+        (['mm-dashi','猫脸像平涂一样没体积','--brief'], '光影之道.md'),
+        (['mm','岛上的小猫衣裳掉了一颗扣子去哪儿配','--brief'], '风物志.md'),
+        (['mm','三更会不会把别猫递来的好意推辞掉','--brief'], '03_作者偏好.md'),
+        (['mm','夜鹭'], '未入正典'),
         (['mm', '三更'], '01_世界/角色/三更.md'),
         (['mm', 'Night Heron'], '01_世界/角色/夜鹭.md'),
         (['mm', '旧篓'], '候选/旧篓.md'),
@@ -103,17 +122,26 @@ def audit():
 def main():
     os.chdir(Path(__file__).resolve().parents[1])
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['audit', 'review', 'map', 'related', 'orphans', 'conflicts'])
+    parser.add_argument('action', choices=['audit', 'challenge', 'review', 'map', 'related', 'orphans', 'conflicts'])
     parser.add_argument('term', nargs='?')
     args = parser.parse_args()
     if args.action == 'audit':
         audit()
         return
-    if args.action == 'review':
+    if args.action in ('challenge', 'review'):
+        blind = args.action == 'challenge'
+        if args.term == 'joint':
+            print(JOINT['题面'], JOINT['交付'], sep='\n')
+            if not blind:
+                print(*JOINT['复核'], JOINT['试作'], sep='\n')
+            return
         matched = [r for r in TOPICS if not args.term or args.term in r[:2]]
         if not matched:
             parser.error('使用岗位名或题名')
-        for row in matched:
+        for i, row in enumerate(matched, 1):
+            if blind:
+                print(i, row[6])
+                continue
             print(row[0], row[1], '\n', row[6], '\n', row[7], '\n', ' · '.join(sources(row)))
         return
     records = graph()

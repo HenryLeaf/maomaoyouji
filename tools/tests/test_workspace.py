@@ -372,3 +372,14 @@ class Workspace(unittest.TestCase):
         (folder / rel).write_text('broken')
         self.cmd(*cmd, 'restore', str(folder), '../broken', ok=False)
         self.assertFalse((target.parent / 'broken/COMPLETE').exists())
+
+    def test_blind_prompt(self):
+        cmd = ['python3', 'tools/knowledge.py']
+        for role in ('joint', 'mm', 'mm-dashi', 'mm-voice'):
+            question = self.cmd(*cmd, 'challenge', role)
+            review = self.cmd(*cmd, 'review', role)
+            self.assertTrue(question.strip())
+            self.assertNotIn('.md', question)
+            self.assertIn('.md', review)
+            self.assertIn(question.splitlines()[0].removeprefix('1 '), review)
+        self.assertNotIn('遮住岗位说明', self.cmd(*cmd, 'challenge', 'joint'))
