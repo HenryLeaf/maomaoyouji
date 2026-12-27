@@ -4,11 +4,11 @@
 - OSS 目录：`oss://henry-tanhua/maomaoyouji/generated/20261227/images/衔蝉城山地城景_AI生成_20261227/`
 - 文件数：3
 - 说明：按作者确认的坡城方案重做——半坡酒肆·酒旗风、水村山郭、楼瓦间·宫檐一角；2048×1152、16:9 原生 PNG，写实胶片风格，无人类、无直立/穿衣猫。
-- 状态：半坡酒旗、水村山郭初检通过待作者确认；宫檐一角因宫阁居中且重檐偏完整、超过“一角”限制，审图未通过，停手待授权重做。
+- 状态：作者复审 3 张均未通过——皇都画成山村、皇宫缺位或不够宏伟；全批猫未按世界书穿披挂式服饰。另有宫檐一角居中的问题。停手待新方案授权。
 - 提示词：见 `prompts/猫猫大师/001–003`。
 
 | 文件（名称） | 类型 | 规格 / 大小 | 描述 | OSS 链接 |
 |---|---|---|---|---|
-| 衔蝉城_半坡酒旗.png | PNG 图片（image/png） | 2048×1152，3.49 MB | 初检通过：山地坡城半坡，层叠木楼与石阶，上下街高差，沿坡酒肆青布酒旗、暖黄灯笼与薄雾；四只真实四足猫；无人类、无直立猫。旗面有不可读装饰纹样（无叙事用途）。 | https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261227/images/%E8%A1%94%E8%9D%89%E5%9F%8E%E5%B1%B1%E5%9C%B0%E5%9F%8E%E6%99%AF_AI%E7%94%9F%E6%88%90_20261227/%E8%A1%94%E8%9D%89%E5%9F%8E_%E5%8D%8A%E5%9D%A1%E9%85%92%E6%97%97.png |
-| 衔蝉城_水村山郭.png | PNG 图片（image/png） | 2048×1152，3.54 MB | 初检通过：坡脚临江水村，吊脚木楼、石驳岸、空木船，屋舍顺丘陵坡地层叠成山郭；多只真实四足猫；无人类、无直立猫、无皇宫。 | https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261227/images/%E8%A1%94%E8%9D%89%E5%9F%8E%E5%B1%B1%E5%9C%B0%E5%9F%8E%E6%99%AF_AI%E7%94%9F%E6%88%90_20261227/%E8%A1%94%E8%9D%89%E5%9F%8E_%E6%B0%B4%E6%9D%91%E5%B1%B1%E9%83%AD.png |
+| 衔蝉城_半坡酒旗.png | PNG 图片（image/png） | 2048×1152，3.49 MB | 作者复审未通过（山村/皇宫缺位/猫无服饰）；自检原记：山地坡城半坡，层叠木楼与石阶，上下街高差，沿坡酒肆青布酒旗、暖黄灯笼与薄雾；四只真实四足猫；无人类、无直立猫。旗面有不可读装饰纹样（无叙事用途）。 | https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261227/images/%E8%A1%94%E8%9D%89%E5%9F%8E%E5%B1%B1%E5%9C%B0%E5%9F%8E%E6%99%AF_AI%E7%94%9F%E6%88%90_20261227/%E8%A1%94%E8%9D%89%E5%9F%8E_%E5%8D%8A%E5%9D%A1%E9%85%92%E6%97%97.png |
+| 衔蝉城_水村山郭.png | PNG 图片（image/png） | 2048×1152，3.54 MB | 作者复审未通过（山村/皇宫缺位/猫无服饰）；自检原记：坡脚临江水村，吊脚木楼、石驳岸、空木船，屋舍顺丘陵坡地层叠成山郭；多只真实四足猫；无人类、无直立猫、无皇宫。 | https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261227/images/%E8%A1%94%E8%9D%89%E5%9F%8E%E5%B1%B1%E5%9C%B0%E5%9F%8E%E6%99%AF_AI%E7%94%9F%E6%88%90_20261227/%E8%A1%94%E8%9D%89%E5%9F%8E_%E6%B0%B4%E6%9D%91%E5%B1%B1%E9%83%AD.png |
 | 衔蝉城_宫檐一角.png | PNG 图片（image/png） | 2048×1152，3.33 MB | 审图未通过（地标越权）：窄巷石阶成立，但街尽头正中宫阁露出两层重檐与红墙，偏完整、居中，超过“楼瓦间只露一重宫檐一角”；一只四足猫蹲在石阶边。 | https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261227/images/%E8%A1%94%E8%9D%89%E5%9F%8E%E5%B1%B1%E5%9C%B0%E5%9F%8E%E6%99%AF_AI%E7%94%9F%E6%88%90_20261227/%E8%A1%94%E8%9D%89%E5%9F%8E_%E5%AE%AB%E6%AA%90%E4%B8%80%E8%A7%92.png |
