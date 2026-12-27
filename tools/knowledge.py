@@ -94,6 +94,7 @@ def audit():
             if needle not in Path(name).read_text():
                 raise SystemExit(f'前提依据变化 {name} {needle}')
     queries = [
+        (['mm','从夜鹭视角重写初遇','--brief'], '两次抢鱼才是相遇'),
         (['mm','山下镇第一天夜鹭能陪他进店吗','--brief'], '山下镇手记.md'),
         (['mm-voice','夜鹭说话怎么听着太用力','--brief'], '一只猫的嗓子.md'),
         (['mm-dashi','猫脸像平涂一样没体积','--brief'], '光影之道.md'),
