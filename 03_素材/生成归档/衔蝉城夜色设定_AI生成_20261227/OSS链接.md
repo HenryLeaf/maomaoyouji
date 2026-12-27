@@ -4,9 +4,10 @@
 - OSS 目录：`oss://henry-tanhua/maomaoyouji/generated/20261227/images/衔蝉城夜色设定_AI生成_20261227/`
 - 文件数：2
 - 说明：基于作者提供的外部城池夜街气氛参考，结合《猫猫世界》既有照片级写实胶片风格，设计衔蝉城“长街月夜”与“城南鱼市夜市”两个基础城景；全部为 2048×1152、16:9 原生 PNG，无人类、无直立/穿衣猫。
+- **状态更新（2026-12-27）**：作者指出衔蝉城为山地坡城（丘陵、坡地、酒肆、酒旗、水村、山郭，皇宫只在楼宇间露一角）；本批两张把城画成平地直线长街、皇宫完整可见，**地形与空间设定不符，未通过**。记录见 [地形与空间设定不符](../../../04_bad_case/图片/场景设定/地形与空间设定不符.md)。
 - 提示词：见 `prompts/猫猫大师/001–002`。
 
 | 文件（名称） | 类型 | 规格 / 大小 | 描述 | OSS 链接 |
 |---|---|---|---|---|
-| 衔蝉城_长街月夜.png | PNG 图片（image/png） | 2048×1152，3.32 MB | 夜里的衔蝉城长街：湿润青石板、青灰瓦木楼、檐下暖黄纸灯笼、薄雾与满月；尽头远处城北皇宫剪影；几只真实短毛猫四足行走或蹲坐；无人类、无直立猫；PASS。 | https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261227/images/衔蝉城夜色设定_AI生成_20261227/%E8%A1%94%E8%9D%89%E5%9F%8E_%E9%95%BF%E8%A1%97%E6%9C%88%E5%A4%9C.png |
-| 衔蝉城_鱼市夜灯.png | PNG 图片（image/png） | 2048×1152，3.44 MB | 城南鱼市夜市：长须江边青石码头、木棚鱼摊、竹篓与成排鱼干、暖灯与江面碎光、空木船；远处青石城墙与城北皇宫；三只真猫蹲伏、伏卧、四足走过；无人类、无直立猫；PASS。 | https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261227/images/衔蝉城夜色设定_AI生成_20261227/%E8%A1%94%E8%9D%89%E5%9F%8E_%E9%B1%BC%E5%B8%82%E5%A4%9C%E7%81%AF.png |
+| 衔蝉城_长街月夜.png | PNG 图片（image/png） | 2048×1152，3.32 MB | 未通过（地形与空间设定不符）：夜里的长街被画成平地直线长街，尽头皇宫完整可见；无人类、无直立猫。画风与夜灯氛围可用。 | https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261227/images/衔蝉城夜色设定_AI生成_20261227/%E8%A1%94%E8%9D%89%E5%9F%8E_%E9%95%BF%E8%A1%97%E6%9C%88%E5%A4%9C.png |
+| 衔蝉城_鱼市夜灯.png | PNG 图片（image/png） | 2048×1152，3.44 MB | 未通过（地形与空间设定不符）：鱼市码头被画成平地，皇宫完整可见；无人类、无直立猫。鱼市、空船与灯光氛围可用。 | https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261227/images/衔蝉城夜色设定_AI生成_20261227/%E8%A1%94%E8%9D%89%E5%9F%8E_%E9%B1%BC%E5%B8%82%E5%A4%9C%E7%81%AF.png |
