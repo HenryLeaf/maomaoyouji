@@ -133,6 +133,19 @@ def read_passage(location, budget):
     print(header, *lines[start:end], sep='\n')
 
 
+def scene_brief(args, query, other, aliases):
+    from brief import brief
+    if other:
+        from brief import Passages
+        corpus = Passages()
+        divider = '—— 第二处依据 ——'
+        room = (args.chars - len(divider) - 1) // 2
+        brief(args.role, query, aliases, (args.limit+1)//2, room, corpus)
+        print(divider)
+        return brief(args.role, other, aliases, args.limit//2, room, corpus)
+    return brief(args.role, query, aliases, args.limit, args.chars)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("role", choices=["mm", "mm-dashi", "mm-voice"])
@@ -142,6 +155,9 @@ def main():
     parser.add_argument("--also", metavar="问题", help="在总预算中另留一半查第二个问题")
     parser.add_argument("--read", action="store_true", help="按 路径:行号 展开原文，止于同节")
     parser.add_argument("--create", action="store_true", help="先读原初全文，再查场景。--chars 仅限制补充材料")
+    parser.add_argument("--receipt", help="本次合卷末页回执，仅配 --create")
+    parser.add_argument("--focus", action="append", help="本场关键原文 路径:行号，可重复，独立于检索排序")
+    parser.add_argument("--part", type=int, help="按 4400 字分段回读 --create，从 1 开始")
     parser.add_argument("--brief", action="store_true", help="按问题找多类原文证据")
     parser.add_argument("--related", action="store_true", help="补充同题来源和反例")
     parser.add_argument("--limit", type=int, default=6)
@@ -150,6 +166,10 @@ def main():
     parser.add_argument("--count", action="store_true", help="只报全库覆盖与命中行数")
     parser.add_argument("--aliases", action="store_true", help="全库模式也展开别名")
     args = parser.parse_args()
+    if not args.create and (args.receipt is not None or args.focus or args.part is not None):
+        parser.error('--receipt、--focus 和 --part 仅用于 --create')
+    if args.part is not None and args.part < 1:
+        parser.error('--part 从 1 开始')
     if args.limit < 1 or args.chars < 300:
         parser.error("--limit 至少为 1，--chars 至少为 300")
     import os
@@ -172,17 +192,38 @@ def main():
     if args.create:
         if args.all or args.count or args.aliases or args.related or args.intent != 'auto' or args.brief:
             parser.error('--create 单独用于创作')
+        from contextlib import redirect_stdout
+        from io import StringIO
         from creation import reading, scene_query
-        from inherit import START, contrast
+        from handoff import require_complete
+        from inherit import START, contrast, edition
         query = ' '.join(terms)
-        print(START)
-        print(reading(query + ("\n" + other if other else "")))
-        print(contrast())
-        terms = [scene_query(query)]
-        if other:
-            other = scene_query(other)
-        print('\n## 场景补充 · 查不到仍须回到世界本身，未有发现不动笔')
-        args.brief = True
+        with redirect_stdout(StringIO()) as output:
+            if args.receipt is None:
+                print(f'仅预读 · 尚未核对通读进度。接手用 python3 tools/inherit.py --begin --role {args.role}，末页后加 --receipt 回读。')
+            else:
+                require_complete(args.receipt, args.role)
+            print(START)
+            print(reading(query + ("\n" + other if other else "")))
+            print(contrast())
+            for location in dict.fromkeys(args.focus or []):
+                print('\n## 本场指定原文 · 另核角色能知道什么')
+                try:
+                    read_passage(location, max(2400, args.chars))
+                except ValueError as exc:
+                    parser.error(str(exc))
+            print('\n## 场景补充 · 查不到仍须回到世界本身，未有发现不动笔')
+            scene_brief(args, scene_query(query), scene_query(other) if other else '', aliases)
+        body = output.getvalue()
+        if args.part is None:
+            print(body, end='')
+        else:
+            parts = [body[i:i+4400] for i in range(0, len(body), 4400)]
+            if args.part > len(parts):
+                parser.error(f'回读共 {len(parts)} 段')
+            print(parts[args.part-1])
+            print(f'回读 {edition(parts)} · 第 {args.part}/{len(parts)} 段完')
+        return
     if args.brief and (args.all or args.count or args.aliases):
         parser.error('--brief 与全库查询选项分开使用')
     if args.all or args.count:
@@ -192,16 +233,7 @@ def main():
     if args.brief:
         if args.related or args.intent != 'auto':
             parser.error('--brief 单独用于问题检索')
-        from brief import brief
-        if other:
-            from brief import Passages
-            corpus = Passages()
-            divider = '—— 第二处依据 ——'
-            room = (args.chars - len(divider) - 1) // 2
-            brief(args.role, ' '.join(terms), aliases, (args.limit+1)//2, room, corpus)
-            print(divider)
-            return brief(args.role, other, aliases, args.limit//2, room, corpus)
-        return brief(args.role, ' '.join(terms), aliases, args.limit, args.chars)
+        return scene_brief(args, ' '.join(terms), other, aliases)
     intent = args.intent
     terms_text = ' '.join(terms)
     topics = [r for r in TOPICS if any(key in terms_text for key in r[2].split('|'))]

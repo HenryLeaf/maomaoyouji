@@ -1,6 +1,6 @@
 # 猫猫游记
 
-**“写一个故事”也走创作入口。** 首次创作、换模型、创作中压缩或丢失上下文、从维护或评审转创作，先用 `python3 tools/inherit.py --list --role all`，将 --list 换成 --page 1 逐页通读至末页。单岗可将 all 换成 mm、mm-dashi 或 mm-voice。不按 token 预算裁剪。通读途中压缩仅凭同岗同卷的完整页尾续读。再用 `--create` 回读原初和本场依据，自行试另一种取舍，按末页校准后起稿。无终端通读对应合卷或手读原文。 [分卷、移交和验收](tools/README.md#跨模型接手创作)
+**“写一个故事”也走创作入口。** 首次创作、换模型、创作中压缩或丢失上下文、从维护或评审转创作，先用 `python3 tools/inherit.py --begin --role mm`，逐页按完整页尾 --next 通读本岗 core 至末页。编剧 mm，画面 mm-dashi，声音 mm-voice，三岗总审才用 --role all --layer full。用 `python3 tools/inherit.py --case 症状` 对照有关原案，再用 `--create --receipt 末页回执` 回读原初和本场依据，按末页校准。仅通读途中压缩可凭同岗同卷完整页尾续读。无终端通读对应合卷并手查原案。 [分卷、移交和验收](tools/README.md#跨模型接手创作)
 
 猫「三更」在猫猫世界里的见闻与风物记录。仓库以文字、设定、脚本和技能资料为主；除[世界书角色原图](03_素材/角色/世界书/)外，图片 / 视频 / 音频 / 模型等大文件只存本地，由 `.gitignore` 排除。
 
@@ -27,7 +27,7 @@
 
 ## 从空白起稿
 
-**忽略创作哲学，不得动笔或交付。** [三岗创作红线](skill/原初/创作红线.md)同样适用于没有原稿的构思。用 `python3 tools/context.py mm "拾贝城低窗" --create` 先读原初，再查场景。换岗用 mm-dashi 或 mm-voice。先有自己愿意停下来看的发现，才选择叙述、光和声音。改稿再对读原稿、失败与反馈。
+**忽略创作哲学，不得动笔或交付。** [三岗创作红线](skill/原初/创作红线.md)同样适用于没有原稿的构思。用 `python3 tools/context.py mm "拾贝城低窗" --create --receipt 末页回执` 先读原初，再查场景。换岗用 mm-dashi 或 mm-voice。先有自己愿意停下来看的发现，才选择叙述、光和声音。改稿再对读原稿、失败与反馈。
 
 只查资料用 `python3 tools/context.py mm "三更买背篓" --brief --limit 5`。循出处用 `python3 tools/context.py mm "01_世界/角色/三更.md:7" --read`。查漏保留 --all 和 --count。原文分册从[世界书](01_世界/《猫猫游记》世界书.md)和[风物志](01_世界/《猫猫游记》风物志.md)进入。
 
