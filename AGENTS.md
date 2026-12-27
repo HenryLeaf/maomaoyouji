@@ -2,6 +2,8 @@
 
 先读 [README.md](README.md)，在仓库根目录执行 `bash tools/start.sh`。完成修改后执行 `bash tools/push.sh -- 路径/文件.md`。成功回执为 `OK`。
 
+**“写一个故事”也走创作入口。** 换模型、新会话、上下文丢失、从审查或维护转入创作，先用 `python3 tools/inherit.py --list` 逐页通读，再按本次问题用 `--create`。无终端时读《猫猫游记·创作接手》合卷或按仓库手册手读。创作阅读不按维护预算裁剪。
+
 机械维护优先调用脚本。查任务实例、预期回执与异常恢复时，按需打开[维护工具使用手册](tools/README.md)对应一节。创作规则和各岗位入口见 README。
 
 创作定位先用 `python3 tools/context.py mm 关键词 --limit 2`，按岗位替换 mm。查漏用 `--count` 后按需读取。全库目录由维护命令生成，不手改。迁移用 `--preserve`，交付前核对待推提交。

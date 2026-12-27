@@ -173,8 +173,11 @@ def main():
         if args.all or args.count or args.aliases or args.related or args.intent != 'auto' or args.brief:
             parser.error('--create 单独用于创作')
         from creation import reading, scene_query
+        from inherit import START, contrast
         query = ' '.join(terms)
+        print(START)
         print(reading(query + ("\n" + other if other else "")))
+        print(contrast())
         terms = [scene_query(query)]
         if other:
             other = scene_query(other)
