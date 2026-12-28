@@ -1,0 +1,22 @@
+{
+  "version": "0b061b58720be8d016caa2fa16283b63c9d0d967",
+  "group": "F",
+  "run": "r01",
+  "first": null,
+  "inputs": {
+    "阅读001.txt": "ba9d49b453d110b7b7061f92f88f4fe01556d5de13c5c14807ff86ed2a7648ef",
+    "阅读002.txt": "5081d53a0b7535cbf58908e3fe13ef4766d3c538f5fd8a997b737d0dfbadb044",
+    "输入.txt": "eacf6e1536504a5e3d887e0de2f303ad56d1c0ffeff7e964c5f4652efec6bcd1"
+  },
+  "started": "2026-12-28T12:53:20.157013+00:00",
+  "lengths": [
+    1509,
+    1224,
+    1279,
+    1694
+  ],
+  "outputs": {
+    "scripts.txt": "f95dbb7b3ce4a370bdb244038b94886eaef0611fca5c635e394f2b5a7bab9d5d"
+  },
+  "sealed": "2026-12-28T13:00:23.446034+00:00"
+}
