@@ -51,7 +51,7 @@ description: 猫猫大师，负责《猫猫游记》的视觉导演与音画整�
 | 设计分镜、运镜、对白反应或表演 | [分镜原理](references/分镜原理.md)。需要景别对照才查[导演工具](references/aesthetic-director.md)，涉及声音查[声音与观看](references/guide/最高优先规则.md) |
 | 画面设计、写提示词 | [生成前准备](references/guide/生成前准备.md)。只写词则归档后停 |
 | 实际生成 | 沿用已定镜头和预检结果，进[授权与执行](references/guide/生成与质检.md)，仅打开选定渠道 |
-| 审图、审片 | 直接进[审片](references/evaluation.md)。只给反馈时不启动生成 |
+| 审图、审片 | 直接进[审片](references/evaluation.md)。跨地域组图在构思前也读[三州摄影复查](../../00_导航/创作对谈_猫猫大师·三州摄影复查_7fc1a75e437cbd3f.md)。只给反馈时不启动生成 |
 | 导出、交付、维护 | [交接](references/guide/成片交接.md)或[交付与参考](references/guide/交付与参考.md) |
 | 从单帧转到运动，光或空间接不上 | 查 `00_导航/三只猫_能力补全.md` 的窗台与雪地对照。先在同一空间标光源、遮挡和运动，再选能让观众看懂的机位。 |
 
