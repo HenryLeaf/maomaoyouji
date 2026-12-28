@@ -3,9 +3,9 @@
 > 主题图文合看：[南国顺水前两州·风物城市图录](../图录/18_南国顺水前两州_风物城市.md)；本文件按 OSS 批次保留逐文件清单。
 
 - OSS 目录：`oss://henry-tanhua/maomaoyouji/generated/20261228/images/南国顺水前两州_风物城市_AI生成_20261228/`
-- 文件数：10
+- 文件数：14（首轮 10 + 重画 4）
 - 说明：按顺水前两州正典生成——云山州（枕窗城、石堰镇、鱼笱镇、晒鳞镇）5 张，长夏州（花狸渡梅爪埠、纸坊镇、菱塘镇、瓜洲）5 张；2048×1152、16:9 原生 PNG，写实胶片风格。
-- 状态：自检 6 张通过、4 张未通过（待作者复审）；未通过图不自动重抽。
+- 状态：首轮 6 张通过、4 张未通过；重画轮 003 v2 通过，001 v2/005 v2/006 v2 仍未通过。当前可用 7 张；停手不自动重抽。
 - 提示词：见 `prompts/猫猫大师/001–010`。
 
 | 文件（名称） | 类型 | 规格 / 大小 | 自检 | 描述 | OSS 链接 |
@@ -20,3 +20,7 @@
 | 008_长夏州_纸坊镇_抄纸晒纸墙.png | PNG 图片（image/png） | 2048×1152，3.36 MB | PASS | 长夏州·纸坊镇 抄纸与晒纸墙。竹帘抄纸、石浆池、长晒纸墙、风吹纸角、两只披挂猫；无明火、无人类、无直立。 | https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261228/images/%E5%8D%97%E5%9B%BD%E9%A1%BA%E6%B0%B4%E5%89%8D%E4%B8%A4%E5%B7%9E_%E9%A3%8E%E7%89%A9%E5%9F%8E%E5%B8%82_AI%E7%94%9F%E6%88%90_20261228/008_%E9%95%BF%E5%A4%8F%E5%B7%9E_%E7%BA%B8%E5%9D%8A%E9%95%87_%E6%8A%84%E7%BA%B8%E6%99%92%E7%BA%B8%E5%A2%99.png |
 | 009_长夏州_菱塘镇_菱桶采菱.png | PNG 图片（image/png） | 2048×1152，3.60 MB | PASS | 长夏州·菱塘镇 菱桶采菱。木菱桶、磨亮桶沿、掌垫托菱、塘埂列队、菱叶与夏季积云；前景猫披挂、无人类。 | https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261228/images/%E5%8D%97%E5%9B%BD%E9%A1%BA%E6%B0%B4%E5%89%8D%E4%B8%A4%E5%B7%9E_%E9%A3%8E%E7%89%A9%E5%9F%8E%E5%B8%82_AI%E7%94%9F%E6%88%90_20261228/009_%E9%95%BF%E5%A4%8F%E5%B7%9E_%E8%8F%B1%E5%A1%98%E9%95%87_%E8%8F%B1%E6%A1%B6%E9%87%87%E8%8F%B1.png |
 | 010_长夏州_瓜洲_沙地拍瓜.png | PNG 图片（image/png） | 2048×1152，3.57 MB | PASS | 长夏州·瓜洲 沙地拍瓜。沙地瓜田、前掌拍瓜听声、自然裂开的瓜、远处江面与积云；猫披挂、无人类、无刀。 | https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261228/images/%E5%8D%97%E5%9B%BD%E9%A1%BA%E6%B0%B4%E5%89%8D%E4%B8%A4%E5%B7%9E_%E9%A3%8E%E7%89%A9%E5%9F%8E%E5%B8%82_AI%E7%94%9F%E6%88%90_20261228/010_%E9%95%BF%E5%A4%8F%E5%B7%9E_%E7%93%9C%E6%B4%B2_%E6%B2%99%E5%9C%B0%E6%8B%8D%E7%93%9C.png |
+| 001_云山州_枕窗城_半坡窗墙_v2.png | PNG 图片（image/png） | 2048×1152，3.31 MB | FAIL | 云山州·枕窗城 半坡窗墙（重画 v2）。人类船夫已消除；但屋顶与远处石台仍有 4 只猫缺披挂（近景猫有披挂）。 | https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261228/images/%E5%8D%97%E5%9B%BD%E9%A1%BA%E6%B0%B4%E5%89%8D%E4%B8%A4%E5%B7%9E_%E9%A3%8E%E7%89%A9%E5%9F%8E%E5%B8%82_AI%E7%94%9F%E6%88%90_20261228/001_%E4%BA%91%E5%B1%B1%E5%B7%9E_%E6%9E%95%E7%AA%97%E5%9F%8E_%E5%8D%8A%E5%9D%A1%E7%AA%97%E5%A2%99_v2.png |
+| 003_云山州_石堰镇_石堰水磨_v2.png | PNG 图片（image/png） | 2048×1152，3.61 MB | PASS | 云山州·石堰镇 石堰与水磨坊（重画 v2）。竹筏无人；石堰、木水轮磨坊、青石方料、猫披挂与晨雾成立。 | https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261228/images/%E5%8D%97%E5%9B%BD%E9%A1%BA%E6%B0%B4%E5%89%8D%E4%B8%A4%E5%B7%9E_%E9%A3%8E%E7%89%A9%E5%9F%8E%E5%B8%82_AI%E7%94%9F%E6%88%90_20261228/003_%E4%BA%91%E5%B1%B1%E5%B7%9E_%E7%9F%B3%E5%A0%B0%E9%95%87_%E7%9F%B3%E5%A0%B0%E6%B0%B4%E7%A3%A8_v2.png |
+| 005_云山州_晒鳞镇_满镇晒鱼_v2.png | PNG 图片（image/png） | 2048×1152，4.15 MB | FAIL | 云山州·晒鳞镇 满镇晒鱼（重画 v2）。右侧石台上 1 只猫仍裸身无披挂；远景仍是现代白墙方窗平顶房。 | https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261228/images/%E5%8D%97%E5%9B%BD%E9%A1%BA%E6%B0%B4%E5%89%8D%E4%B8%A4%E5%B7%9E_%E9%A3%8E%E7%89%A9%E5%9F%8E%E5%B8%82_AI%E7%94%9F%E6%88%90_20261228/005_%E4%BA%91%E5%B1%B1%E5%B7%9E_%E6%99%92%E9%B3%9E%E9%95%87_%E6%BB%A1%E9%95%87%E6%99%92%E9%B1%BC_v2.png |
+| 006_长夏州_花狸渡梅爪埠_雨后爪印_v2.png | PNG 图片（image/png） | 2048×1152，3.43 MB | FAIL | 长夏州·花狸渡梅爪埠 雨后爪印（重画 v2）。梅爪埠爪印仍大过猫头、整齐明显（作者明确要求更浅更小更不明显）；乌篷船与远岸出现多个人类。 | https://henry-tanhua.oss-cn-shenzhen.aliyuncs.com/maomaoyouji/generated/20261228/images/%E5%8D%97%E5%9B%BD%E9%A1%BA%E6%B0%B4%E5%89%8D%E4%B8%A4%E5%B7%9E_%E9%A3%8E%E7%89%A9%E5%9F%8E%E5%B8%82_AI%E7%94%9F%E6%88%90_20261228/006_%E9%95%BF%E5%A4%8F%E5%B7%9E_%E8%8A%B1%E7%8B%B8%E6%B8%A1%E6%A2%85%E7%88%AA%E5%9F%A0_%E9%9B%A8%E5%90%8E%E7%88%AA%E5%8D%B0_v2.png |
