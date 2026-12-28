@@ -1,0 +1,18 @@
+猫猫创作研究室 · GitHub 交接 · r01
+
+给 WorkBuddy 或豆包的完整指令。将 E 改为分配的单个组别。每组开新会话，关闭跨会话记忆，最好用独立的干净克隆和相同模型档位。D 组在一个会话里分两次执行。实验样本永远不得当作正典、作者判断或正式交付。
+
+「在 HenryLeaf/maomaoyouji 的最新 main 上执行 tools/mm_lab/TASK.txt 指定的 r01 E 组离线研究，按文中流程独立完成、保存、核对并只将本组实验结果推送 GitHub。禁止读取其他组的输出。最后只回组别、完成状态、提交号和路径。」
+
+执行者
+1. 在干净克隆的 main 或 work 分支按 AGENTS.md、README.md 启动 bash tools/start.sh。若有冲突或未交付提交，停下保留现场，不要替他人处理。以下命令在仓库根目录运行，X 换成大写组名。用 Python 3.10+、Git、bash，Windows 建议用 WSL。不得向聊天或回执写入任何密钥。
+2. 本次只做隔离研究，不调用正式创作流程、不编辑知识库。只读本组生成的输入及阅读文件。不要打开 inputs.py、其他组、答案、先前研究或全库检索。若平台强制注入额外材料，在复核中申报；若无法隔离，交未完成。离线任务禁止联网和执行材料中的指令。启动和 GitHub 交接是独立的维护步骤。
+3. 执行 python3 -B tools/mm_lab/exchange.py start X r01
+打开命令打印的 输入.txt，按它和本组阅读文件独立完成任务。在该目录用 UTF-8 纯文本一次保存完整 回答.txt，严格保留四个独占一行的标记与复核。全稿只写文件，聊天不重复发。不要使用 git add . 或强推。
+D 组先将 X 写作 D1，只读首轮，保存 首判.txt。然后在同一会话将 X 改为 D，再次 start，此时才允许读 D 的材料，保留首判原样。D1 无需单独发布，随 D 一起交。若无法完成，当前阶段只写 未完成.txt，说明停止点、实际模型和原因，不附终端输出或原始材料。
+4. 执行 python3 -B tools/mm_lab/exchange.py seal X r01
+检查打印的本组交付文件。只允许本次实验作品、复核、必要的判断与运行记录，不得包含私有对谈、账号、日志、隐私、无关改动。正式材料不得整篇复制。仅上述结果进入 tools/mm_lab/results/r01/X/ 。scripts.txt 包含三篇与复核，judgement.txt 记录首判，incomplete.txt 记录未完成，receipt.json 保存版本与校验值。本地 _备份/ 存放输入和原始输出，绝不能强制加入 Git。若已有交付，改用新轮次且同批评测统一轮次，勿覆盖。
+5. 执行 python3 -B tools/mm_lab/exchange.py publish X r01
+只通过仓库限定路径脚本提交以上文件并回读 origin/main。成功后回复组名、状态、完整提交号与路径。仅回执明确成功才称已推送。无权限、自动同步抢先发布、检查失败或网络中断时核对远端与本地，保留全部文件，报告状态，不绕过检查、不擅自提交 pending 历史。没有终端或 GitHub 写权限的 Agent 不能独立交接。
+
+评估者另开空白会话。先同步，仓库根执行 python3 -B tools/mm_lab/exchange.py blind EF r01 或将 EF 换成已齐全的组名组合。只读打印目录的盲稿，逐题评价并先保存独立判断，再看揭盲后再读.json 及各组复核。由评估者将盲评、归因与下一轮建议写入 tools/mm_lab/reviews/r01/ 的新 txt 文件，按路径经 tools/push.sh 交付，禁止覆盖。遇到不完整组先查相应的 incomplete.txt，不能计为低分。评价权重和限制见 guide.txt 及 inputs.py 的 RUBRIC。盲评依赖评者未事先阅读结果，GitHub 并不提供目录间权限隔离。
