@@ -7,7 +7,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
-from run import ROOT, VERSION, METHOD, inputs, sources, put, dump, digest, split, git, collect
+from run import EXAMPLES, ROOT, VERSION, METHOD, inputs, sources, put, dump, digest, split, git, collect
 
 HERE = Path(__file__).resolve().parent
 LOCAL = HERE/'_备份'
@@ -127,6 +127,23 @@ def publish(run, group):
     print('OK', tip, *paths)
 
 
+def check_inputs(group, materials, recorded):
+    files = inputs_for_review(group, materials)
+    if recorded == {k: digest(v.encode()) for k, v in files.items()}:
+        return
+    if group == 'F':
+        # Historical Windows export formatted only the six source labels via Path.
+        # Rebuild from committed originals, never normalize arbitrary submitted text.
+        win = materials['F']
+        for path in EXAMPLES:
+            win = win.replace(f'来源 `{path}`', '来源 `' + path.replace('/', chr(92)) + '`')
+        variant = inputs_for_review(group, {'F': win})
+        if recorded == {k: digest(v.encode()) for k, v in variant.items()}:
+            print('已核对 Windows 来源路径版本')
+            return
+    raise ValueError('实验输入不匹配')
+
+
 def blind(run, groups, ref='origin/main'):
     tip = git('rev-parse','--verify','--end-of-options',ref+'^{commit}').decode().strip()
     base = safe(LOCAL,run)
@@ -136,8 +153,8 @@ def blind(run, groups, ref='origin/main'):
     for group in groups:
         prefix = f'{tip}:tools/mm_lab/results/{run}/{group}/'
         meta = json.loads(git('show',prefix+'receipt.json'))
-        expected = {k:digest(v.encode()) for k,v in inputs_for_review(group, materials).items()}
-        if (meta['version'], meta['run'], meta['group'], meta['inputs']) != (VERSION, run, group, expected):
+        check_inputs(group, materials, meta['inputs'])
+        if (meta['version'], meta['run'], meta['group']) != (VERSION, run, group):
             raise ValueError('实验条件不一致')
         for key in (['首判','回答'] if group == 'D' else ['回答']):
             name = TYPES[key]
