@@ -302,6 +302,14 @@ python3 tools/dialogue.py /tmp/talk.txt --topic 求助 --reason '先分清谁开
 
 在允许仓库读者看到这八份文件的全部改动（含中间稿）时，运行 `python3 tools/world_backup.py enable`。范围固定为导航中的三州定名核查、公开定稿记录，以及世界书、风物志总册、南国岁时记、顺水七州、十九州行旅核对、猫的文明。不会上传整个快照、其他对谈、代码或图片。只有当前工作树启用，在线 start.sh 会拉起已启用的监视。升级脚本后停用并等旧进程退出再启用。
 
-运行时每五分钟检查，变化打成 ZIP，复用 recovery.py 按内容编号上传并回读，断网保留在 Git 目录 world-backup 下重试。无变化检查分支存在。每个不同版本会保留一个 recovery/编号 分支，与仓库同等可见。仍需显式交付 main。环境休眠时不执行，脚本不能读取聊天。
+运行时每五分钟检查，变化打成 ZIP，复用 recovery.py 按内容编号上传并回读，断网保留在 Git 目录 world-backup 下重试。无变化检查分支存在。每个不同版本会保留一个 recovery/编号 分支，与仓库同等可见。该备份不交付 main，主线由单独的交付流程处理。环境休眠时不执行，脚本不能读取聊天。
 
 用 `python3 tools/world_backup.py once` 立即备份，`status` 核对进程、最近成功时间、待传队列及当前内容编号，失败查 Git 目录 world-backup/watch.log。用 `python3 tools/recovery.py restore 编号 /tmp/找回.zip` 还原至新文件再逐项比对。用 `python3 tools/world_backup.py disable` 停止后续轮次，已开始的上传可能完成，历史保留。
+
+## 自动提交主线
+
+当前工作树用 `python3 tools/auto_main.py enable` 启用，立即检查。之后在线 start.sh 会重启已启用的监视。运行中每 300 秒扫描，合并期间的连续保存，文件稳定 10 秒后才交付。无变化不联网、不调用模型。沿用 push.sh 的本地快照、拉取合并、隔离测试、非强推和 GitHub 版本核对。断网重试，仅续推监视自身记录的版本。冲突、测试失败、人工待推提交均保留现场。云环境休眠时不运行。其他克隆需单独启用。
+
+`python3 tools/auto_main.py status` 查最近一轮，Git 目录 auto-main/last 为上次自动交付提交号，失败看 auto-main/log 和 agent-push.log。用 `python3 tools/auto_main.py disable` 停止后续轮次，正在发布的批次可能完成。其他 Agent 仍可按路径显式交付。
+
+仅 work/main 的未暂存普通文本和新文件参与，扩展名见 auto_main.py。暂存、冲突或删除会暂停批次，需按路径核对。跳过忽略的新文件、隐藏路径、私稿、创作对谈、链接、空文件、二进制、超过 2 MB 的文件和部分疑似凭据。识别规则无法保证发现全部敏感信息。私密内容请放仓库外。需留本地的文件先在 Git 目录 auto-main/hold 中逐行写仓库相对路径，移出名单前确认可发布。启用期间符合条件的新文本也会发布。

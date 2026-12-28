@@ -54,6 +54,26 @@ class Workspace(unittest.TestCase):
         self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
         return result.stdout.strip()
 
+    def test_automatic_main(self):
+        self.put('.git/auto-main/enabled', '')
+        self.put('.git/auto-main/hold', 'draft.py\n')
+        self.put('draft.py', 'draft')
+        self.put('secret.json', 'no')
+        self.put('.env', 'no')
+        self.put('code.py', 'x = 1\n')
+        cycle = ('python3', '-c', 'import sys; sys.path.insert(0,"tools"); import auto_main as a; '
+                 'a.time.sleep=lambda _:None; a.cycle(a.Path(".git/auto-main"))')
+        self.cmd(*cycle)
+        tip = self.cmd('git', 'rev-parse', 'HEAD')
+        self.assertEqual(self.cmd('git', '--git-dir', str(self.origin), 'show', 'main:code.py'), 'x = 1')
+        self.assertEqual(self.cmd('git', 'diff', '--name-only', 'HEAD^', 'HEAD'), 'code.py')
+        self.cmd(*cycle)
+        self.assertEqual(self.cmd('git', 'rev-parse', 'HEAD'), tip)
+        self.put('code.py', 'x = 2\n')
+        self.cmd('git', 'add', 'code.py')
+        self.cmd(*cycle, ok=False)
+        self.assertEqual(self.cmd('git', 'rev-parse', 'HEAD'), tip)
+
     def test_snapshot_raw_bytes_and_exclusive_restore(self):
         self.put('未提交.md', '未发稿\r\n')
         first = self.cmd('python3', 'tools/vault.py', 'save')

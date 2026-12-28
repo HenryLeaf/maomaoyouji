@@ -17,6 +17,7 @@ if ! python3 tools/vault.py status; then
 fi
 python3 tools/vault.py save
 if [[ ${1:-} != --offline ]]; then
+    if [[ -f "$gitdir/auto-main/enabled" ]]; then python3 tools/auto_main.py start; fi
     if [[ -f "$gitdir/world-backup/enabled" ]]; then python3 tools/world_backup.py start; fi
     case $(git symbolic-ref -q --short HEAD) in
         work|main) ;;

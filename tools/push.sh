@@ -32,6 +32,8 @@ exec 9>"$gitdir/agent-push.lock"
 flock -n 9 || { echo BUSY >&2; exit 1; }
 exec 3>&1 >>"$gitdir/agent-push.log" 2>&1
 stage=检查
+auto_main=${MM_AUTO_MAIN:-}
+unset MM_AUTO_MAIN
 workspace=
 finish() {
     local rc=$?
@@ -95,6 +97,7 @@ if (($#)); then
         fi
         git --literal-pathspecs add -A -- "$path"
     done
+    if [[ $auto_main == 1 ]]; then python3 tools/auto_main.py verify "$@"; fi
     tree=$(git write-tree)
     unset GIT_INDEX_FILE
     if [[ $tree != "$(git rev-parse "$before^{tree}")" ]]; then
@@ -182,6 +185,10 @@ for attempt in 1 2 3; do
     if [[ -n $(git status --porcelain -- skill/) ]] && ! git diff --quiet "$remote" HEAD -- skill/; then
         echo '技能有未交付修改，请核对 skill/ 和待推提交' >&3
         exit 1
+    fi
+    if [[ $auto_main == 1 ]]; then
+        printf '%s\n' "$head" > "$gitdir/auto-main/pending.tmp"
+        mv "$gitdir/auto-main/pending.tmp" "$gitdir/auto-main/pending"
     fi
     stage=推送
     if git -c push.followTags=false push --no-follow-tags origin "$head:refs/heads/main"; then
