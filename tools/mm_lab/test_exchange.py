@@ -7,6 +7,17 @@ import exchange as ex
 
 
 class TestExchange(unittest.TestCase):
+    def test_windows_source_labels_only(self):
+        path = ex.EXAMPLES[0]
+        source = f'来源 `{path}`{chr(10)}正文 {path}'
+        def hashes(body):
+            return {k: ex.digest(v.encode()) for k,v in
+                    ex.inputs_for_review('F', {'F': body}).items()}
+        win = path.replace('/', chr(92))
+        ex.check_inputs('F', {'F': source}, hashes(source.replace(path, win, 1)))
+        with self.assertRaises(ValueError):
+            ex.check_inputs('F', {'F': source}, hashes(source.replace(path, win)))
+
     def test_handoff(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp).resolve()
