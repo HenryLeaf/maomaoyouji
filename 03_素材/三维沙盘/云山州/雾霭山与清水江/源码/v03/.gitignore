@@ -1,0 +1,8 @@
+node_modules/
+__pycache__/
+atlas/*.bin
+atlas/*.npy
+atlas/data.json
+atlas/*.jpg
+atlas/atlas.png
+atlas/map.html

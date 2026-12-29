@@ -1,0 +1,22 @@
+<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><link rel="icon" href="data:,"><title>雾霭山与清水江 · 地形沙盘</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#193d39;background:radial-gradient(#f9f7ec,#e6e3d2);font:15px "Noto Serif CJK SC",serif;overflow:hidden}
+header,nav,aside,footer,section{position:fixed;z-index:3}header{top:4%;left:3.5%;pointer-events:none}h1{font-size:clamp(22px,2.8vw,52px);letter-spacing:.1em;margin:6px 0 5px}small{font-size:12px;letter-spacing:.17em;color:#923e27}p{margin:2px 0;font-size:14px}nav,section{display:flex;gap:3px;background:#fffcf1ee;padding:5px;border-radius:7px;box-shadow:0 4px 24px #122e241e}nav{left:50%;bottom:4%;transform:translateX(-50%)}section{right:3%;top:4%}button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:9px 15px;white-space:nowrap;border-radius:5px}button:hover{background:#d5d7c6}button.on{background:#17443f;color:ivory}footer{left:3.5%;bottom:5%;font-size:12px}aside{right:3.5%;bottom:5%;font-size:13px}
+label{position:fixed;z-index:1;pointer-events:none;background:#163f39ed;color:#fff6d9;border:1px solid #f9f3dcc2;letter-spacing:2px;white-space:nowrap;padding:4px 10px;border-radius:3px;transform:translate(-50%,-100%);font-size:14px}
+svg{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}canvas{display:block}body.close header,body.close footer,body.close aside{background:#fffce9ea;padding:9px 15px;border-radius:5px}
+@media(max-width:1050px){aside,footer{display:none}button{font-size:13px;padding:9px 10px}}
+@media(max-width:680px){header{top:2%}header p{display:none}section{top:auto;bottom:12%;right:50%;transform:translateX(50%)}h1{font-size:22px}nav{bottom:3%;gap:0}nav button{padding:9px 6px}label{font-size:11px;padding:4px 6px}}
+nav{max-width:96vw;flex-wrap:wrap;justify-content:center;width:max-content}
+nav button{padding:9px 12px}nav button:nth-child(n+7):not(.on){color:#9c4e2f}
+body.walk section button:nth-child(-n+2),body.walk header p,body.walk footer,body.walk aside{display:none}
+body.walk header{background:none;color:white;text-shadow:0 1px 8px #081625}body.walk header small{color:#f6ddaf}
+@media(max-width:700px){nav button{padding:7px}section{top:2%;bottom:auto;right:2%;transform:none}header{padding:4px!important}h1{font-size:17px}small{font-size:10px}}
+nav button:nth-child(11),nav button:nth-child(12){order:1}
+@media(max-width:1450px){aside,footer{display:none}}
+</style>
+<header><small>猫 猫 游 记　/　云 山 州</small><h1>雾霭山与清水江</h1><p>地形沙盘　·　尺度试用稿</p></header>
+<section><button class=on>地名</button><button class=on>南路</button><button>复位</button></section>
+<svg></svg>
+<nav><button>全域</button><button>俯瞰</button><button>沿江</button><button>山下镇</button><button>雾月渡</button><button>云猫峰</button><button>脊路</button><button>观云台</button><button>回水湾</button><button>坡街</button><button>月渡</button><button>山腰</button><button>出山集</button></nav>
+<footer>拖动旋转　滚轮缩放　右键平移</footer><aside>江面 0 m　 /　峰顶 2,500 m</aside>
+<script>const bench='@@BENCH@@',dem='@@DEM@@',tex='@@TEX@@';SCRIPT</script></html>
