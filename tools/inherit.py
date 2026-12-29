@@ -34,7 +34,7 @@ FIRST = BAMBOO / '实践/第一程'
 # Only released studies. Never glob the practice folder or include held-out prompts.
 STUDIES = [
     FIRST / 'mm-初到-01.md', FIRST / 'mm-再来-01.md',
-    FIRST / 'mm-dashi-初到-01.md', FIRST / '同在-01.md', FIRST / '同在-02.md',
+    FIRST / 'mm-dashi-初到-01.md', FIRST / 'mm-voice-初到-01.md', FIRST / '同在-01.md', FIRST / '同在-02.md',
     BAMBOO / '04_第一程对读.md', BAMBOO / '03_三只猫的胸中之竹.md',
 ]
 MEETING = NAV / '创作对谈_两次抢鱼才是相遇_90e4e0c3e525ff41.md'
