@@ -79,6 +79,21 @@ class Handoff(unittest.TestCase):
 
 
 class Layers(unittest.TestCase):
+    def test_bamboo_handoff(self):
+        first = Path('05_寻道/实践/第一程')
+        expected = [Path('01_世界/角色/半句.md'),
+                    first / 'mm-初到-01.md', first / 'mm-再来-01.md',
+                    first / 'mm-dashi-初到-01.md', first / '同在-01.md',
+                    first / '同在-02.md', Path('05_寻道/04_第一程对读.md'),
+                    Path('05_寻道/03_三只猫的胸中之竹.md')]
+        for role in (*inherit.ROLES, 'all'):
+            for layer in ('core', 'full'):
+                with self.subTest(role=role, layer=layer):
+                    files = [p for _, group in inherit.groups(role, layer) for p in group]
+                    self.assertEqual([p for p in files if p in expected], expected)
+                    self.assertNotIn(first / '再来现场.md', files)
+                    self.assertIn(Path('00_导航/创作对谈_半句·与三更内核相似_4038c103fc5f3198.md'), files)
+
     def test_matrix(self):
         for role in (*inherit.ROLES, 'all'):
             def paths(layer):

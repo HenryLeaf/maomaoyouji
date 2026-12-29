@@ -29,6 +29,14 @@ WORLD = Path('01_世界')
 LIVING = [WORLD / name for name in (
     '《猫猫游记》世界书.md', '猫的文明.md', '世界书·猫猫们的相处.md',
     '《猫猫游记》风物志.md', '角色/三更.md')]
+BAMBOO = Path('05_寻道')
+FIRST = BAMBOO / '实践/第一程'
+# Only released studies. Never glob the practice folder or include held-out prompts.
+STUDIES = [
+    FIRST / 'mm-初到-01.md', FIRST / 'mm-再来-01.md',
+    FIRST / 'mm-dashi-初到-01.md', FIRST / '同在-01.md', FIRST / '同在-02.md',
+    BAMBOO / '04_第一程对读.md', BAMBOO / '03_三只猫的胸中之竹.md',
+]
 MEETING = NAV / '创作对谈_两次抢鱼才是相遇_90e4e0c3e525ff41.md'
 # Read connected passages across crafts. Boundaries are checked against real headings,
 # never a line number or a guess based on punctuation.
@@ -152,8 +160,10 @@ def groups(role='mm', layer='core'):
             ('创作对谈 · 含整理与探索，目录顺序不代表先后', talks),
             ('原初分篇', others),
             ('世界与生活 · 区分世界史、传说和三更所知。灯柱初见为旧说，紧接着核作者对谈', LIVING),
-            ('角色研究 · 夜鹭页仍是草案，不能据此给角色定性', [WORLD / '角色/夜鹭.md']),
+            ('角色研究 · 夜鹭为旧草案，再看半句与作者修正，推想不作正典',
+             [WORLD / '角色/夜鹭.md', WORLD / '角色/半句.md']),
             ('初遇校正 · 以两次抢鱼为准，地点与细节另核', [MEETING]),
+            ('胸中之竹计划 · 第一程试稿与回看。《数到十》曾被指出组装感。读后另寻现场，不续抄桥段', STUDIES),
             ('作者偏好与作品试读 · 验证意见待核', [
                 CASES / '03_作者偏好.md', *cards, TRAVEL / '山下镇手记.md', *scenes,
                 NAV / '原初_第一次作品验证.md', NAV / '原初_第二次作品验证.md'])]
