@@ -27,6 +27,11 @@ function stair(y){
  let k=max(0,y-7),j=floor(k/14),t=k-j*14
  return 1.18+j*3.3+clamp((t-4)/9.6)*3.3
 }
+// Stair boxes are centred 5 cm below the quantized level and 45 cm high.
+function tread(y){
+ const level=stair(y)
+ return (y<7?1.18:level-.1*((level-1.18)*10%1))+.175
+}
 function height(x,y){
  const z=raster(x,y)
  if(abs(x)<120&&y>-12&&y<204){
@@ -166,7 +171,7 @@ for(let j=0;j<641;j++){
  let y=j*.291,x=cx(y),z=stair(y)
  let a=-Math.atan((cx(y+.15)-cx(y-.15))/.3)
  let t=(y-7)%14
- let top=y<7?1.18:stair(y)-.1*((stair(y)-1.18)*10%1)
+ let top=tread(y)-.175
  box(x,y,top-.05,4.21,.45,.37,0x908d85,0,a,'stone')
  if(y>1&&y<44){
  if(j%3===0)for(let row=0;row<top/.34;row++)box(x-2.23,y+row%2*.16,.34*row+.12,.52,.326,.891,0x595956,0,a)
@@ -381,7 +386,7 @@ function cat(x,y,h,angle,scale,coat){
 }
 cat(-.15,-3.28,.415,-2.06,1.15,0x847466)
 cat(.04,-3.98,.415,-2.35,.79,0xafa58f)
-cat(-.78,50.1,stair(50.1)+.16,1.12,1,0x6b5646)
+cat(-.78,50.1,tread(50.1),1.12,1,0x6b5646)
 cat(.59,61.9,stair(61.9)+.17,-1.7,1,0x47342a)
 cat(-.4,68.9,stair(68.9)+.17,1.2,.8,0x90806e)
 for(let j=0;j<55;j++){
@@ -498,11 +503,13 @@ uniform float night;
 float n(vec2 p){return texture2D(field,p/256.).r;}
 float fb(vec2 p){return n(p)*.48+n(p*2.1)*.255+n(p*4.3)*.14+n(p*8.7)*.075+n(p*17.9)*.05;}
 `
+// The street skyline fades into the same haze as the distant terrain.
+const streetHaze={value:false}
 const sky=new T.Mesh(new T.SphereGeometry(6100,40,24),new T.ShaderMaterial({
- side:T.BackSide,depthWrite:false,uniforms:{night,field:{value:field}},
+ side:T.BackSide,depthWrite:false,uniforms:{night,streetHaze,field:{value:field}},
  vertexShader:`varying vec3 D;void main(){D=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);}`,
  fragmentShader:noiseGL+`
- varying vec3 D;
+ varying vec3 D; uniform bool streetHaze;
  void main(){
  vec3 v=normalize(D);vec2 p=v.xz/max(.04,v.y+.157);
  float r=distance(v,normalize(vec3(-.56,.408,.83)));
@@ -514,6 +521,7 @@ const sky=new T.Mesh(new T.SphereGeometry(6100,40,24),new T.ShaderMaterial({
  dark+=vec3(.34,.54,.7)*exp(-r*21.);
  float cut=distance(v,normalize(vec3(-.545,.432,.834)));
  dark+=vec3(.95,1.,1.)*(1.-smoothstep(.034,.036,r))*smoothstep(.031,.034,cut);
+ if(streetHaze)c=mix(vec3(.250,.337,.397),c,smoothstep(.68,.98,v.y));
  gl_FragColor=vec4(mix(c,dark,night),1.);
  #include <colorspace_fragment>
  }`
@@ -543,6 +551,16 @@ for(let i=0;i<110;i++)mist(rand()*2800-1400,536+rand()*154,-410+rand()*1760,340+
 for(let i=0;i<75;i++)mist(rand()*1180-590,658+rand()*82,rand()*860+465,446,132,.52)
 for(let i=0;i<78;i++)mist((rand()<.5?-1:1)*(141+rand()*645),953+rand()*783,1550+rand()*1550,610,226,.47)
 for(let i=0;i<42;i++)mist(rand()*620-360,1.1+rand()*2,-25-rand()*155,85,5+rand()*10,.22)
+// Orthographic basemap: fill only the inlet cut into the local terrain.
+const inlet=new T.Mesh(new T.PlaneGeometry(28,68),new T.ShaderMaterial({
+ transparent:true,depthWrite:false,
+ vertexShader:`varying float y;void main(){y=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying float y;void main(){
+ gl_FragColor=vec4(.056,.27,.312,smoothstep(.0,.43,y));
+ #include <colorspace_fragment>
+ }`
+}))
+inlet.rotation.x=-PI/2;inlet.position.set(-13,.055,-8);scene.add(inlet)
 const water=new T.Mesh(new T.PlaneGeometry(870,426),new T.ShaderMaterial({
  uniforms:{field:{value:field},night},
  vertexShader:`varying vec3 P;void main(){vec4 p=modelMatrix*vec4(position,1.);P=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
@@ -616,7 +634,7 @@ const veil=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
  }`
 }))
 veil.frustumCulled=false;veil.renderOrder=100;atmosphere.add(veil)
-// An unbroken cloud deck below the lookout, with separate drifting banks above it.
+// Keep the valley visible through an irregular break in the cloud bank.
 const seaOfClouds=new T.Mesh(new T.PlaneGeometry(4200,3560,180,160),new T.ShaderMaterial({
  uniforms:{field:{value:field}},side:T.DoubleSide,
  vertexShader:`varying vec3 p;void main(){
@@ -628,12 +646,13 @@ const seaOfClouds=new T.Mesh(new T.PlaneGeometry(4200,3560,180,160),new T.Shader
  varying vec3 p;void main(){
  vec2 u=p.xz*.029;
  float q=fb(u)+.12*fb(u*4.);
+ float bank=smoothstep(145.,530.,abs(p.x)+(q-.5)*245.);
  float v=smoothstep(.27,.8,q);
  vec3 col=mix(vec3(.13,.18,.23),vec3(.9,.93,.97),v);
  col=mix(col,vec3(.61,.69,.76),smoothstep(340.,1950.,distance(p,cameraPosition)));
- gl_FragColor=vec4(col,1.);
+ gl_FragColor=vec4(col,bank);
  #include <colorspace_fragment>
- }`
+ }`,transparent:true,depthWrite:false
 }))
 seaOfClouds.rotation.x=-PI/2;seaOfClouds.position.set(0,623,-459);atmosphere.add(seaOfClouds)
 // A market day is a layer on the same street, not a second set of buildings.
@@ -721,9 +740,9 @@ const presets=[
  [0,750,-1680,6140,.28,.69],[0,0,-1704,5950,0,1.569],[0,15,-8,700,.16,.87],[-4,21,-65,222,.29,.95],[9,3,-7,112,.26,.73],[0,1980,-3100,1650,-.6,.47]]
 const scenes=[
  [route[begin+21][0]+2,levels[begin+21]+5,route[begin+21][1],route[begin+54][0],levels[begin+54]+1,route[begin+54][1],61],
- [0,842.15,1536.2,0,840,1010,76],
+ [0,height(0,1396)+.32,1396,0,315,300,42],
  [-9,1.94,-3,3.1,9.5,38,48],
- [cx(48),stair(48)+1.1,48,cx(65),stair(65)+.7,65,64],
+ [cx(49),tread(49)+.32,49,cx(65),stair(65)+.7,65,64],
  [1.65,1.15,-1.04,-2.25,1.27,-5.87,61],
  [73,1138,1580,120,1064,1756,56]
 ]
@@ -753,18 +772,19 @@ function redraw(){
 }
 function goto(i){
  current=i
+ streetHaze.value=i===9||i===12
  camera=i<6?ortho:pov;controls.object=camera
  controls.maxPolarAngle=i<6?1.52:2.93
  controls.zoomToCursor=i<6
- atmosphere.visible=i>=6;overlay.visible=i<6&&trail.classList.contains('on')
- seaOfClouds.visible=i===7;water.visible=(i>=8&&i<=10)||i===12
+ inlet.visible=i<6;atmosphere.visible=i>=6;overlay.visible=i<6&&trail.classList.contains('on')
+ seaOfClouds.visible=i===7;water.visible=(i>=7&&i<=10)||i===12
  for(let o of vapors){
  if(!o.userData.alpha)o.userData.alpha=o.material.opacity
- o.material.opacity=o.userData.alpha*(i===7?.56:1)
+ o.material.opacity=o.userData.alpha*(i===7?.34*T.MathUtils.smoothstep(abs(o.position.x),180,510):1)
  }
  market.visible=i===12;for(let o of paths)o.visible=i!==7;mountainMode.value=i===12?9:i===11?6:i;night.value=+(i===10)
  for(let [o,material] of patches)o.material=i<6?plains:material
- scene.fog=i<6?null:new T.FogExp2(i===10?0x24374e:i>=8?0x899da9:0xbac9d2,[.00082,.00076,.005,.017,.0048,.0016,.017][i-6])
+ scene.fog=i<6?null:new T.FogExp2(i===10?0x24374e:i>=8?0x899da9:0xbac9d2,[.00082,.00035,.005,.017,.0048,.0016,.017][i-6])
  hemi.intensity=i<6?1.85:i===10?.53:i===8?.84:.97
  light.intensity=i<6?2.3:i===10?.51:1.65
  light.position.set(i===7?6:-6,6,i===7?-1:1)
@@ -774,6 +794,8 @@ function goto(i){
  document.querySelector('h1').textContent=i===12?'出山集 · 青石坡街':i===11?'南路 · 山腰':'雾霭山与清水江'
  if(i>=6){
  const [a,h,b,u,t,v,fov]=scenes[i===12?3:i-6]
+ // Distant water and the riverbed are separated by only 55 mm.
+ pov.near=i===7?6:.075
  pov.aspect=innerWidth/innerHeight;pov.fov=fov+max(0,1-pov.aspect)*25
  pov.updateProjectionMatrix()
  controls.target.set(u,t,-v);pov.position.set(a,h,-b)
