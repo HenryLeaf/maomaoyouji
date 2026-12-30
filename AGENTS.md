@@ -10,6 +10,8 @@
 
 机械维护优先调用脚本。查任务实例、预期回执与异常恢复时，按需打开[维护工具使用手册](tools/README.md)对应一节。创作规则和各岗位入口见 README。
 
+查资料见[查询手册](tools/catalog/README.md)。核名与查稿用 `python3 tools/query.py 批量 查名=枕江州 接续=刨花 --json`。模糊和语义结果只作线索。跨文档用 `python3 tools/context.py mm "问题" --brief --limit 5`，按岗位回读出处。
+
 创作定位先用 `python3 tools/context.py mm 关键词 --limit 2`，按岗位替换 mm。查漏用 `--count` 后按需读取。全库目录由维护命令生成，不手改。迁移用 `--preserve`，交付前核对待推提交。
 
 启动失败先核对快照和日志。交付被拦截时先查 `git log origin/main..HEAD` 和完整差异。仅当全部在本次授权范围内才用 `--pending 完整提交号` 重试。禁止自动填入核对码或绕开检查。

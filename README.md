@@ -10,7 +10,7 @@
 
 ## 从这里读
 
-[山下镇七页与尾声](02_作品/风物志/山下镇手记.md) · [全部作品](02_作品/README.md) · [人物地点](00_导航/对象索引.md) · [作者反馈](04_bad_case/03_作者偏好.md)
+[山下镇七页与尾声](02_作品/风物志/山下镇手记.md) · [全部作品](02_作品/README.md) · [人物地点](00_导航/对象索引.md) · [作者反馈](04_bad_case/03_作者偏好.md) · [资料怎么查](tools/catalog/README.md#按问题选入口)
 
 每场戏只有一处可编辑正文。地点下收试写和分镜，人物页保留人物理解，验证页保留推导和作者原话。旧稿与候选分开，目录顺序不代表定稿。作品总览由脚本生成。
 
@@ -21,8 +21,11 @@
 | 时机 | 命令 |
 |---|---|
 | 会话开始 | `bash tools/start.sh` |
-| 查作品状态、试行对象与出处 | `python3 tools/query.py 批量 接续=刨花 查名=枕江州`，见[查询手册](tools/catalog/README.md) |
-| 记不清名字或只记得意思 | `python3 tools/query.py 找 "那座像砚台的江心小岛" --limit 3`，见[模糊与语义检索](tools/catalog/README.md#模糊与语义检索) |
+| 选查询命令 | `python3 tools/query.py --help` 看例子，直接运行 `python3 tools/query.py` 看完整目录。见[查询手册](tools/catalog/README.md) |
+| 核对稿件状态和旧名 | `python3 tools/query.py 批量 接续=刨花 查名=枕江州`，连同适用说明和依据一起看 |
+| 字可能写错、只记得大意 | `python3 tools/query.py 模糊 云杉州` 或 `python3 tools/query.py 找 "那座像砚台的江心小岛" --limit 3` |
+| 只找作者说过的话 | `python3 tools/query.py 语义 "热闹之中的孤独" --source 作者原话 --limit 3`，打开命中处核对上下文 |
+| 一个问题涉及多份资料 | `python3 tools/context.py mm "三更会推辞别猫的好意吗" --brief --limit 5`，按岗位替换 mm，见[跨文档核对](tools/catalog/README.md#跨文档核对) |
 | 查一段原文 | `python3 tools/context.py mm 旧篓 --limit 1`，查漏加 `--all` |
 | 本地自检 | `bash tools/check.sh`，无损迁移加基准提交号 |
 | 完成修改 | `bash tools/push.sh -- 路径/文件.md 另一个文件.md` |

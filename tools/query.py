@@ -185,16 +185,26 @@ def execute(command, values, limit, source=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""在仓库根目录按需选一条
+  查旧名和稿件状态    python3 tools/query.py 批量 查名=枕江州 接续=刨花 --json
+  名字可能写错        python3 tools/query.py 模糊 云杉州
+  只记得场景          python3 tools/query.py 找 "像砚台的江心小岛" --limit 3
+  核对字面原话        python3 tools/query.py 对谈 "主动去麻烦别人"
+  按意思找原话        python3 tools/query.py 语义 "热闹之中的孤独" --source 作者原话 --limit 3
+  跨文档找创作依据    python3 tools/context.py mm "三更会推辞别猫的好意吗" --brief --limit 5
+
+模糊和语义结果只作线索，请回读出处。完整用法见 tools/catalog/README.md。""",
         usage='python3 tools/query.py [命令] [参数 ...] [--source 来源] [--limit N] [--json | --csv | --md]')
-    parser.add_argument('command', metavar='命令', nargs='?', default='目录',
+    parser.add_argument('command', metavar='命令', nargs='?', default='目录', help='省略时列出全部命令',
                         choices=['目录', *QUERIES, *SPECIAL])
-    parser.add_argument('values', metavar='参数', nargs='*')
+    parser.add_argument('values', metavar='参数', nargs='*', help='批量时每项写成 命令=参数，含空格时给整项加引号')
     formats = parser.add_mutually_exclusive_group()
     formats.add_argument('--json', action='store_true', help='输出 JSON 数组')
     formats.add_argument('--csv', action='store_true', help='单项查询输出 CSV')
     formats.add_argument('--md', action='store_true', help='输出 Markdown 表格')
-    parser.add_argument('--source', choices=retrieval.SOURCES, help='只在指定来源中检索')
-    parser.add_argument('--limit', type=int, default=10, help='每项最多 10 行，0 为全部')
+    parser.add_argument('--source', choices=retrieval.SOURCES, help='找、全文、语义专用，只返回指定来源的原文')
+    parser.add_argument('--limit', type=int, default=10, help='每项返回的行数上限，默认 10，0 为全部')
     args = parser.parse_args()
     if args.limit < 0:
         parser.error('--limit 必须大于等于 0')

@@ -4,7 +4,11 @@
 
 ## 无需写 SQL 的查询
 
-运行 `python3 tools/query.py` 列出命令。查一项用 `python3 tools/query.py 接续 刨花`，查多项用 `python3 tools/query.py 批量 查名=枕江州 影响=砚洲 开篇=猫猫游记`。作品直接读取现有台账，设定先试行少量样本，未命中仍需查原文。此工具需要 SQLite 3.37+。[命令、范围与报错处理](catalog/README.md) · [七张 CSV 的结构](../00_导航/持续改进计划/GPT/数据模型/README.md)
+[按问题选入口](catalog/README.md#按问题选入口) · [一次问多件事](catalog/README.md#一次问多件事) · [七张 CSV 的结构](../00_导航/持续改进计划/GPT/数据模型/README.md) · [检索实测与限制](catalog/README.md#检索实测与限制)
+
+运行 `python3 tools/query.py --help` 看示例，去掉 `--help` 列出全部命令。查稿件用 `python3 tools/query.py 接续 刨花`，多项用 `python3 tools/query.py 批量 查名=枕江州 影响=砚洲 开篇=猫猫游记 --json`。作品读取当前台账，设定仅覆盖已登记对象。需要 SQLite 3.37+，其中 `找`、`语义`、`全文` 和 `索引` 还需 FTS5。
+
+整句查多处依据见[跨文档核对](catalog/README.md#跨文档核对)。查未跟踪的新稿或非 Markdown 文字，先用 `python3 tools/context.py mm 旧篓 --count`，再按需换成 `--all`。
 
 ## 作品与设定的版本检查
 
