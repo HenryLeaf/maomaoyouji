@@ -33,3 +33,7 @@ F31,E15,name,catalog,确认,,夜鹭,,S16
 F32,E15,alias,world,确认,,半句,,S16
 F33,E15,alias,world,确认,,夜师傅,,S16
 F34,E02,inProvince,world,确认,E01,,,S02
+F35,E16,name,catalog,确认,,乌圆州,,S18
+F36,E16,name,catalog,确认,,未晞州,F35,S18
+F37,E17,name,catalog,确认,,烟州,,S18
+F38,E17,name,catalog,确认,,含烟州,F37,S18

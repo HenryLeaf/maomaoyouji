@@ -47,8 +47,10 @@ class WritingSkill(unittest.TestCase):
         states = along + others
         self.assertEqual(len(states), 19)
         self.assertEqual(len(set(states)), 19)
-        self.assertEqual(along, ["云山州", "长夏州", "合水州", "乌圆州", "扑蝶州", "蝉州"])
+        self.assertEqual(along, ["云山州", "长夏州", "合水州", "未晞州", "扑蝶州", "蝉州"])
         self.assertIn("呼噜州", others)
+        self.assertIn("含烟州", others)
+        self.assertNotIn("烟州", states)
         books = ROOT / "01_世界"
         self.assertEqual(provinces((books / "风物志·顺水六州.md").read_text(encoding="utf-8")), along)
         self.assertEqual(provinces((books / "《猫猫游记》风物志.md").read_text(encoding="utf-8")), others)
