@@ -10,7 +10,7 @@ import subprocess
 from maintain import workspace_files
 from volumes import BOOKS, exact_split, parts
 
-ROOTS = {'00_导航', '01_世界', '02_作品', '03_素材', '04_bad_case', '99_归档', 'skill'}
+ROOTS = {'00_导航', '01_世界', '02_作品', '03_素材', '04_bad_case', '05_寻道', '99_归档', 'skill'}
 
 
 def core(path):

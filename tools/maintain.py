@@ -80,7 +80,7 @@ def workspace_files():
 def md_files():
     tracked = set(git("ls-files", "-z", "--", "*.md").split("\0"))
     return [p for p in workspace_files() if p.suffix.lower() == ".md"
-            and (str(p) in tracked or p.parts[0] in {"00_导航", "01_世界", "02_作品", "04_bad_case", "skill"})]
+            and (str(p) in tracked or p.parts[0] in {"00_导航", "01_世界", "02_作品", "04_bad_case", "05_寻道", "skill"})]
 
 
 def category(path):
@@ -88,10 +88,14 @@ def category(path):
         return "目录"
     if path.parts[0] != "02_作品":
         return path.parts[0]
+    if path.parts[1] == "故事主线" and "候选" in path.parts:
+        return "主线候选"
     if path.parts[1] != "风物志":
         return path.parts[1]
     if path.name == "山下镇手记.md":
         return "篇章入口"
+    if path.name == "剧情卡.md":
+        return "剧情卡"
     if "制作规范" in path.parts or "片段卡" in path.parts:
         return path.parts[2]
     if "候选" in path.parts:
@@ -138,7 +142,8 @@ def catalogue(files):
         raise ValueError("作品索引含人工正文，拒绝覆盖")
     output = [marker, "# 作品总览", "",
               "从[山下镇手记](风物志/山下镇手记.md)连读。下表按目录生成，分类不代表作者批准。"
-              "试读结论见[创作进度](../00_导航/创作进度.md)。", ""]
+              + ("接续先看[版本与状态](../00_导航/作品接续.md)，另查" if Path("00_导航/作品接续.md").is_file() else "试读结论见")
+              + "[创作进度](../00_导航/创作进度.md)。", ""]
     previous = None
     for path in sorted(files):
         if root not in path.parents or path == index:
@@ -403,6 +408,9 @@ def main():
         if args.base:
             metadata(args.base, touched, renamed)
         errors = fix_links(md_files(), renamed, repair=bool(args.base))
+        if Path("00_导航/创作SOP.md").exists():
+            import flow
+            flow.audit(set(workspace_files()))
         if errors:
             raise ValueError("Markdown 引用待修复\n" + "\n".join(errors))
 
