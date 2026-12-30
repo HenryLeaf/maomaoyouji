@@ -91,6 +91,7 @@ class Layers(unittest.TestCase):
                 with self.subTest(role=role, layer=layer):
                     files = [p for _, group in inherit.groups(role, layer) for p in group]
                     self.assertEqual([p for p in files if p in expected], expected)
+                    self.assertEqual([p for p in files if Path('05_寻道/回望') in p.parents], [])
                     self.assertNotIn(first / '再来现场.md', files)
                     self.assertIn(Path('00_导航/创作对谈_半句·与三更内核相似_4038c103fc5f3198.md'), files)
 
