@@ -1,54 +1,45 @@
+import {Reflector} from 'three/addons/objects/Reflector.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {places} from './places.js'
 const $=s=>document.querySelector(s), V=T.Vector3
 const scene=new T.Scene(), cam=new T.PerspectiveCamera(43,1,.045,1650)
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
+const renderer=new T.WebGLRenderer({antialias:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.BasicShadowMap
 renderer.shadowMap.autoUpdate=false
 document.body.prepend(renderer.domElement)
 const control=new OrbitControls(cam,renderer.domElement)
-control.maxPolarAngle=1.534
+control.maxPolarAngle=Math.PI-.06
 control.minDistance=.49;control.maxDistance=680
-const sun=new T.DirectionalLight(0xffe2ad,2.65),sky=new T.HemisphereLight(0xe0f5ff,0xa48b78,1.58)
+const sun=new T.DirectionalLight(0xffe2ad,2.65),sky=new T.HemisphereLight(0x9fbffc,0x877e80,1.58)
 scene.add(sky,sun,sun.target)
 sun.castShadow=true
 sun.shadow.mapSize.setScalar(1536)
-sun.shadow.normalBias=.024
-sun.shadow.bias=-.00022
+sun.shadow.normalBias=.21
+sun.shadow.bias=-.00088
 const {sin,cos,abs,PI,max,min,hypot}=Math
 let seed=365
 function rand(){seed=seed*16807%2147483647;return seed/2147483647}
 const clamp=t=>max(0,min(1,t))
-const deck=[2,4,10,18,27,37,48,60,74,91,106,113]
+const deck=[2,4,10,18,27,37,48,60,82,114,145,150]
 function H(y){
  const j=max(0,min(10,Math.floor(y/22)))
  return deck[j]+clamp((y-j*22-6)/10)*(deck[j+1]-deck[j])
 }
 function point(x,y,h){return new V(x,h,-y)}
-const wood=0x754533,red=0x993d2d,cream=0xf0d5a8,gold=0xe3a049,slate=0x334952,green=0x267572,rock=0x8a8981
-// Shear the terraced banks along the contour. Apply the same displacement
-// in the depth pass and to labels and cameras. The central flight stays straight.
+const wood=0x754533,red=0x98372b,cream=0xf0d5a8,gold=0xf3b54e,slate=0x334952,green=0x267572,rock=0x8a8981
+// Place the individual lots on a bent street, keeping small structures rigid.
+// Wide retaining walls are split into short sections. Leave the stairs straight.
 function bend(x,y){
- const u=max(0,abs(x)-30)
- return (8*sin(u*.058+y*.019)+u*.17*sin(y*.023+Math.sign(x)*1.7)+u*.07)*clamp(u/29)
-}
-function warp(shader){
- shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>', `
- #include <begin_vertex>
- vec3 q=(instanceMatrix*vec4(position,1.)).xyz;
- float u=max(0.,abs(q.x)-30.);
- float delta=(8.*sin(u*.058-q.z*.019)+u*.17*sin(-q.z*.023+sign(q.x)*1.7)+u*.07)*clamp(u/29.,0.,1.);
- transformed-=inverse(mat3(instanceMatrix))*vec3(0.,0.,delta);
- `)
+ const u=max(0,abs(x)-34)
+ return (5*sin(u*.035+y*.019)+u*.097*sin(y*.018+Math.sign(x)*1.7)+u*.095)*clamp(u/29)
 }
 const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
-depth.onBeforeCompile=warp
-const basic=new T.MeshLambertMaterial({flatShading:true,side:T.DoubleSide})
+const basic=new T.MeshLambertMaterial({side:T.DoubleSide})
 const lit=new T.MeshBasicMaterial({color:0xffcd73})
-lit.onBeforeCompile=basic.onBeforeCompile=warp
-const shapes={box:new T.BoxGeometry(),wide:new T.BoxGeometry(1,1,1,80,1,6),round:new T.CylinderGeometry(1,1,1,16),lamp:new T.SphereGeometry(1,7,5),ball:new T.SphereGeometry(1,14,10),leaf:new T.IcosahedronGeometry(1,0),ear:new T.ConeGeometry(1,1,6),ring:new T.TorusGeometry(1,.042,6,28)}
+
+const shapes={box:new T.BoxGeometry(),round:new T.CylinderGeometry(1,1,1,9),lamp:new T.SphereGeometry(1,6,4),ball:new T.SphereGeometry(1,9,6),leaf:new T.IcosahedronGeometry(1,0),ear:new T.ConeGeometry(1,1,6),ring:new T.TorusGeometry(1,.042,6,28)}
 function geo(v){
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.computeVertexNormals();return g
@@ -63,12 +54,24 @@ for(let side of [-1,1]){
  for(let i=-5;i<5;i++)for(let j=0;j<4;j++)
  roof.push(...vertex(i,j),...vertex(i+1,j),...vertex(i+1,j+1),...vertex(i,j),...vertex(i+1,j+1),...vertex(i,j+1))
 }
+for(let s of [-1,1]){
+ for(let j=0;j<4;j++){
+  function side(t,b){return [s*(.68+.32*t),.86*(1-t)**1.75+.29*t,t*b]}
+  const t=j/4,u=t+.25
+  roof.push(...side(t,1),...side(t,-1),...side(u,1),...side(u,1),...side(t,-1),...side(u,-1))
+ }
+}
 shapes.roof=geo(roof)
 const groups=new Map(),dummy=new T.Object3D()
-let reservedCourt=false
+let reservedCourt=false, straight=false
 function put(k,x,y,h,w,b,d,c,ry=0,rx=0,rz=0){
  if(reservedCourt)return
- if(k==="box"&&w>18)k="wide"
+ if(!straight && k==="box"&&w>18 && abs(ry)+abs(rz)+abs(rx)<.001){
+  const n=Math.ceil(w/5)
+  for(let j=0;j<n;j++)put(k,x+w*((j+.5)/n-.5),y,h,w/n+.04,b,d,c,Math.atan((bend(x+w*((j+1)/n-.5),y)-bend(x+w*(j/n-.5),y))/(w/n)))
+  return
+ }
+ if(!straight)y+=bend(x,y)
  dummy.position.set(x,h,-y);dummy.scale.set(w,b,d);dummy.rotation.set(rx,ry,rz,'YXZ');dummy.updateMatrix()
  if(!groups.has(k))groups.set(k,[])
  groups.get(k).push([dummy.matrix.clone(),new T.Color(c)])
@@ -78,6 +81,7 @@ function post(x,y,z,r,h,c=wood){put('round',x,y,z+h/2,r,h,r,c)}
 function ring(x,y,z,r,c,rx=PI/2){put('ring',x,y,z,r,r,r,c,0,rx)}
 function beam(a,b,w,c,d=w){
  if(reservedCourt)return
+ if(!straight){a=[a[0],a[1]+bend(a[0],a[1]),a[2]];b=[b[0],b[1]+bend(b[0],b[1]),b[2]]}
  const u=point(...a),v=point(...b),m=u.clone().lerp(v,.5)
  dummy.position.copy(m);dummy.scale.set(w,d,u.distanceTo(v))
  dummy.quaternion.setFromUnitVectors(new V(0,0,1),v.sub(u).normalize());dummy.updateMatrix()
@@ -95,11 +99,11 @@ function tree(x,y,h,r){
  }
 }
 function house(x,y,h,w,d,n,pal=false){
- const floor=pal?4.7:2.38, cap=pal?0xb77c36:[slate,0x435862,0x506468,0x394650][Math.floor(rand()*4)]
+ const floor=pal?4.7:2.38, cap=pal?0x324354:[slate,0x435862,0x506468,0x394650][Math.floor(rand()*4)]
  const wall=pal?red:[0xe1c59e,0xb98059,0xd5bf9f,0xf1deb6,0xa26248][Math.floor(rand()*5)]
  box(x,y,h-.38,w+.35,.87,d+.35,0x908779)
  for(let j=0;j<n;j++){
-  const z=h+j*floor,k=pal?1-j*.12:1,W=w*k,D=d*k
+  const z=h+j*floor,k=pal?1-j*.088:1,W=w*k,D=d*k
   box(x,y,z+floor*.47,W,floor*.96,D,wall)
   for(let a of [-1,1]){
    const f=y+a*(D/2+.05)
@@ -112,8 +116,17 @@ function house(x,y,h,w,d,n,pal=false){
    if(j===0&&a<0)lamp(x+W*.36,f-.32,z+floor*.69,pal?.43:.19)
   }
   if(j===n-1||pal){
-   const wh=W*.63,dh=D*.65,rise=pal?3.9:1.42
+   const wh=W*(pal?.72:.64),dh=D*.71,rise=pal?4.6:1.55
    put('roof',x,y,z+floor,wh,rise,dh,cap)
+   if(pal){
+    for(let a of [-1,1]){
+     for(let j=-4;j<4;j++){
+      const end=t=>[x+wh*t,y+a*dh,z+floor+.29*rise*abs(t)**5]
+      beam(end(j/4),end((j+1)/4),.164,gold)
+     }
+     post(x+a*wh*.7,y,z+floor+.83*rise,.137,1.3,gold)
+    }
+   }
    box(x,y,z+floor+rise*.87,wh*1.47,.18,.22,pal?gold:slate)
    for(let a of [-1,1])for(let b of [-1,1])
     beam([x+a*wh*.65,y,z+floor+rise*.86],[x+a*wh,y+b*dh,z+floor+rise*.29],pal?.16:.08,pal?gold:0x758081)
@@ -121,23 +134,43 @@ function house(x,y,h,w,d,n,pal=false){
  }
 }
 // Water and two ranks of irregular distant hills.
-const waterMat=new T.MeshPhongMaterial({color:0x3c8386,shininess:43})
-const water=new T.Mesh(new T.PlaneGeometry(1500,1100),waterMat)
-water.rotation.x=-PI/2;water.receiveShadow=true;scene.add(water)
-for(let layer=0;layer<2;layer++){
- const v=[]
- function p(i,j){
-  const x=i*9,y=246+layer*110+j*22
-  const ridge=128+layer*35+33*sin(x*.024+layer)+13*sin(x*.067)+6*cos(i*37)
-  return [x,ridge*Math.sin(j*PI/10)-4,-y]
+// The river mirrors the actual skyline. Small transverse ripples break its
+// reflection. Render the second camera only for views that can see the river.
+const shader=Reflector.ReflectorShader
+const water=new Reflector(new T.PlaneGeometry(2600,2600),{
+ textureWidth:512,textureHeight:300,multisample:0,
+ shader:{...shader,uniforms:{...shader.uniforms,nightMix:{value:0}},
+ vertexShader:'varying vec2 surface;\n'+shader.vertexShader.replace('vUv =','surface=position.xy;vUv ='),
+ fragmentShader:`
+ varying vec2 surface;varying vec4 vUv;uniform sampler2D tDiffuse;uniform float nightMix;
+ float rough(vec2 p){
+ return sin(p.y*4.+sin(p.x*.54+p.y*1.7)+sin(p.y*2.46+p.x*.18))*.54
+       +sin(p.y*9.-p.x*.72+sin(p.y*3.+p.x*.28))*.25+.21*sin(p.y*1.4+p.x*.38);
  }
- for(let i=-68;i<68;i++)for(let j=0;j<10;j++)v.push(...p(i,j),...p(i+1,j),...p(i,j+1),...p(i+1,j),...p(i+1,j+1),...p(i,j+1))
- scene.add(new T.Mesh(geo(v),new T.MeshLambertMaterial({color:layer?0x829e9f:0x547679,flatShading:true,side:T.DoubleSide})))
+ void main(){
+ vec2 uv=vUv.xy/vUv.w;
+ float wave=rough(surface);
+ uv+=vec2(wave*.005,wave*.027+rough(surface*2.73)*.007);
+ vec3 reflection=texture2D(tDiffuse,uv).rgb;
+ vec3 river=mix(vec3(.095,.346,.38),vec3(.01,.065,.13),nightMix);
+ float incline=abs(normalize(cameraPosition-vec3(surface.x,0.,-surface.y)).y);
+ float fresnel=pow(1.-incline,2.);
+ float shine=smoothstep(.68,.94,wave)*smoothstep(.15,.96,cos(surface.x*.037+2.+surface.y*.013));
+ vec3 light=mix(vec3(.98,.94,.76),vec3(.21,.32,.56),nightMix);
+ vec3 col=mix(river,pow(max(reflection,vec3(0.)),vec3(.73)),.22+.54*fresnel)+light*shine*.53+wave*.048;
+ gl_FragColor=vec4(col,1.);
+ }`}})
+water.rotation.x=-PI/2;water.renderOrder=3
+const reflect=water.onBeforeRender
+water.onBeforeRender=function(r,sc,c,...rest){
+ if(dragging||c.position.y<0)return
+ reflect.call(this,r,sc,c,...rest)
 }
-for(let i=0;i<470;i++)box(rand()*600-300,-rand()*205-6,.018,rand()*4+.12,.014,rand()*.16+.024,rand()<.68?0x6ba4a3:0xa4bfaa)
+scene.add(water)
+
 for(let i=0;i<11;i++){
- let y=i*22,z=deck[i],width=188-5*i
- box(0,y+5,z/2-.18,width*2,z+.36,22,i%2?0xa69d84:0xaba389)
+ let y=i*22,z=deck[i],width=i<7?188-5*i:[130,101,86,73][i-7]
+ box(0,y+5,z/2-.18,width*2,z+.36,22.1,i%2?0x7d8177:0x888479)
  box(0,y,z-.09,width*2,.14,12,0xc1b49a)
  if(i<10){
   const dh=deck[i+1]-z
@@ -163,11 +196,7 @@ for(let i=0;i<11;i++){
    box(0,y+6+(j+.5)*dy,z+b/2,6,b,dy+.008,j%2?0xafa998:0x9a988c)
   }
  }
- for(let s of [-1,1])for(let j=0;j<15;j++){
-  const x=s*(width+9+rand()*52),h=z*(.64+rand()*.36)+2
-  put('leaf',x,y+8,h*.36,24+rand()*27,h*.68,15+rand()*19,j%3?0x456955:0x607858,rand())
  }
-}
 // Switchback traverses the open cut. Each landing meets the east-west street.
 for(let i=1;i<=5;i++){
  const z=deck[i],rise=deck[i+1]-z
@@ -187,7 +216,6 @@ for(let i=1;i<=5;i++){
 function wall(y,w,ht,gap){
  const z=H(y)
  for(let s of [-1,1]){
-  const x=s*(w+gap)/2
   const spans=y===48&&s===1?[[gap,71],[77,w]]:[[s*gap,s*w]]
   if(spans.length===2)box(74,y,z+ht-1.6,6,3.2,7,0x596367)
   for(const [a,b] of spans)box((a+b)/2,y,z+ht/2,abs(b-a),ht,7,0x596367)
@@ -200,13 +228,14 @@ function wall(y,w,ht,gap){
  house(0,y,z+ht,17,8,2,true)
 }
 wall(48,165,10,3.1)
-wall(157,134,13,3.1)
+wall(157,110,17,3.1)
 // Short garden courts and workshops occupy the outer side of the lanes.
 for(let i=0;i<11;i++){
  const y=22*i,z=deck[i]
  for(let side of [-1,1])for(let j=0;j<16;j++){
   let x=side*(13+10*j+rand()*1.6)
   if((i===1||i===4||i===0)&&side<0&&abs(x)<43||i===2&&abs(x)<14||i>=8&&abs(x)<63)continue
+  if(i>=7)continue
   if(i>0&&i<7&&side>0&&x<78)continue
   if(i===1&&abs(x)>85||abs(x)>180-5*i)continue
   if(i===6&&side<0&&abs(x+78)<11)continue
@@ -223,49 +252,134 @@ for(let i=0;i<10;i++){
   for(let j=0;j<19;j++){
    let x=side*(8+j*9.1+rand()*.65)
    if((i===5||i===6)&&abs(x+17)<6)continue
-   if(abs(x)>width||i===2||i===7)continue
+   if(i>=8||abs(x)>width||i===2||i===7)continue
    if(i>=1&&i<=6&&side>0&&(j===0||j===7||j===8))continue
    if((i===4&&x<0&&abs(x+26)<8)||(i===5&&x<0&&abs(x+12)<9)||(i===5&&abs(x-82)<8)||(i===6&&abs(x+78)<12)||(i>=8&&abs(x)<66))continue
    if(rand()<.14){tree(x,y+3.8,z,2.4);continue}
    house(x,y+4+rand()*.86,z,6+rand(),4.7,i===0?1:1+Math.floor(rand()*3))
   }
  }
- for(let k=0;k<20;k++){
+ for(let k=0;i<7&&k<20;k++){
   let x=(k%2?1:-1)*(93+rand()*(width-92))
   tree(x,y-3,z,1.1+rand()*1.45)
  }
 }
 // Pockets of woodland at the shoulders and under the walls.
-for(let i=0;i<11;i++)for(let j=0;j<12;j++){
+for(let i=0;i<7;i++)for(let j=0;j<12;j++){
  const x=(j%2?1:-1)*(95+rand()*(73-4*i)),y=i*22
  if(i!==0||abs(x+127)>15)tree(x,y-2.56,H(y),1.35+rand()*2)
 }
-for(let x=-115;x<=120;x+=8){
- if(abs(x)<14)continue
- if(abs(x)>50)house(x,224,106,6,5,2)
- else tree(x,224,106,3)
+straight=true
+// Eroded ridges. Cross-sections share flutes from foot to crown. Small
+// shelves on the sunny shoulder retain soil and support windswept pines.
+const strata=[],hues=[]
+const stones=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide})
+function crag(x,y,h,rx,ry,lean=0,far=false){
+ const count=far?16:24,offset=rand()*5,segments=[]
+ for(let i=0;i<count;i++){
+  const a=i*2*PI/count, r=.81+.12*sin(a*3+offset)+rand()*.18
+  segments.push([r*cos(a),r*sin(a),rand()])
+ }
+ let last
+ const profile=far?[[0,1.5],[.44,1],[.81,.62],[.94,.44],[1,0]]:
+ [[0,1.28],[.18,1.14],[.45,.91],[.49,.83],[.79,.77],[.83,.69],[.966,.59],[1,.44],[1,0]]
+ const tint=rand()
+ for(const [t,w] of profile){
+  const row=segments.map(([a,b,r])=>[x+t*lean+a*rx*w*(.94+.13*rand()),(h+6)*t-6+(r-.5)*w*min(10,.14*h),-y+b*ry*w])
+  if(last)for(let i=0;i<count;i++){
+   const j=(i+1)%count
+   const col=new T.Color(t===1?0x376455:far?0x466780:0x486077)
+   col.lerp(new T.Color(0xb29676),far?.03:((1-tint)*.12+.21*segments[i][2])).multiplyScalar(.56+rand()*.45)
+   strata.push(...last[i],...row[i],...row[j],...last[i],...row[j],...last[j])
+   for(let k=0;k<6;k++)hues.push(col.r,col.g,col.b)
+  }
+  last=row
+ }
 }
-// A second, displaced row near the landing keeps the uphill view oblique.
-for(let j=0;j<19;j++)for(let s of [-1,1]){
- const x=s*(9+j*8.9)
- if(s<0&&x>-40||x>160)continue
- if(abs(x)>85)house(x,17,H(22),6,3.7,1+Math.floor(rand()*2))
+for(let layer=0;layer<3;layer++)for(let i=-9;i<=9;i++){
+ const x=i*99+rand()*50
+ crag(x,395+layer*169+rand()*55,90+layer*60+rand()*158+75*cos(x*.016+3),100+rand()*58,112,rand()*85-40,true)
+}
+for(let s of [-1,1])for(let i=0;i<10;i++){
+ crag(s*(362+rand()*100),i*80-340,66+rand()*205,86,107,s*42,true)
+}
+const spurs=[
+ [-202,105,133,56,74,-14],[-151,137,101,44,69,-15],[-126,194,173,40,68,3],
+ [-118,217,196,39,50,12],[-190,233,211,63,95,-24],[-79,201,121,28,58,-7],
+ [164,167,154,70,65,25],[216,110,196,51,65,-16],[222,174,233,49,76,8],
+ [115,129,91,25,66,11],[116,217,143,57,68,-3],[75,201,123,35,50,10],
+ [-69,103,70,28,27,3],[-105,87,51,32,29,4],[132,36,50,35,27,13],
+ [-221,15,49,47,48,8],[208,-3,72,48,43,13],
+ [-244,-152,66,63,49,-8],[244,-122,74,52,35,11],
+ [-281,-65,139,42,62,-27],[287,-37,132,51,55,17]
+]
+function pine(x,y,z,r){
+ const a=rand()*PI*2
+ beam([x,y,z-.5],[x+r*.32*cos(a),y+r*.32*sin(a),z+r*1.68],r*.115,0x45372d)
+ for(let k=0;k<4;k++){
+  let u=r*(.28*cos(a)+.48*cos(k*2.4)),v=r*(.28*sin(a)+.48*sin(k*2.4))
+  put('leaf',x+u,y+v,z+(1+k*.23)*r,r*(.96-k*.09),r*.39,r*.73,[0x143c3c,0x215553,0x48734e,0x8e9644][k],a)
+ }
+}
+for(let [x,y,h,r,d,l] of spurs){
+ crag(x,y,h,r,d,l)
+ for(let j=0;j<9;j++){
+  let a=j*2.4,w=.56+rand()*.42,X=x+.71*r*cos(a),Y=y+.7*d*sin(a)
+  crag(X,Y,h*w,r*.43,d*.42,l*w)
+  for(let k=0;k<3;k++)pine(X+l*w+(rand()-.5)*r*.14,Y+(rand()-.5)*d*.14,h*w-.35,1+rand()*2.7)
+ }
+ for(let k=0;k<15;k++)pine(x+l+(rand()-.5)*r*.49,y+(rand()-.5)*d*.43,h-.5,1+rand()*3.3)
+}
+const landShape=geo(strata)
+landShape.setAttribute('color',new T.Float32BufferAttribute(hues,3))
+const land=new T.Mesh(landShape,stones)
+land.receiveShadow=land.castShadow=true
+scene.add(land)
+// The old wall, a smaller forecourt and the newer upper dais use different stones.
+function dais(x,y,z,w,d,h){
+ box(x,y,z+h/2,w,h,d,0x444654)
+ for(let j=0;j<4;j++)box(x,y,z+h-.45-j*.43,w+.48-j*.14,.31,d+.5-j*.13,j?0x6f7370:0xccac73)
+ for(let i=-w/2+1.8;i<w/2;i+=4.2){
+  box(x+i,y-d/2,z+h*.5,.74,h,1,0x716e64)
+  lamp(x+i,y-d/2-.7,z+h-2,.32)
+ }
 }
 for(let s of [-1,1]){
- for(let j=0;j<18;j++){
-  const x=s*(19+j*6.8)
-  tree(x,171,H(176),1+rand()*2)
+ for(let i=0;i<4;i++){
+  const x=s*(28+i*14),y=176+3*i
+  dais(x,y,80,14,14,10+i*6)
+  house(x,y,90+i*6,12,9,i%2+2,true)
  }
- for(let i=0;i<3;i++)house(s*(35+i*16),197+i*2,H(198),12,10,2,true)
+ for(let i=0;i<3;i++){
+  const x=s*(21+i*13),y=201
+  dais(x,y,112,14,20,19-i*6)
+  house(x,y,131-i*6,13,11,3,true)
+ }
+ for(let i=0;i<16;i++)pine(s*(14+rand()*64),165+rand()*3,82,1.9+rand()*3)
 }
-for(let i=0;i<3;i++){
- const w=63-i*9
- box(0,200,deck[9]+2.5+i*5,w*2,5,36-i*5,0x667076)
- box(0,200,deck[9]+5+i*5,w*2+.5,.44,37-i*5,0xc5b894)
- for(let j=-w;j<=w;j+=3)lamp(j,181-i*(-2.5),deck[9]+4+i*5,.32)
+dais(0,183,81,38,15,18)
+house(0,180,99,24,11,3,true)
+dais(0,204,113,36,26,22)
+dais(0,222,144,103,23,10)
+dais(0,221,154,59,24,9)
+house(0,220,163,41,18,6,true)
+for(let s of [-1,1]){
+ house(40*s,222,154,14,12,4,true)
+ house(64*s,216,145,7,7,5,true)
+ for(let k=0;k<4;k++)pine((18+k*8)*s,212,154,2.1+k*.21)
 }
-house(0,199,106.3,42,19,6,true)
-for(let a of [-1,1])house(a*36,202,106.3,13,13,3,true)
+// Uneven clumps of shade, especially along the lower retaining walls.
+straight=false
+for(let i=0;i<7;i++)for(let k=0;k<35;k++){
+ const x=(k%2?-1:1)*(24+rand()*(145-5*i))
+ if(x>0&&x<92||i===3&&x>-48||i===6&&abs(x+78)<14)continue
+ pine(x,i*22+8.5,deck[i+1],1+rand()*3.5)
+}
+for(let x of [-109,-86,-68,-40,38,62,105]){
+ const t=x<0?2:1
+ house(x,22*t+3.4,deck[t],7,5,5,true)
+}
+
 function boat(x,y,s){
  box(x,y,.34,6*s,.56,1.58*s,wood)
  for(let k of [-1,1]){
@@ -413,10 +527,77 @@ for(let j=0;j<=145;j+=2){
   if(y%22<=6||y%22>=16){post(x,y,h,.058,2.5);lamp(x,y,h+2.7,.193)}
  }
 }
+// On the bends, the paths cut across planted banks. Local daylight comes
+// through the leaves before reaching the street.
+function crown(x,y,z,r,warm){
+ const a=warm?[0xb24d1d,0xdda039,0xf4ca55]:[0x1d5546,0x547c3d,0xa6ac4b]
+ post(x,y,z,.096*r,r*1.5)
+ for(let k=0;k<8;k++){
+  const t=k*2.4, u=x+r*cos(t)*.63,v=y+r*sin(t)*.6,h=z+r*(1.14+k*.14)
+  if(k%2===0)beam([x,y,z+r*.66],[u,v,h],r*.065,wood)
+  put('leaf',u,v,h,r*(.88+rand()*.38),r*.66,r,a[Math.floor(k/3)],t)
+ }
+}
+for(let i=1;i<=5;i++){
+ const z=deck[i],dh=deck[i+1]-z
+ for(let j=0;j<32;j++){
+  const x=8+2.06*j,t=i%2?j/32:1-j/32
+  const lane=22*i+6+10*t+1.6*sin(2*PI*t)
+  for(const side of [-1,1]){
+   const edge=i*22+(side>0?16:6),w=abs(edge-lane)-2.16
+   if(w<1.2)continue
+   const y=edge-side*w/2,level=z+dh*(t*.64+(side>0?.34:0))
+   box(x,y,(z+level)/2-.14,2.12,level-z+.16,w,0x616356)
+   put('leaf',x,y,level-.4,1.82,.68,w*.56,j%4?0x405c46:0x747943)
+   if(w>2.8&&j%3===0&&i>1)crown(x,y,level,(1.1+rand()*1.72),i===4&&j>20)
+  }
+ }
+}
+for(let s of [-1,1])for(let i=0;i<12;i++){
+ const x=s*(9+i*7.2),y=165
+ if(i<9){
+  box(x,y,85,7.27,6,7.8,0x6e7476)
+  if(i%3===1)house(x,y,88,7,6,2,true)
+  else pine(x,y,88,3.5)
+ }
+ crown(s*(5+i*7.3),149,60,1.95+rand()*2.35,s===-1&&i>5)
+}
+for(const [x,y,h,r] of [[-47,21,4,4],[23,22,4,4],[30,19,4,3],[-84,68,18,5],[83,68,18,3.5],[-36,85,27,3],[-22,108,37,2.1],[-146,1,2,2.8]])crown(x,y,h,r,true)
+// A flag above the stair at the end of the narrow lane.
+post(-5,110.6,37,.054,3.64)
+box(-5.86,110.6,40.61,1.92,.062,.06,wood)
+// Each strip shares vertices with its neighbour, including the turned hem.
+const clothShape=new T.PlaneGeometry(1,1,38,12)
+const vs=clothShape.attributes.position
+for(let j=0;j<vs.count;j++){
+ const t=vs.getX(j)+.5,v=.5-vs.getY(j)
+ vs.setXYZ(j, -1.54*t-.21*v*v, -v*(1.12+.07*sin(t*6.5)+.03*sin(15*t)),v*(.24+.13*sin(t*7)+.04*sin(t*16)))
+}
+clothShape.computeVertexNormals()
+shapes.cloth=clothShape
+put('cloth',-5.09,110.6,40.59,1,1,1,0x218383)
+for(let side of [-1,1]){
+ const x=3.88*side
+ post(x,115.64,37,.135,5.3,red)
+ post(x,111.69,37,.135,5.3,red)
+ box(x,113.6,42.3,.55,.38,5.82,wood)
+ box(x+side*.38,113.6,42.72,1.96,.19,6.4,slate)
+ for(let j=0;j<12;j++)box(x,110.74+j*.52,42.53,2.14,.141,.135,wood)
+ lamp(x,111.06,41.8,.29)
+ box(x,111.06,42.16,.048,.26,.048,red)
+}
+crown(-6.9,115.9,37,1.61,false)
+// Narrow lots either side of the east traverse. Keep the turnouts free.
+for(let i=2;i<=6;i++)for(let j=0;j<6;j++){
+ const x=15+j*9,y=22*i+(j%2?3.45:-3.45)
+ if(i===2||i===4&&j===0||i===5&&j===0)continue
+ if((i+j)%4===1)crown(x,y,deck[i],1.83,false)
+ else house(x,y,deck[i],5.6+rand()*1.15,3.7,2+Math.floor(rand()*3))
+}
 const spark=[]
 for(const [m] of groups.get('lamp')){
  const [x,h,z]=m.elements.slice(12)
- spark.push(x,h,z-bend(x,-z))
+ spark.push(x,h,z)
 }
 const dots=new T.BufferGeometry()
 dots.setAttribute('position',new T.Float32BufferAttribute(spark,3))
@@ -426,11 +607,11 @@ const halos=new T.Points(dots,new T.ShaderMaterial({
  vec4 loc=modelViewMatrix*vec4(position,1.);
  gl_Position=projectionMatrix*loc;
  gl_Position.z-=.00008;
- gl_PointSize=clamp(1370./max(1.,-loc.z),5.,94.);
+ gl_PointSize=clamp(1850./max(1.,-loc.z),9.,94.);
  }`,
  fragmentShader:`void main(){
  float t=length(gl_PointCoord-.5);
- gl_FragColor=vec4(1.,.53,.16,exp(-t*8.)*.86);
+ gl_FragColor=vec4(1.,.53,.16,exp(-t*7.4)*1.38);
  }`
 }))
 scene.add(halos)
@@ -439,7 +620,11 @@ const districts=[]
 for(const [key,items] of groups){
  const tiles=new Map()
  for(const entry of items){
-  const e=entry[0].elements, k=key==='wide'?'all':Math.floor(e[12]/50)+','+Math.floor(e[14]/50)
+  const e=entry[0].elements
+  const scale=entry[0].getMaxScaleOnAxis()
+  const thin=key==='box'&&Math.abs(entry[0].determinant())<.22&&scale<5
+  const small=thin||['ball','ear','ring','round'].includes(key)||key==='box'&&scale<1.52
+  const k=(small?'fine':'main')+Math.floor(e[12]/70)+','+Math.floor(e[14]/70)
   if(!tiles.has(k))tiles.set(k,[])
   tiles.get(k).push(entry)
  }
@@ -447,17 +632,111 @@ for(const [key,items] of groups){
   const mesh=new T.InstancedMesh(shapes[key],key==='lamp'?lit:basic,chunk.length)
   chunk.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
   mesh.customDepthMaterial=depth
-  mesh.castShadow=!['lamp','ring','ball','ear'].includes(key)
+  mesh.castShadow=!k.startsWith('fine')&&!['lamp','ring','ball','ear'].includes(key)
   mesh.receiveShadow=true
   mesh.computeBoundingSphere()
-  mesh.boundingSphere.radius+=43
-  if(k!=='all')districts.push(mesh)
+  mesh.boundingSphere.radius+=1
+  mesh.userData.fine=k.startsWith('fine');districts.push(mesh)
   scene.add(mesh)
  }
 }
+// An angular field for the sky plus low, independent banks of mist between ridges.
+const dusk={value:0}
+const noiseGL=`
+float hash(vec2 p){vec3 p3=fract(p.xyx*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
+float val(vec2 p){vec2 f=fract(p),q=f*f*(3.-2.*f),i=floor(p);
+ return mix(mix(hash(i),hash(i+vec2(1,0)),q.x),mix(hash(i+vec2(0,1)),hash(i+1.),q.x),q.y);}
+float fb(vec2 p){float c=0.,w=.54;for(int i=0;i<6;i++){c+=w*val(p); p=mat2(1.6,1.2,-1.2,1.6)*p+9.1;w*=.5;}return c;}
+`
+const dome=new T.Mesh(new T.SphereGeometry(1200,36,18),new T.ShaderMaterial({
+ uniforms:{dusk},side:T.BackSide,depthWrite:false,
+ vertexShader:`varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`,
+ fragmentShader:noiseGL+`
+ varying vec3 d;uniform float dusk;void main(){
+ vec3 v=normalize(d);float t=max(0.,v.y);
+ vec2 p=v.xz/(t+.17)*2.3;
+ float g=fb(p),b=fb(p+vec2(-.12,.04));
+ float c=smoothstep(.38,.58,g);
+ vec3 color=mix(vec3(1.,.957,.84),vec3(.18,.52,.77),smoothstep(.0,.54,t));
+ color=mix(color,mix(vec3(1.,.988,.9),vec3(.43,.59,.75),smoothstep(.41,.75,b)),c);
+ color+=.22*smoothstep(.025,.12,g-b);
+ vec3 midnight=mix(vec3(.195,.30,.46),vec3(.013,.039,.126),t*1.8)-c*.036;
+ midnight+=smoothstep(.9982,1.,hash(floor(v.xy*482.)))*.68*(1.-c);
+ gl_FragColor=vec4(mix(color,midnight,dusk),1.);
+ }`
+}))
+dome.renderOrder=4;dome.frustumCulled=false;scene.add(dome)
+const veil=new T.ShaderMaterial({uniforms:{dusk},transparent:true,depthWrite:false,side:T.DoubleSide,
+ vertexShader:`varying vec2 st;varying float dist;void main(){st=uv;vec4 v=modelViewMatrix*vec4(position,1.);dist=-v.z;gl_Position=projectionMatrix*v;}`,
+ fragmentShader:noiseGL+`
+ varying vec2 st;varying float dist;uniform float dusk;
+ void main(){
+ float a=clamp(1.-length((st-.5)*2.),0.,1.);
+ float v=smoothstep(.17,.71,fb(st*vec2(7.,2.4)))*pow(a,1.35);
+ gl_FragColor=vec4(mix(vec3(.88,.952,1.),vec3(.24,.39,.60),dusk),smoothstep(16.,120.,dist)*v*.66);
+ }`})
+for(let [x,y,h,w,d] of [[0,265,140,590,85],[-159,174,115,233,52],[133,131,85,201,48],[-104,96,59,158,26],[84,175,139,164,46],[-174,8,24,167,22],[0,290,202,335,70],[224,35,49,199,35]]){
+ const m=new T.Mesh(new T.PlaneGeometry(w,d),veil)
+ m.position.copy(point(x,y,h));m.rotation.z=.07;scene.add(m)
+}
+// Project cloud light onto the same world coordinates for stone, trees and roofs.
+function sunlight(shader){
+ shader.uniforms.dusk=dusk
+ shader.vertexShader='varying vec3 wp;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+ vec4 loc=vec4(transformed,1.);
+ #ifdef USE_INSTANCING
+ loc=instanceMatrix*loc;
+ #endif
+ wp=(modelMatrix*loc).xyz;
+ #include <project_vertex>`)
+ shader.fragmentShader='varying vec3 wp;uniform float dusk;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+ float u=wp.x+.556*wp.y+wp.z*.10;
+ float field=.22+cos(u*.049-1.28)+.44*cos((wp.z-.64*wp.y)*.079)+.24*sin(u*.113);
+ float ray=smoothstep(-.32,.58,field);
+ #ifdef USE_INSTANCING
+ // Vary the broad courses of grey masonry, leaving wood and cloth alone.
+ vec3 stone=vColor.rgb;
+ if(abs(stone.r-stone.b)<.076&&stone.r>.115&&stone.r<.57){
+  vec2 uv=vec2(wp.x+wp.z,wp.y)*vec2(.59,1.44);
+  uv.x+=.5*mod(floor(uv.y),2.);
+  vec2 edge=abs(fract(uv)-.5);
+  float fade=1.-smoothstep(.03,.58,max(fwidth(uv.x),fwidth(uv.y)));
+  float seam=smoothstep(.435,.5,max(edge.x,edge.y));
+  float course=fract(sin(dot(floor(uv),vec2(9.15,16.77)))*179.41);
+  outgoingLight*=1.-fade*(seam*.38+.15-.25*course);
+ }
+ #endif
+ float grain=fract(sin(dot(floor(wp*3.),vec3(14.13,43.1,17.))) * 2819.);
+ outgoingLight*=mix(mix(vec3(.19,.3,.53),vec3(1.56,1.40,1.20),ray),vec3(.72,.84,1.),dusk)*(.94+.12*grain);
+ outgoingLight+=vec3(.004,.013,.028)*(1.-dusk)*(.5+.5*ray);
+ #include <opaque_fragment>`)
+}
+basic.onBeforeCompile=stones.onBeforeCompile=sunlight
+function atmosphere(dark){dusk.value=dark?1:0}
+// Sun through high cloud. Parallel shafts have finite depth and can be
+// hidden by both the mountain and the eaves when the observer descends.
+const shafts=new T.ShaderMaterial({uniforms:{dusk},transparent:true,depthWrite:false,side:T.DoubleSide,
+ vertexShader:`varying vec2 st;varying float dist;
+ void main(){st=uv;vec4 p=modelViewMatrix*vec4(position,1.);dist=-p.z;gl_Position=projectionMatrix*p;}`,
+ fragmentShader:noiseGL+`
+ varying vec2 st;varying float dist;uniform float dusk;
+ void main(){
+ float x=st.x;
+ float fall=sin(st.y*3.14159)*sin(3.14159*x)*(.63+.79*val(st*5.));
+ float density=pow(fb(vec2(x*6.,.27)),2.)+.04*val(vec2(x*180.,.2));
+ gl_FragColor=vec4(1.,.91,.71,fall*density*smoothstep(14.,160.,dist)*(1.-dusk)*.46);
+ }`,blending:T.AdditiveBlending})
+for(const [x,y,h,r] of [[-2,90,76,101],[111,46,32,39],[-30,202,173,124]]){
+ const g=new T.PlaneGeometry(r,300)
+ g.applyMatrix4(new T.Matrix4().makeShear(0,0,-.62,.64,0,0))
+ const beamMesh=new T.Mesh(g,shafts)
+ beamMesh.position.copy(point(x,y,h))
+ beamMesh.renderOrder=5;scene.add(beamMesh)
+}
+
 const glow=new T.PointLight(0xffa053,0,14)
 scene.add(glow)
-let current=-1,night=false,pins=true,frame=0
+let dragging=false,current=-1,night=false,pins=false,frame=0
 const buttons=[],markers=[]
 places.forEach(([name,area,txt,ref,x,y],i)=>{
  let b=document.createElement('button')
@@ -465,7 +744,7 @@ places.forEach(([name,area,txt,ref,x,y],i)=>{
  b.onclick=()=>look(i);$('#list').append(b);buttons.push(b)
  if([1,2,4,6,8,9,10,12,13,15].includes(i)){
   let pin=document.createElement('button');pin.className='pin';pin.textContent=name;pin.onclick=b.onclick
-  $('#markers').append(pin);markers.push([pin,point(x,y+bend(x,y),H(y)+(i===15?36:4))])
+  $('#markers').append(pin);markers.push([pin,point(x,y+bend(x,y),H(y)+(i===15?80:4))])
  }
 })
 function draw(){
@@ -475,10 +754,10 @@ function draw(){
   const distance=cam.position.distanceTo(control.target)
   const range=distance<13?133:1100
   const nearFog=current>=0?Math.max(0,Math.min(1,(24-distance)/11)):0
-  scene.fog.density=T.MathUtils.lerp(night?.0015:.00126,.019,nearFog)
+  scene.fog.density=T.MathUtils.lerp(night?.00155:.0011,.019,nearFog)
   for(const mesh of districts){
    const b=mesh.boundingSphere
-   mesh.visible=cam.position.distanceTo(b.center)<range+b.radius
+   mesh.visible=cam.position.distanceTo(b.center)<(mesh.userData.fine?94:range)+b.radius
   }
   renderer.render(scene,cam)
   const used=[]
@@ -492,12 +771,12 @@ function draw(){
 function time(dark){
  night=dark;halos.visible=dark
  $('#time').textContent=night?'看白昼':'看夜色'
- scene.background=new T.Color(dark?0x142a42:0xd9e3dd)
- scene.fog=new T.FogExp2(dark?0x243953:0xc4d6d5,.00126)
- sky.intensity=dark?.73:1.64;sun.intensity=dark?.65:2.52
- sun.color.set(dark?0x99bcff:0xffdfae)
- waterMat.color.set(dark?0x224760:0x44888d)
- lit.color.set(dark?0xffbe55:0xe68539).multiplyScalar(dark?2.25:1)
+ atmosphere(dark)
+ scene.fog=new T.FogExp2(dark?0x183361:0x94c6df,.00126)
+ sky.intensity=dark?.69:1.06;sun.intensity=dark?1.22:5.3
+ sun.color.set(dark?0x98beff:0xffdfaa)
+ water.material.uniforms.nightMix.value=dusk.value
+ lit.color.set(dark?0xffbe55:0xe68539).multiplyScalar(dark?3.5:.4)
  glow.intensity=dark?9:0;glow.position.copy(control.target).add(new V(0,1.65,1.5))
  draw()
 }
@@ -513,8 +792,8 @@ function look(i,keep=false){
   $('#text').textContent=txt
   $('#ref').textContent='据 · '+ref+(['再高一点','晒席'].includes(ref)?'（候选）':'')
  }else{
-  eye=i===-2?point(0,80,490):point(132,-279,196)
-  aim=point(0,93,i===-2?0:43);fov=i===-2?49:42
+  eye=i===-2?point(0,80,490):point(94,-296,91)
+  aim=point(0,93,i===-2?0:73);fov=i===-2?49:41
  }
  $('#info').hidden=!p;$('#panel').hidden=true
  buttons.forEach((b,j)=>b.classList.toggle('on',j===i))
@@ -524,7 +803,8 @@ function look(i,keep=false){
  cam.fov=fov+max(0,1.18-mobile)*(p?29:47)
  cam.updateProjectionMatrix();control.update()
  const close=eye.distanceTo(aim)<24,r=close?10:240
- sun.target.position.copy(aim);sun.position.copy(aim).add(new V(-210,264,120))
+ sun.shadow.bias=close?-.000036:-.00088;sun.shadow.normalBias=close?.014:.21
+ sun.target.position.copy(aim);sun.position.copy(aim).add(new V(-155,250,160))
  Object.assign(sun.shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:740})
  sun.shadow.camera.updateProjectionMatrix()
  renderer.shadowMap.needsUpdate=true
@@ -542,7 +822,29 @@ $('#hide').onclick=()=>$('#panel').hidden=true
 $('#back').onclick=()=>look((max(0,current)+places.length-1)%places.length)
 $('#next').onclick=()=>look((current+1)%places.length)
 $('#reset').onclick=()=>look(current,true)
-control.addEventListener('change',draw)
+// Prevent the orbit from slipping underneath the river, while still allowing
+// a cat-height eye to look up. Postpone the reflection pass during a drag.
+
+control.addEventListener('start',()=>{dragging=true})
+control.addEventListener('end',()=>{dragging=false;draw()})
+control.addEventListener('change',()=>{
+ cam.position.y=Math.max(.12,cam.position.y)
+ draw()
+})
 window.onresize=resize
-window.onkeydown=e=>{if(e.key==='ArrowRight')$('#next').click();if(e.key==='ArrowLeft')$('#back').click();if(e.key==='Escape')$('#panel').hidden=true}
+function clearView(){
+ const clean=document.body.classList.toggle('clean')
+ $('#clear').setAttribute('aria-pressed',String(clean))
+ $('#clear').textContent=clean?'返回地图':'净览'
+}
+$('#clear').onclick=clearView
+let startTap
+renderer.domElement.addEventListener('pointerdown',e=>startTap=[e.clientX,e.clientY])
+renderer.domElement.addEventListener('pointerup',e=>{
+ if(startTap&&document.body.classList.contains('clean')&&hypot(e.clientX-startTap[0],e.clientY-startTap[1])<4)clearView()
+})
+window.onkeydown=e=>{
+ if(e.key==='Escape'&&document.body.classList.contains('clean'))clearView()
+ if(e.key.toLowerCase()==='h')clearView()
+ if(e.key==='ArrowRight')$('#next').click();if(e.key==='ArrowLeft')$('#back').click();if(e.key==='Escape')$('#panel').hidden=true}
 resize()
