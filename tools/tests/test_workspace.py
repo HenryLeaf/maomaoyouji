@@ -65,14 +65,56 @@ class Workspace(unittest.TestCase):
                  'a.time.sleep=lambda _:None; a.cycle(a.Path(".git/auto-main"))')
         self.cmd(*cycle)
         tip = self.cmd('git', 'rev-parse', 'HEAD')
+        self.assertEqual(self.cmd('git', 'log', '-1', '--format=%s', 'origin/main'), '新增 code.py')
         self.assertEqual(self.cmd('git', '--git-dir', str(self.origin), 'show', 'main:code.py'), 'x = 1')
         self.assertEqual(self.cmd('git', 'diff', '--name-only', 'HEAD^', 'HEAD'), 'code.py')
         self.cmd(*cycle)
         self.assertEqual(self.cmd('git', 'rev-parse', 'HEAD'), tip)
+        for name in ['README.md', 'city.js', 'index.html']:
+            self.put('03_素材/三维沙盘/衔蝉城/' + name, 'city\n')
+        self.cmd(*cycle)
+        self.assertEqual(self.cmd('git', 'log', '-1', '--format=%s', 'origin/main'),
+                         '新增素材 · 三维沙盘/衔蝉城（3 个文件）')
+        tip = self.cmd('git', 'rev-parse', 'HEAD')
         self.put('code.py', 'x = 2\n')
         self.cmd('git', 'add', 'code.py')
         self.cmd(*cycle, ok=False)
         self.assertEqual(self.cmd('git', 'rev-parse', 'HEAD'), tip)
+
+    def test_subject_validation_and_scope(self):
+        path = '01_世界/地理/小镇.md'
+        self.put(path, '旧篓与新船\n')
+        self.put('private.md', '无关修改\n')
+        self.cmd('git', 'add', 'private.md')
+        for bad in ('', '   ', '一行\n另一行', '标题\r换行'):
+            self.cmd('bash', 'tools/push.sh', '--subject', bad, '--', path, ok=False)
+        self.assertEqual(self.cmd('git', 'log', '-1', '--format=%s'), 'base')
+        self.cmd('bash', 'tools/push.sh', '--', 'skill/mm/SKILL.md', path)
+        self.assertEqual(self.cmd('git', 'log', '-1', '--format=%s', 'origin/main'), '更新世界设定 · 小镇')
+        self.assertEqual(self.cmd('git', 'diff', '--cached', '--name-only'), 'private.md')
+
+    def test_subject_survives_concurrent_push(self):
+        self.cmd('git', 'clone', '-qb', 'main', str(self.origin), '../peer')
+        (self.root.parent / 'peer/other.md').write_text('other')
+        self.cmd('git', '-C', '../peer', 'add', 'other.md')
+        self.cmd('git', '-C', '../peer', 'commit', '-qm', 'peer')
+        # Advance the bare origin only after the first delivery has passed its checks.
+        hook = self.put('.git/hooks/pre-push', '''#!/bin/sh
+set -e
+if ! test -e .git/peer-sent; then
+    touch .git/peer-sent
+    unset $(git rev-parse --local-env-vars)
+    git -C ../peer push -q origin main
+    exit 1
+fi
+''')
+        hook.chmod(0o755)
+        self.put('local.md', 'local')
+        self.cmd('bash', 'tools/push.sh', '--', 'local.md')
+        self.assertEqual(self.cmd('git', 'log', '-1', '--format=%s', 'origin/main'), '合并主线 · 新增 local')
+        self.assertEqual(self.cmd('git', 'log', '-1', '--format=%s', 'origin/main^1'), '新增 local')
+        self.assertEqual(self.cmd('git', 'show', 'origin/main:other.md'), 'other')
+        self.assertEqual(self.cmd('git', 'show', 'origin/main:local.md'), 'local')
 
     def test_snapshot_raw_bytes_and_exclusive_restore(self):
         self.put('未提交.md', '未发稿\r\n')
@@ -370,7 +412,9 @@ class Workspace(unittest.TestCase):
         preview = self.cmd('python3', 'tools/flow.py', 'preview')
         self.assertIn('未选择', preview)
         self.assertNotIn('试作', (self.root / ledger).read_text())
-        self.assertEqual(self.cmd('bash','tools/push.sh','--',draft), 'OK')
+        title = '登记第二次试作与初版依据'
+        self.assertEqual(self.cmd('bash','tools/push.sh','--subject',title,'--',draft), 'OK')
+        self.assertEqual(self.cmd('git', 'log', '-1', '--format=%s', 'origin/main'), title)
         self.assertNotIn('未选择', (self.root / ledger).read_text())
         self.assertIn('试作', (self.root / ledger).read_text())
         self.assertIn('跟踪', (self.root / deps).read_text())

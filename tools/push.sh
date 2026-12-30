@@ -3,7 +3,8 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 usage() {
-    echo 'bash tools/push.sh [--preserve | --reviewed SHA256] { --pending HEAD全码 | [--include-pending HEAD全码] -- 文件... }'
+    echo 'bash tools/push.sh [--preserve | --reviewed SHA256] { --pending HEAD全码 | [--subject "提交主题"] [--include-pending HEAD全码] -- 文件... }'
+    echo '省略 --subject 时按本次实际变更自动生成主题。--pending 保留原提交。'
 }
 bad_args() { usage >&2; exit 2; }
 if [[ ${1:-} == --help ]]; then usage; exit 0; fi
@@ -13,6 +14,15 @@ case ${1:-} in
     --reviewed) [[ ${2:-} =~ ^[a-f0-9]{64}$ ]] || bad_args
                 audit+=(--reviewed "$2"); shift 2 ;;
 esac
+subject=
+if [[ ${1:-} == --subject ]]; then
+    subject=${2:-}
+    if [[ ! $subject =~ [^[:space:]] || $subject =~ [[:cntrl:]] ]]; then
+        echo '提交主题须为非空单行文本' >&2
+        exit 2
+    fi
+    shift 2
+fi
 pending=
 mode=${1:-}
 if [[ $mode == --pending || $mode == --include-pending ]]; then
@@ -21,6 +31,7 @@ if [[ $mode == --pending || $mode == --include-pending ]]; then
     shift 2
 fi
 if [[ $mode == --pending ]]; then
+    [[ -z $subject ]] || bad_args
     (($# == 0)) || bad_args
 else
     [[ ${1:-} == -- && $# -ge 2 ]] || bad_args
@@ -101,7 +112,10 @@ if (($#)); then
     tree=$(git write-tree)
     unset GIT_INDEX_FILE
     if [[ $tree != "$(git rev-parse "$before^{tree}")" ]]; then
-        commit=$(git commit-tree "$tree" -p "$before" -m "保存指定修改 $(date -u +%FT%TZ)")
+        if [[ -z $subject ]]; then
+            subject=$(python3 tools/commit_subject.py "$before" "$tree")
+        fi
+        commit=$(git commit-tree "$tree" -p "$before" -m "$subject")
         [[ "$(git symbolic-ref --quiet --short HEAD)" == "$branch" &&
            "$(git write-tree)" == "$original_index" ]] || { echo '分支或暂存区已变化' >&3; exit 1; }
         candidate=$commit
@@ -120,11 +134,14 @@ if [[ $local_commit == "$remote" && $# == 0 ]]; then
     exit 0
 fi
 stage=准备交付工作树
+if [[ -z $subject ]]; then
+    subject=$(git show -s --format=%s "$candidate")
+fi
 workspace=$(mktemp -d "$gitdir/delivery.XXXXXXXX")
 git worktree add --detach "$workspace" "$candidate"
 for attempt in 1 2 3; do
     stage=合并
-    git -C "$workspace" merge --no-overwrite-ignore --no-edit --ff "$remote"
+    git -C "$workspace" merge --no-overwrite-ignore --no-edit --ff -m "合并主线 · ${subject:-同步待推修改}" "$remote"
     stage=维护与检查
     (
         cd -- "$workspace"
@@ -132,7 +149,7 @@ for attempt in 1 2 3; do
         if [[ -f 02_作品/README.md ]]; then git add -- 02_作品/README.md; fi
         if ! git diff --quiet HEAD; then
             git add -u
-            git commit -m '维护本次交付的索引和引用'
+            git commit -m "维护索引和引用 · ${subject:-同步待推修改}"
         fi
         python3 tools/maintain.py check --verify
         python3 tools/preserve.py "$remote" "${audit[@]}"
@@ -146,11 +163,12 @@ for attempt in 1 2 3; do
     stage=更新本地提交
     checked=$(git -C "$workspace" rev-parse HEAD)
     # Only publish the checked tree. The disposable candidate is never a parent.
-    if [[ $candidate == "$before" ]]; then
+    # On a concurrent push retry, keep the already checked local commit and its subject.
+    if [[ $candidate == "$local_commit" ]]; then
         head=$checked
     else
         git merge-base --is-ancestor "$before" "$remote"
-        head=$(git commit-tree "$(git rev-parse "$checked^{tree}")" -p "$remote" -m "交付已核验修改 $(date -u +%FT%TZ)")
+        head=$(git commit-tree "$(git rev-parse "$checked^{tree}")" -p "$remote" -m "$subject")
     fi
     [[ "$(git rev-parse HEAD)" == "$local_commit" ]]
     [[ $(git symbolic-ref --quiet --short HEAD) == "$branch" ]]

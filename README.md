@@ -28,7 +28,7 @@
 | 一个问题涉及多份资料 | `python3 tools/context.py mm "三更会推辞别猫的好意吗" --brief --limit 5`，按岗位替换 mm，见[跨文档核对](tools/catalog/README.md#跨文档核对) |
 | 查一段原文 | `python3 tools/context.py mm 旧篓 --limit 1`，查漏加 `--all` |
 | 本地自检 | `bash tools/check.sh`，无损迁移加基准提交号 |
-| 完成修改 | `bash tools/push.sh -- 路径/文件.md 另一个文件.md` |
+| 完成修改 | `bash tools/push.sh --subject "补充三更角色页的原文依据" -- "01_世界/角色/三更.md"`，换成本次主题和文件。省略主题时[按实际变更生成](tools/README.md#提交主题) |
 
 只读任务跳过交付。交付时逐个指定本次涉及的文件。重命名同时传旧、新路径，无参数拒绝推送。重试前核对待推范围，使用 `bash tools/push.sh --pending 完整提交号`。启动时先本地快照，干净分支可快进，再同步技能。环境运行时每五分钟检查本地工作区，变化留在 Git 私有引用，仅在本工作树明确启用[自动提交](tools/README.md#自动提交主线)后才会后台检查并推送 main。明确启用后，另将限定的八份公开文档备份到恢复分支，见[备份范围](tools/README.md#世界设定的远端备份)。快照不含忽略的本地媒体，跨机保护需另行备份。
 
