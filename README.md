@@ -21,6 +21,7 @@
 | 时机 | 命令 |
 |---|---|
 | 会话开始 | `bash tools/start.sh` |
+| 查作品状态、试行对象与出处 | `python3 tools/query.py 批量 接续=刨花 查名=枕江州`，见[查询手册](tools/catalog/README.md) |
 | 查一段原文 | `python3 tools/context.py mm 旧篓 --limit 1`，查漏加 `--all` |
 | 本地自检 | `bash tools/check.sh`，无损迁移加基准提交号 |
 | 完成修改 | `bash tools/push.sh -- 路径/文件.md 另一个文件.md` |

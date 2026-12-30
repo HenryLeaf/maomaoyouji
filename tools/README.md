@@ -2,6 +2,10 @@
 
 所有命令从仓库根目录执行。需要 Git、Node.js 16+、Python 3.9+，以及 Bash 与 `flock`。Windows 的拉取批处理依赖 WSL，请在 WSL 内配置上述依赖、Git 身份和 HTTPS 凭据，确认支持符号链接及大小写区分。媒体质检还需要 `ffprobe`，完整解码和响度检测需要 `ffmpeg`。发布及远端备份需要已有的 GitHub 访问权限。
 
+## 无需写 SQL 的查询
+
+运行 `python3 tools/query.py` 列出命令。查一项用 `python3 tools/query.py 接续 刨花`，查多项用 `python3 tools/query.py 批量 查名=枕江州 影响=砚洲 开篇=猫猫游记`。作品直接读取现有台账，设定先试行少量样本，未命中仍需查原文。此工具需要 SQLite 3.37+。[命令、范围与报错处理](catalog/README.md) · [七张 CSV 的结构](../00_导航/持续改进计划/GPT/数据模型/README.md)
+
 ## 作品与设定的版本检查
 
 ### 常规交付已经自动化

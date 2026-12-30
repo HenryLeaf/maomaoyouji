@@ -1,0 +1,12 @@
+属性码,名称,主体类型,值型,目标类型,基数,单位
+name,登记名,,文本,,单,
+capital,州府,province,引用,city,单,
+inProvince,所在州,,引用,province,单,
+foot,山脚所在山,town,引用,mountain,单,
+depicts,描绘,image,引用,,多,
+main,唯一故事主线,project,引用,series,单,
+armed,下山带剑,character,布尔,,单,
+located,所在山,city,引用,mountain,单,
+duration,试排时长,shotcard,整数,,单,秒
+shots,试排镜数,shotcard,整数,,单,镜
+alias,别称,character,文本,,多,
