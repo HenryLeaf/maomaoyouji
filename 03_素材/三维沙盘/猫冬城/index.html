@@ -1,0 +1,27 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>猫猫游记 · 猫冬城</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#29394b;color:#fff6df;overflow:hidden;font:15px "Songti SC","Noto Serif CJK SC",serif}
+canvas{display:block;touch-action:none}header,nav,aside,article,footer,#clear{position:fixed}
+header{top:22px;left:25px;text-shadow:0 1px 6px #132235,0 1px 18px #1c2431}small{font-size:12px;letter-spacing:.16em}
+h1,h2{font-weight:500;letter-spacing:.14em;margin:5px 0}h1{font-size:32px}h2{font-size:23px}
+button{font:inherit;color:inherit;background:transparent;cursor:pointer;border:0;padding:10px 13px;white-space:nowrap}
+button:hover,button.on,button[aria-pressed=true]{background:#77543b;color:#ffe5aa}
+nav,aside,article,footer,#clear{border:1px solid #d5c2a05c;border-radius:6px;background:#102435ed;box-shadow:0 4px 24px #0b182536}
+nav{right:20px;top:20px}nav span{display:inline-flex;border-right:1px solid #ead4a55e}
+article{left:24px;bottom:72px;padding:15px 19px;max-width:300px}article small{color:#ebc392}p{margin:0;line-height:1.73}
+footer,aside{left:50%;transform:translateX(-50%);white-space:nowrap}footer{bottom:16px}footer button{padding:10px 16px}
+aside{bottom:75px;max-height:68%;overflow:auto;padding:7px;width:260px}aside button{display:block;text-align:left;width:100%}
+#clear{right:20px;bottom:16px}.clean :is(header,footer,article,nav,aside,#clear){display:none}
+@media(max-width:710px){header{top:13px;left:13px}h1{font-size:23px}small{font-size:10px}
+body{font-size:13px}button,footer button{padding:9px 8px}nav{top:12px;right:9px}article{bottom:66px;left:11px;max-width:264px;padding:10px 13px}h2{font-size:19px}
+#clear{top:59px;right:9px;bottom:auto}aside{max-height:61%}}
+@media(max-width:385px){nav button{font-size:11px;padding:9px 6px}header small{display:none}}
+@media(max-height:480px){article{max-width:212px;padding:8px 13px;bottom:58px}footer{bottom:6px}aside{bottom:54px;max-height:55%}article p{font-size:11px}h2{font-size:16px}header small{display:none}}
+</style>
+<header><small>猫猫游记　北疆</small><h1>猫冬城</h1></header>
+<nav><span id="light"><button>晴昼</button><button>斜阳</button><button>月夜</button></span><button id="season">看雪化后</button></nav>
+<article><small id="where"></small><h2 id="title"></h2><p id="desc"></p></article>
+<footer><button id="all">全城</button><button id="back" aria-label="上一景">‹</button><button id="menu">风物录 · 十五景</button><button id="next" aria-label="下一景">›</button><button id="reset">复位</button></footer>
+<button id="clear" title="轻触画面恢复">净览</button><aside id="list" hidden></aside>
+<script>/*CITY*/</script></html>
