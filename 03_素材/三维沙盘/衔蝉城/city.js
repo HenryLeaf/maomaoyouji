@@ -11,7 +11,7 @@ renderer.shadowMap.autoUpdate=false
 document.body.prepend(renderer.domElement)
 const control=new OrbitControls(cam,renderer.domElement)
 control.maxPolarAngle=Math.PI-.06
-control.minDistance=.49;control.maxDistance=680
+control.minDistance=.49;control.maxDistance=965
 const sun=new T.DirectionalLight(0xffe2ad,2.65),sky=new T.HemisphereLight(0x9fbffc,0x877e80,1.58)
 scene.add(sky,sun,sun.target)
 sun.castShadow=true
@@ -22,8 +22,11 @@ const {sin,cos,abs,PI,max,min,hypot}=Math
 let seed=365
 function rand(){seed=seed*16807%2147483647;return seed/2147483647}
 const clamp=t=>max(0,min(1,t))
+const bank=-134, tide=-6, apron=y=>2+min(0,y+6)*.045
 const deck=[2,4,10,18,27,37,48,60,82,114,145,150]
 function H(y){
+ if(y<=bank)return tide
+ if(y<0)return apron(y)
  const j=max(0,min(10,Math.floor(y/22)))
  return deck[j]+clamp((y-j*22-6)/10)*(deck[j+1]-deck[j])
 }
@@ -32,6 +35,7 @@ const wood=0x754533,red=0x98372b,cream=0xf0d5a8,gold=0xf3b54e,slate=0x334952,gre
 // Place the individual lots on a bent street, keeping small structures rigid.
 // Wide retaining walls are split into short sections. Leave the stairs straight.
 function bend(x,y){
+ if(y<0)return 0
  const u=max(0,abs(x)-34)
  return (5*sin(u*.035+y*.019)+u*.097*sin(y*.018+Math.sign(x)*1.7)+u*.095)*clamp(u/29)
 }
@@ -133,7 +137,7 @@ function house(x,y,h,w,d,n,pal=false){
   }else box(x,y,z+floor,W+.62,.18,D+.79,slate)
  }
 }
-// Water and two ranks of irregular distant hills.
+// Longwhisker River, below the downstream edge of the apron.
 // The river mirrors the actual skyline. Small transverse ripples break its
 // reflection. Render the second camera only for views that can see the river.
 const shader=Reflector.ReflectorShader
@@ -153,17 +157,17 @@ const water=new Reflector(new T.PlaneGeometry(2600,2600),{
  uv+=vec2(wave*.005,wave*.027+rough(surface*2.73)*.007);
  vec3 reflection=texture2D(tDiffuse,uv).rgb;
  vec3 river=mix(vec3(.095,.346,.38),vec3(.01,.065,.13),nightMix);
- float incline=abs(normalize(cameraPosition-vec3(surface.x,0.,-surface.y)).y);
+ float incline=abs(normalize(cameraPosition-vec3(surface.x,-6.,-surface.y)).y);
  float fresnel=pow(1.-incline,2.);
  float shine=smoothstep(.68,.94,wave)*smoothstep(.15,.96,cos(surface.x*.037+2.+surface.y*.013));
  vec3 light=mix(vec3(.98,.94,.76),vec3(.21,.32,.56),nightMix);
  vec3 col=mix(river,pow(max(reflection,vec3(0.)),vec3(.73)),.22+.54*fresnel)+light*shine*.53+wave*.048;
  gl_FragColor=vec4(col,1.);
  }`}})
-water.rotation.x=-PI/2;water.renderOrder=3
+water.position.y=tide;water.rotation.x=-PI/2;water.renderOrder=3
 const reflect=water.onBeforeRender
 water.onBeforeRender=function(r,sc,c,...rest){
- if(dragging||c.position.y<0)return
+ if(dragging||c.position.y<tide)return
  reflect.call(this,r,sc,c,...rest)
 }
 scene.add(water)
@@ -270,49 +274,56 @@ for(let i=0;i<7;i++)for(let j=0;j<12;j++){
  if(i!==0||abs(x+127)>15)tree(x,y-2.56,H(y),1.35+rand()*2)
 }
 straight=true
-// Eroded ridges. Cross-sections share flutes from foot to crown. Small
-// shelves on the sunny shoulder retain soil and support windswept pines.
+// One hill. The old stepped core is cut into the north end. Its southern
+// apron runs almost level to the river, then stops at a low stone quay.
+
+const roll=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
+function hillside(x,y){
+ const u=abs(x), foot=apron(y)
+ if(y<0)return foot
+ const rise=roll(0,245,y)
+ const span=159+24*sin(y*.028)-30*rise
+ const flank=Math.exp(-Math.pow(u/(span+39),2.02))
+ const rear=Math.exp(-Math.pow(max(0,y-235)/122,2))
+ const uneven=sin(x*.057+y*.048)*cos(x*.014-y*.025)+.35*cos(y*.061+x*.103)
+ const swell=rise*rear*((123+uneven*7)*flank+10)
+ // Do not cover the stone stair or bury any of the old street fronts.
+ const inside=1-roll(225,276,y),edge=roll(109,187,u)
+ const cap=max(0,H(y-bend(x,y)-6)-3)
+ return 2+swell-(1-edge)*inside*max(0,swell-cap)
+}
 const strata=[],hues=[]
-const stones=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide})
-function crag(x,y,h,rx,ry,lean=0,far=false){
- const count=far?16:24,offset=rand()*5,segments=[]
- for(let i=0;i<count;i++){
-  const a=i*2*PI/count, r=.81+.12*sin(a*3+offset)+rand()*.18
-  segments.push([r*cos(a),r*sin(a),rand()])
- }
- let last
- const profile=far?[[0,1.5],[.44,1],[.81,.62],[.94,.44],[1,0]]:
- [[0,1.28],[.18,1.14],[.45,.91],[.49,.83],[.79,.77],[.83,.69],[.966,.59],[1,.44],[1,0]]
- const tint=rand()
- for(const [t,w] of profile){
-  const row=segments.map(([a,b,r])=>[x+t*lean+a*rx*w*(.94+.13*rand()),(h+6)*t-6+(r-.5)*w*min(10,.14*h),-y+b*ry*w])
-  if(last)for(let i=0;i<count;i++){
-   const j=(i+1)%count
-   const col=new T.Color(t===1?0x376455:far?0x466780:0x486077)
-   col.lerp(new T.Color(0xb29676),far?.03:((1-tint)*.12+.21*segments[i][2])).multiplyScalar(.56+rand()*.45)
-   strata.push(...last[i],...row[i],...row[j],...last[i],...row[j],...last[j])
-   for(let k=0;k<6;k++)hues.push(col.r,col.g,col.b)
+const stones=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+function shore(x){
+ const d=min(390,max(0,abs(x)-250))
+ return bank+.18*d+.10*d*sin(x*.019)
+}
+function station(x,y){
+ const n=y+(1-roll(0,75,y))*(shore(x)-bank)
+ return [x,hillside(x,n),-n]
+}
+function triangle(a,b,c,tint){
+ strata.push(...a,...b,...c)
+ for(let k=0;k<3;k++)hues.push(tint.r,tint.g,tint.b)
+}
+const clay=new T.Color(0xb89f7e),forest=new T.Color(0x386655)
+for(let i=-90;i<90;i++){
+ const at=k=>k*4+Math.sign(k)*Math.pow(max(0,abs(k)-56),2)*1.4
+ const x=at(i),u=at(i+1)
+ for(let j=0;j<109;j++){
+  const north=k=>bank+k*4+max(0,k-92)**2*5
+  const y=north(j),v=north(j+1)
+  const a=station(x,y),b=station(u,y),c=station(x,v),d=station(u,v)
+  const col=clay.clone().lerp(forest,clamp(.21+roll(115,385,abs(x))+.23*cos(x*.031+y*.063)+.29*roll(12,95,y))).multiplyScalar(.89+rand()*.11)
+  triangle(a,b,c,col);triangle(c,b,d,col)
+  if(!j){
+   const l=[x,tide-1,a[2]],r=[u,tide-1,b[2]]
+   const grey=new T.Color(0x686961)
+   triangle(l,r,a,grey);triangle(a,r,b,grey)
   }
-  last=row
  }
 }
-for(let layer=0;layer<3;layer++)for(let i=-9;i<=9;i++){
- const x=i*99+rand()*50
- crag(x,395+layer*169+rand()*55,90+layer*60+rand()*158+75*cos(x*.016+3),100+rand()*58,112,rand()*85-40,true)
-}
-for(let s of [-1,1])for(let i=0;i<10;i++){
- crag(s*(362+rand()*100),i*80-340,66+rand()*205,86,107,s*42,true)
-}
-const spurs=[
- [-202,105,133,56,74,-14],[-151,137,101,44,69,-15],[-126,194,173,40,68,3],
- [-118,217,196,39,50,12],[-190,233,211,63,95,-24],[-79,201,121,28,58,-7],
- [164,167,154,70,65,25],[216,110,196,51,65,-16],[222,174,233,49,76,8],
- [115,129,91,25,66,11],[116,217,143,57,68,-3],[75,201,123,35,50,10],
- [-69,103,70,28,27,3],[-105,87,51,32,29,4],[132,36,50,35,27,13],
- [-221,15,49,47,48,8],[208,-3,72,48,43,13],
- [-244,-152,66,63,49,-8],[244,-122,74,52,35,11],
- [-281,-65,139,42,62,-27],[287,-37,132,51,55,17]
-]
+
 function pine(x,y,z,r){
  const a=rand()*PI*2
  beam([x,y,z-.5],[x+r*.32*cos(a),y+r*.32*sin(a),z+r*1.68],r*.115,0x45372d)
@@ -321,15 +332,7 @@ function pine(x,y,z,r){
   put('leaf',x+u,y+v,z+(1+k*.23)*r,r*(.96-k*.09),r*.39,r*.73,[0x143c3c,0x215553,0x48734e,0x8e9644][k],a)
  }
 }
-for(let [x,y,h,r,d,l] of spurs){
- crag(x,y,h,r,d,l)
- for(let j=0;j<9;j++){
-  let a=j*2.4,w=.56+rand()*.42,X=x+.71*r*cos(a),Y=y+.7*d*sin(a)
-  crag(X,Y,h*w,r*.43,d*.42,l*w)
-  for(let k=0;k<3;k++)pine(X+l*w+(rand()-.5)*r*.14,Y+(rand()-.5)*d*.14,h*w-.35,1+rand()*2.7)
- }
- for(let k=0;k<15;k++)pine(x+l+(rand()-.5)*r*.49,y+(rand()-.5)*d*.43,h-.5,1+rand()*3.3)
-}
+
 const landShape=geo(strata)
 landShape.setAttribute('color',new T.Float32BufferAttribute(hues,3))
 const land=new T.Mesh(landShape,stones)
@@ -361,11 +364,57 @@ dais(0,183,81,38,15,18)
 house(0,180,99,24,11,3,true)
 dais(0,204,113,36,26,22)
 dais(0,222,144,103,23,10)
-dais(0,221,154,59,24,9)
-house(0,220,163,41,18,6,true)
+dais(0,221,154,67,24,14)
+// Three heavy rooflines, with galleries deep enough to throw shadows
+// across the vermilion columns. The highest ridge stands over the river.
+function greatHall(x,y,z,w,d,h){
+ box(x,y,z+h*.47,w*.89,h*.94,d*.82,0x64322c)
+ for(const side of [-1,1]){
+  const front=y+side*d*.43
+  for(let k=-6;k<=6;k++){
+   const px=x+k*w*.072
+   post(px,front,z,.45,h,0xaf3921)
+   post(px,front,z,.61,.8,0xf9ba63)
+   if(k<6){
+    box(px+w*.036,front-side*.18,z+h*.49,w*.052,h*.6,.18,0x372937)
+    lamp(px+w*.036,front+side*.87,z+h*.71,.39)
+   }
+  }
+  for(let j=0;j<3;j++)box(x,front,z+h-.4-j*.59,w*(1.05-j*.045),.43,3,j===1?gold:red)
+ }
+ const W=w*.65,D=d*.72,r=h*.8
+ put('roof',x,y,z+h,W,r,D,0x27415b)
+ box(x,y,z+h+r*.86,W*1.43,.62,.74,gold)
+ for(let a of [-1,1]){
+  const e=t=>[x+t*W,y+a*D,z+h+.29*r*abs(t)**5]
+  for(let k=-12;k<12;k++)beam(e(k/12),e((k+1)/12),.39,gold)
+  post(x+a*W*.697,y,z+h+r*.86,.32,2.6,gold)
+  beam([x+a*.69*W,y,z+h+r*.86],[x+a*.76*W,y,z+h+r*1.23],.58,gold)
+ }
+}
+greatHall(0,221,168,60,21,10)
+greatHall(0,221,182,47,18,9)
+greatHall(0,221,195,40,16,10.6)
+for(const s of [-1,1]){
+ // The lower wings turn at different streets.
+ const west=s<0
+ for(const [a,b,z,n,w] of [
+  [65,223,149,west?4:6,11],[84,209,127,3,17],
+  [103,200,west?115:104,west?6:2,12],[119,185,85,west?3:5,14],
+  [139,172,70,3,12],[157,166,61,west?2:3,12]]){
+  const x=s*a, foot=max(0,min(z-6,hillside(x,b)-13))
+  dais(x,b,foot,20,24,z-foot)
+  house(x,b,z,w,11,n,true)
+ }
+ for(let j=0;j<7;j++){
+  const x=s*(66+j*16),y=158+sin(j*.8)*6,h=70-3.75*j
+  dais(x,y,29,16.1,11,h-29)
+  house(x,y,h,13,7,1+(j%3===0),true)
+ }
+}
 for(let s of [-1,1]){
  house(40*s,222,154,14,12,4,true)
- house(64*s,216,145,7,7,5,true)
+
  for(let k=0;k<4;k++)pine((18+k*8)*s,212,154,2.1+k*.21)
 }
 // Uneven clumps of shade, especially along the lower retaining walls.
@@ -381,26 +430,116 @@ for(let x of [-109,-86,-68,-40,38,62,105]){
 }
 
 function boat(x,y,s){
- box(x,y,.34,6*s,.56,1.58*s,wood)
+ box(x,y,tide+.34,6*s,.56,1.58*s,wood)
  for(let k of [-1,1]){
-  box(x,y+k*s*.77,.74,6*s,.47,.12,0x58362b)
-  box(x+k*3.42*s,y,.62,s,.38,1.58*s,wood,0,0,k*.3)
+  box(x,y+k*s*.77,tide+.74,6*s,.47,.12,0x58362b)
+  box(x+k*3.42*s,y,tide+.62,s,.38,1.58*s,wood,0,0,k*.3)
  }
  for(let i=0;i<9;i++){
   const a=PI*(i+.5)/9
-  box(x-s,y+cos(a)*s,.76+sin(a)*s,2.9*s,.09,.38*s,0xb78048,0,a-PI/2)
+  box(x-s,y+cos(a)*s,tide+.76+sin(a)*s,2.9*s,.09,.38*s,0xb78048,0,a-PI/2)
  }
- post(x+1.68*s,y,.6,.062,2.2);lamp(x+1.68*s,y,2.35)
+ post(x+1.68*s,y,tide+.6,.062,2.2);lamp(x+1.68*s,y,tide+2.35)
 }
-for(let j=0;j<19;j++){
- const x=-166+j*18
- if(j%2===0){
-  box(x,-11,1.8,3.6,.4,11,wood)
-  for(let s of [-1,1])for(let k=0;k<3;k++)post(x+s*1.68,-8-k*4,0,.15,2.4)
+// Fill the lateral districts with low eaves. The far roofs use a
+// single timber course so the silhouette remains affordable to render.
+straight=true
+function rowHouse(x,y,z,w,d,n,turn=0){
+ const h=2.65*n
+ box(x,y,z+h*.5-.74,w,h+1.55,d,[0xbd7950,0xe2c59c,0xf1debc,0x9d5340,0xe9c68a][Math.floor(rand()*5)],turn)
+ box(x,y,z+h-.88,w+.21,1.36,d+.22,0x533631,turn)
+ put('roof',x,y,z+h,w*.666,2.05,d*.73,rand()<.36?0x435267:0x294655,turn)
+ box(x,y,z+h+1.75,w*.945,.125,.22,0x867458,turn)
+ if(rand()<.63)lamp(x-.5*d*sin(turn),y-.5*d*cos(turn),z+h-.85,.24)
+}
+function arc(x){return 5.8*sin(x*.031)+.00022*x*x}
+for(let side of [-1,1]){
+ for(let j=0;j<7;j++)for(let i=0;i<24;i++){
+  const x=side*(14+13.6*i+rand()*2.4),y=-108+j*14.7+arc(x)+rand()*2
+  if(y>-7&&abs(x)<185||abs(x)<44&&j===0||i%8===3||abs(x+127)<12&&j===0)continue
+  const z=hillside(x,y)
+  if(rand()<.21){pine(x,y,z,1.45+rand()*2.9);continue}
+  rowHouse(x,y,z,7+rand()*5,5+rand()*3,1+Math.floor(rand()*(j<2?2:3)),.11*cos(x*.031)+x*.00044)
  }
- boat(x,-19-rand()*8,.68+rand()*.87)
+ for(let j=0;j<19;j++)for(let i=0;i<15;i++){
+  const x=side*(185+14*i+rand()*4-32*roll(52,192,j*14)),y=j*14+rand()*6+sin(i*.44)*8
+  const z=hillside(x,y)
+  if(abs(x)>375+37*sin(.03*y+side)||y>207+41*cos(.037*x)){pine(x,y,z,2.9);continue}
+  if(rand()<.25||i<2){pine(x,y,z-1,1.8+rand()*3.7);continue}
+  rowHouse(x,y,z,8+rand()*4,7,2+Math.floor(rand()*4),.24*sin(y*.053)+side*.13)
+ }
+ // Extended stone galleries meet the old outer wall.
+ for(let i=0;i<15;i++){
+  const x=side*(171+i*10),y=48+bend(side*165,48)+i*.91
+  const h=hillside(x,y)+5.8
+  box(x,y,(h-1)*.5,10.25,h+1,5.7,0x656164,.09*side)
+  box(x,y,h,10.45,.56,6.25,0xa29b83,.09*side)
+  if(i%5===2)house(x,y,h+.22,10,7,2,true)
+  else lamp(x,y-3,h-.88,.27)
+ }
+ // A gradual climb from the quay, edged by long roofed galleries.
+ for(let j=0;j<21;j++){
+  const y=bank+4+j*6.09,z=apron(y)
+  box(side*4.2,y,z+.056,8.46,.138,6.13,0xc6af8d,0,.045)
+  for(let edge of [9.3,13])post(edge*side,y,z-.28,.19,4.13,red)
+  box(11.15*side,y,z+3.7,4.5,.57,6.27,wood)
+  put('roof',11.15*side,y,z+4.03,4.73,1.6,2.98,slate,PI/2)
+  lamp(side*9.03,y,z+3.02,.285)
+  if(j%3===0)crown(16.7*side,y,z,2+rand()*1.6,j===3||j===15)
+ }
+ for(let i=0;i<13;i++){
+  const x=side*(24+i*17),y=-119
+  if(abs(x+127)<12)continue
+  if(i===2||i===9)house(x,y,apron(y),12,8,i===2?3:2,true)
+  else rowHouse(x,y,apron(y),12.7,6.9,1)
+  post(x+6,-131,apron(-131),.115,3.25)
+  lamp(x+6,-131,apron(-131)+3.25,.32)
+ }
 }
-for(let j=0;j<7;j++)boat(-123+j*42,-38-rand()*40,.9+rand()*1.35)
+// The landing has a continuous clear opening under the upper floor.
+for(let s of [-1,1]){
+ box(s*10,-102,apron(-102)+2.4,10,5.55,8.8,0x786e61)
+ house(s*15.8,-102,apron(-102),6,7,2,true)
+}
+box(0,-102,apron(-102)+5.8,29,1.5,9,0x654844)
+house(0,-102,apron(-102)+6.5,25,9,2,true)
+for(let j=0;j<22;j++){
+ const x=j*20-210,y=bank-6
+ box(x,y,tide+1.69,4.7,.61,13,wood)
+ for(let s of [-1,1])for(let k=0;k<3;k++)post(x+s*2.27,bank-1-k*5.6,tide,.185,2.53)
+ for(let k=0;k<5;k++)box(x,bank-.38-k*.34,tide+2.18-.05*k,4.53,.105,.4,0xb59974)
+ boat(x+5,bank-17-rand()*5,.72+rand()*.68)
+}
+// Sail battens follow the same billow as the linen.
+const canvas=[]
+for(let j=0;j<8;j++)for(let i=0;i<6;i++){
+ function knot(i,j){
+  const t=j/8,q=i/6
+  return [(q-.48)*(1-t*.55),t,-.19*sin(PI*q)*sin(PI*(t*.72+.2))]
+ }
+ canvas.push(...knot(i,j),...knot(i+1,j),...knot(i,j+1),...knot(i,j+1),...knot(i+1,j),...knot(i+1,j+1))
+}
+shapes.sail=geo(canvas)
+function junk(x,y,s,warm){
+ boat(x,y,s)
+ const z=tide+1.1
+ for(let k=0;k<2;k++){
+  const a=x+(k?-1.9:.76)*s,w=(k?1.83:2.76)*s,h=(k?2.8:4.28)*s,b=z+1.25*s
+  post(a,y,z-.58,.058*s,h+s*2.21,wood)
+  put('sail',a,y-.23,b,w,h,w,warm?0xb3532c:0xffdf9c)
+  for(let i=0;i<=8;i++){
+   const t=i/8,r=w*(1-t*.55)
+   for(let q=0;q<4;q++){
+    const p=u=>[a+(u-.48)*r,y-.23+w*.19*sin(PI*u)*sin(PI*(t*.72+.2)),b+t*h]
+    beam(p(q/4),p((q+1)/4),s*.031,wood)
+   }
+  }
+ }
+}
+for(const [x,y,s,redSail] of [[-91,-173,3.9,1],[78,-200,4.15,0],[147,-244,3.3,1],[-177,-215,3,0],[12,-166,2.4,0],[-53,-258,2.25,0],[212,-166,3,1]])junk(x,y,s,redSail)
+for(let i=0;i<14;i++)boat(i*33-220,-294+rand()*30,.84+rand()*1.65)
+straight=false
+
 function fish(x,y,z,c){
  ball(x,y,z,.151,.043,.048,c)
  for(let a of [-1,1])ball(x-.153,y+a*.026,z,.05,.021,.013,c,a*.55)
@@ -516,9 +655,11 @@ for(let j=0;j<4;j++){
  post(-15.6+j*.39,151.63,60.31,.078,.092,green)
 }
 for(let j=0;j<5;j++)ring(-16.6,151.65,60.04+j*.054,.49,cream)
-for(let j=0;j<9;j++)fish(-128+j*.38,0,2.45,0xc88643)
-table(-126.45,0,2,3.82,.91,.4)
-cat(-127,-.78,2,cream)
+const rack=apron(-124)
+for(let j=0;j<9;j++)fish(-128+j*.38,-124,rack+.45,0xc88643)
+table(-126.45,-124,rack,3.82,.91,.4)
+cat(-127,-124.78,rack-.035,cream)
+house(-127,-117,apron(-117),7.5,5,1)
 // Window lights follow two separate lanes up from the market.
 for(let j=0;j<=145;j+=2){
  for(let side of [-1,1]){
@@ -594,6 +735,44 @@ for(let i=2;i<=6;i++)for(let j=0;j<6;j++){
  if((i+j)%4===1)crown(x,y,deck[i],1.83,false)
  else house(x,y,deck[i],5.6+rand()*1.15,3.7,2+Math.floor(rand()*3))
 }
+// Trees follow the broad foot of the hill beyond the last houses.
+straight=true
+for(let s of [-1,1]){
+ for(let k=0;k<240;k++){
+  const x=s*(289+rand()*255),y=-68+rand()*370
+  if(y<shore(x)+8)continue
+  const z=hillside(x,y)
+  if(abs(x)>410||y<0&&abs(x)>330||y>240){
+   put('leaf',x,y,z+1,6+rand()*12,2+rand()*6,6+rand()*14,k%4===0?0x65814d:0x23554a)
+  }
+ }
+ for(let k=0;k<75;k++){
+  const x=s*(154+rand()*42),y=35+rand()*169
+  pine(x,y,hillside(x,y)-1,2.6+rand()*4)
+ }
+ for(let i=0;i<12;i++){
+  const x=s*(12+17*i),y=-110+arc(x)
+  if(abs(x+127)>15)crown(x,y,hillside(x,y),2.5+rand()*2.6,i===3||i===8)
+ }
+}
+straight=false
+straight=true
+for(let side of [-1,1]){
+ for(let k=0;k<28;k++){
+  const y=-132+k*4.46
+  box(side*7.9,y,apron(y)+.14,.45,.15,4.47,0x796b58,0,.045)
+  if(k%3===0){
+   post(side*7.9,y,apron(y)+.14,.28,1.18,rock)
+   box(side*7.9,y,apron(y)+1.34,.67,.19,.67,0xd2b486)
+   if(k!==6)lamp(side*7.9,y,apron(y)+1.69,.23)
+  }
+ }
+ for(let j=0;j<4;j++){
+  const x=side*(3.3+j*.93), y=-128.7
+  box(x,y,apron(y)+.18,.86,.16,1.24,j%2?0x77664e:0x9f9285,0,.045)
+ }
+}
+straight=false
 const spark=[]
 for(const [m] of groups.get('lamp')){
  const [x,h,z]=m.elements.slice(12)
@@ -640,7 +819,7 @@ for(const [key,items] of groups){
   scene.add(mesh)
  }
 }
-// An angular field for the sky plus low, independent banks of mist between ridges.
+// An angular field for the sky plus low, independent banks of mist over the slope.
 const dusk={value:0}
 const noiseGL=`
 float hash(vec2 p){vec3 p3=fract(p.xyx*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
@@ -655,11 +834,16 @@ const dome=new T.Mesh(new T.SphereGeometry(1200,36,18),new T.ShaderMaterial({
  varying vec3 d;uniform float dusk;void main(){
  vec3 v=normalize(d);float t=max(0.,v.y);
  vec2 p=v.xz/(t+.17)*2.3;
- float g=fb(p),b=fb(p+vec2(-.12,.04));
- float c=smoothstep(.38,.58,g);
- vec3 color=mix(vec3(1.,.957,.84),vec3(.18,.52,.77),smoothstep(.0,.54,t));
- color=mix(color,mix(vec3(1.,.988,.9),vec3(.43,.59,.75),smoothstep(.41,.75,b)),c);
- color+=.22*smoothstep(.025,.12,g-b);
+ p+=vec2(.72,-.81);
+ float g=fb(p),b=fb(p+vec2(-.13,.04));
+ float c=smoothstep(.33,.58,g);
+ vec3 color=mix(vec3(1.,.957,.84),vec3(.09,.34,.59),smoothstep(.0,.54,t));
+ color=mix(color,mix(vec3(1.,.988,.9),vec3(.28,.43,.62),smoothstep(.41,.75,b)),c);
+ color+=.23*smoothstep(.025,.12,g-b);
+ float gap=length(v-normalize(vec3(-.51,.31,-1.)));
+ color=mix(color,vec3(.21,.33,.495),smoothstep(.43,.81,g)*.49);
+ color+=vec3(1.,.78,.49)*(.99*exp(-gap*7.)+.167*exp(-gap*2.));
+ color=mix(vec3(.84,.905,.92),color,smoothstep(.0,.085,t));
  vec3 midnight=mix(vec3(.195,.30,.46),vec3(.013,.039,.126),t*1.8)-c*.036;
  midnight+=smoothstep(.9982,1.,hash(floor(v.xy*482.)))*.68*(1.-c);
  gl_FragColor=vec4(mix(color,midnight,dusk),1.);
@@ -675,7 +859,7 @@ const veil=new T.ShaderMaterial({uniforms:{dusk},transparent:true,depthWrite:fal
  float v=smoothstep(.17,.71,fb(st*vec2(7.,2.4)))*pow(a,1.35);
  gl_FragColor=vec4(mix(vec3(.88,.952,1.),vec3(.24,.39,.60),dusk),smoothstep(16.,120.,dist)*v*.66);
  }`})
-for(let [x,y,h,w,d] of [[0,265,140,590,85],[-159,174,115,233,52],[133,131,85,201,48],[-104,96,59,158,26],[84,175,139,164,46],[-174,8,24,167,22],[0,290,202,335,70],[224,35,49,199,35]]){
+for(let [x,y,h,w,d] of [[0,286,142,690,64],[-164,174,88,320,44],[151,135,66,251,38],[-104,93,49,185,23],[80,177,139,168,44],[-244,1,24,254,21],[0,290,202,335,70],[249,35,36,235,26],[0,151,106,262,40]]){
  const m=new T.Mesh(new T.PlaneGeometry(w,d),veil)
  m.position.copy(point(x,y,h));m.rotation.z=.07;scene.add(m)
 }
@@ -691,7 +875,9 @@ function sunlight(shader){
  #include <project_vertex>`)
  shader.fragmentShader='varying vec3 wp;uniform float dusk;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
  float u=wp.x+.556*wp.y+wp.z*.10;
- float field=.22+cos(u*.049-1.28)+.44*cos((wp.z-.64*wp.y)*.079)+.24*sin(u*.113);
+ float field=.04+cos(u*.042-1.92)+.44*cos((wp.z-.64*wp.y)*.079)+.24*sin(u*.113);
+ float openGround=length((wp.xz+vec2(0.,72.))*vec2(.00225,.0032));
+ field=mix(field,.035+.32*sin(dot(wp.xz,vec2(.013,.017))),smoothstep(.68,1.18,openGround));
  float ray=smoothstep(-.32,.58,field);
  #ifdef USE_INSTANCING
  // Vary the broad courses of grey masonry, leaving wood and cloth alone.
@@ -709,6 +895,8 @@ function sunlight(shader){
  float grain=fract(sin(dot(floor(wp*3.),vec3(14.13,43.1,17.))) * 2819.);
  outgoingLight*=mix(mix(vec3(.19,.3,.53),vec3(1.56,1.40,1.20),ray),vec3(.72,.84,1.),dusk)*(.94+.12*grain);
  outgoingLight+=vec3(.004,.013,.028)*(1.-dusk)*(.5+.5*ray);
+ float falloff=smoothstep(720.,1150.,distance(cameraPosition,wp));
+ outgoingLight=mix(outgoingLight,mix(vec3(.53,.74,.82),vec3(.034,.075,.153),dusk),falloff);
  #include <opaque_fragment>`)
 }
 basic.onBeforeCompile=stones.onBeforeCompile=sunlight
@@ -724,9 +912,9 @@ const shafts=new T.ShaderMaterial({uniforms:{dusk},transparent:true,depthWrite:f
  float x=st.x;
  float fall=sin(st.y*3.14159)*sin(3.14159*x)*(.63+.79*val(st*5.));
  float density=pow(fb(vec2(x*6.,.27)),2.)+.04*val(vec2(x*180.,.2));
- gl_FragColor=vec4(1.,.91,.71,fall*density*smoothstep(14.,160.,dist)*(1.-dusk)*.46);
+ gl_FragColor=vec4(1.,.91,.71,fall*density*smoothstep(14.,160.,dist)*(1.-dusk)*.49);
  }`,blending:T.AdditiveBlending})
-for(const [x,y,h,r] of [[-2,90,76,101],[111,46,32,39],[-30,202,173,124]]){
+for(const [x,y,h,r] of [[-16,101,100,156],[110,31,62,47],[-26,195,163,103],[-100,-34,34,116]]){
  const g=new T.PlaneGeometry(r,300)
  g.applyMatrix4(new T.Matrix4().makeShear(0,0,-.62,.64,0,0))
  const beamMesh=new T.Mesh(g,shafts)
@@ -742,7 +930,7 @@ places.forEach(([name,area,txt,ref,x,y],i)=>{
  let b=document.createElement('button')
  b.innerHTML='<em>'+String(i+1).padStart(2,'0')+'</em>'+name
  b.onclick=()=>look(i);$('#list').append(b);buttons.push(b)
- if([1,2,4,6,8,9,10,12,13,15].includes(i)){
+ if([1,2,4,6,8,9,10,12,13,15,19,20].includes(i)){
   let pin=document.createElement('button');pin.className='pin';pin.textContent=name;pin.onclick=b.onclick
   $('#markers').append(pin);markers.push([pin,point(x,y+bend(x,y),H(y)+(i===15?80:4))])
  }
@@ -754,7 +942,7 @@ function draw(){
   const distance=cam.position.distanceTo(control.target)
   const range=distance<13?133:1100
   const nearFog=current>=0?Math.max(0,Math.min(1,(24-distance)/11)):0
-  scene.fog.density=T.MathUtils.lerp(night?.00155:.0011,.019,nearFog)
+  scene.fog.density=T.MathUtils.lerp(night?.00116:.00084,.019,nearFog)
   for(const mesh of districts){
    const b=mesh.boundingSphere
    mesh.visible=cam.position.distanceTo(b.center)<(mesh.userData.fine?94:range)+b.radius
@@ -792,8 +980,8 @@ function look(i,keep=false){
   $('#text').textContent=txt
   $('#ref').textContent='据 · '+ref+(['再高一点','晒席'].includes(ref)?'（候选）':'')
  }else{
-  eye=i===-2?point(0,90,565):point(94,-296,91)
-  aim=point(0,i===-2?102:93,i===-2?0:73);fov=i===-2?49:41
+  eye=i===-2?point(0,39,624):point(147,-454,86)
+  aim=point(0,i===-2?48:58,i===-2?0:67);fov=i===-2?65:36
  }
  $('#info').hidden=!p;$('#panel').hidden=true
  buttons.forEach((b,j)=>b.classList.toggle('on',j===i))
@@ -802,7 +990,7 @@ function look(i,keep=false){
  cam.position.copy(eye);control.target.copy(aim)
  cam.fov=fov+max(0,1.18-mobile)*(p?29:47)
  cam.updateProjectionMatrix();control.update()
- const close=eye.distanceTo(aim)<24,r=close?10:240
+ const close=eye.distanceTo(aim)<24,r=close?10:324
  sun.shadow.bias=close?-.000036:-.00088;sun.shadow.normalBias=close?.014:.21
  sun.target.position.copy(aim);sun.position.copy(aim).add(new V(-155,250,160))
  Object.assign(sun.shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:740})
@@ -828,7 +1016,7 @@ $('#reset').onclick=()=>look(current,true)
 control.addEventListener('start',()=>{dragging=true})
 control.addEventListener('end',()=>{dragging=false;draw()})
 control.addEventListener('change',()=>{
- cam.position.y=Math.max(.12,cam.position.y)
+ cam.position.y=Math.max(tide+.12,cam.position.y)
  draw()
 })
 window.onresize=resize
