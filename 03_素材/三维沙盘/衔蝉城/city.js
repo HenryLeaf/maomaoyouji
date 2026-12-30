@@ -289,6 +289,7 @@ straight=true
 // apron runs almost level to the river, then stops at a low stone quay.
 
 const roll=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
+const ridge={x:243.9,y:151.5,z:16.2,run:.157,lift:.18,count:40,landing:1.55,width:2.61}
 function hillside(x,y){
  const u=abs(x), foot=apron(y)
  if(y<0)return foot
@@ -319,7 +320,11 @@ function hillside(x,y){
    +18*fold(227,465,155,66,-.33)+12*fold(-548,105,101,66,-.11)
  const rough=roll(165,285,u)*roll(0,115,y)*(1-roll(540,730,y))
  const high=2+plain+hills+swell-(1-edge)*inside*max(0,swell-cap)
- return max(1.35,high+ledges+terraces*roll(0,70,y)+rough*(2.7*uneven+2.2*sin(x*.033-y*.018)))
+ const ground=max(1.35,high+ledges+terraces*roll(0,70,y)+rough*(2.7*uneven+2.2*sin(x*.033-y*.018)))
+ // A buttress of exposed stone supports the houses and the stair.
+ const shoulder=1-roll(3,16,abs(y-ridge.y))
+ const flankHeight=14.64+.929*(x-244)
+ return x>234&&x<=274?ground+shoulder*max(0,flankHeight-ground):ground
 }
 const strata=[],hues=[]
 const opposite=x=>shore(x)-171-13*sin(.015*x)-11*cos(.035*x+.7)
@@ -372,6 +377,7 @@ for(let i=-129;i<129;i++){
 
 function pine(x,y,z,r){
  const a=rand()*PI*2
+ if(x>226&&x<350&&abs(y-ridge.y)<6+r)return
  beam([x,y,z-.5],[x+r*.32*cos(a),y+r*.32*sin(a),z+r*1.68],r*.115,0x45372d)
  for(let k=0;k<4;k++){
   let u=r*(.28*cos(a)+.48*cos(k*2.4)),v=r*(.28*sin(a)+.48*sin(k*2.4))
@@ -822,6 +828,7 @@ for(let j=0;j<58;j++)for(let i=-41;i<=41;i++){
  if(y<shore(x)+21||r>rim+.10)continue
  if(y<0&&a<335||y>=0&&y<170&&a<189||y>=170&&y<333&&a<247||y>=330&&y<355&&a<110)continue
  if(streetGap(x,y)<11||steep(x,y,8)>6)continue
+ if(x>237&&x<351&&abs(y-ridge.y)<17)continue
  const gap=min(abs(x-westRoad(y)),abs(x-eastRoad(y)),abs(y-northStreet(x)),y>420?abs(x-lane(y)):1e3)
  if(gap<15||abs(x)<55&&abs(y-554)<24||hypot(x-68,y-570)<17)continue
  if(hypot(x-63,y-588)<17)continue
@@ -1041,7 +1048,7 @@ for(const [i,line] of lanes.entries()){
 // The foot of the eastern outcrop has patches of exposed bedrock.
 for(let j=0;j<72;j++){
  const y=95+3.13*j,x=248-15*sin(y*.036)-11*cos(y*.016)
- if(streetGap(x,y)<5)continue
+ if(streetGap(x,y)<5||abs(y-ridge.y)<10)continue
  const h=hillside(x,y)
  put('leaf',x,y,h-2,5+rand()*4,7+rand()*8,5.72,j%3?0x69685c:0x87806f,j)
  if(j%3===0)pine(x+9,y,hillside(x+9,y)-.92,3.1)
@@ -1525,6 +1532,155 @@ for(const side of [-1,1])for(let j=0;j<190;j++){
  pine(x,y,z-.7,2.3+rand()*3)
 }
 straight=false
+straight=true
+// A short way to the ridge. Local x runs uphill towards the east.
+// Horizontal stone beds and vertical risers are shared by both views.
+{
+ const {x,y,z,run,lift,count,landing,width}=ridge
+ const cornice=0xa2aca7,granite=0x647379
+ const tread=[0x8198a2,0x7c949b,0x7d909a,0x879fa4,0x74878e]
+ const half=width/2
+ function bed(a,b,h,tint){
+  const mid=(a+b)*.5
+  const foot=min(roadBed(a,y-half),roadBed(b,y-half),roadBed(a,y+half),roadBed(b,y+half),h)-1.1
+  box(mid,y,(foot+h)/2-.045,b-a+.004,h-foot-.09,width,granite)
+  box(mid,y,h-.046,b-a+.005,.092,width+.046,tint)
+ }
+ function stones(a,b,h,side){
+  const v=y+side*(half-.075)
+  box((a+b)*.5,v,h+.078,b-a+.01,.156,.19,0x647278)
+  box((a+b)*.5,v,h+.165,b-a+.013,.04,.205,cornice)
+ }
+ function lampPost(a,h,side){
+  const v=y+side*(half+.17)
+  box(a,v,h-.37,.36,1.46,.44,granite)
+  post(a,v,h+.22,.064,1.68,wood)
+  beam([a,v,h+1.83],[a,v-side*.58,h+1.83],.076,wood)
+  lamp(a,v-side*.46,h+1.57,.21)
+ }
+ // The two ends run into existing streets. Broad steps at the foot
+ // give way to four steep runs of equal pitch.
+ function approach(x0,x1,z0,z1){
+  const n=Math.ceil((x1-x0)/.225),dx=(x1-x0)/n
+  const levels=[z0]
+  for(let i=1;i<n-1;i++){
+   const high=max(...[x0+i*dx,x0+(i+1)*dx].flatMap(u=>[-half,0,half].map(v=>roadBed(u,y+v))))
+   levels.push(Math.ceil((high+.055)/rise)*rise)
+  }
+  levels.push(z1)
+  // Carry high points into the next stones in both directions, keeping
+  // the joints at the existing streets within one step of the approach.
+  for(let i=1;i<n-1;i++)levels[i]=max(levels[i],levels[i-1]-rise)
+  for(let i=n-2;i>0;i--)levels[i]=max(levels[i],levels[i+1]-rise)
+  for(let i=0;i<n;){
+   let j=i+1
+   while(j<n&&j-i<6&&abs(levels[j]-levels[i])<1e-6)j++
+   bed(x0+dx*i,x0+dx*j,levels[i],tread[i%5])
+   i=j
+  }
+ }
+ approach(219.2,x-1.7,stepHeight(lanes[0],219.2,y)+.008,z)
+ bed(x-1.7,x,z,tread[1])
+ let a=x,h=z
+ // Small porches are built into the uphill rock on the north of the lane.
+ function masonry(cx,cy,level,depth,w,d){
+  // The downhill end of each terrace exposes the courses and timber braces.
+  const stone=[0x6e7878,0x777f7b,0x687375,0x757e7a,0x797f7b]
+  const u=cx-w/2,v=cy-d/2
+  for(let row=0;row<Math.floor(min(depth-.3,10)/.42);row++){
+   const h=level-.48-row*.42
+   for(const front of [true,false]){
+    const len=front?w:d
+    for(let j=0;j<6;j++){
+     const l=max(0,(j-row%2*.5)*len/5),r=min(len,(j+1-row%2*.5)*len/5)
+     if(r<=l)continue
+     const k=(l+r)/2,size=r-l-.018,c=stone[(3*row+j*2+Math.floor(row/2))%5]
+     box(u+(front?k:0),v+(front?0:k),h,front?size:.086,.404,front?.086:size,c)
+    }
+   }
+  }
+  box(cx,cy,level-.179,w+.36,.16,d+.35,0x87918c)
+  for(const t of [.54,d*.51,d-.54]){
+   beam([u-.045,v+t,level-1.01],[u-.51,v+t,level-.206],.116,wood)
+   box(u-.27,v+t,level-.17,.63,.127,.158,wood)
+  }
+  box(u-.474,cy,level-.092,.21,.16,d+.065,wood)
+ }
+ function porch(b,level,i){
+  const cx=b-.94,cy=y+half+3.63
+  const reach=level-min(roadBed(cx-3,cy),roadBed(cx+3,cy),level)+2
+  box(cx,cy-.21,level-reach/2-.045,5.88,reach,6.87,0x686d67)
+  box(cx,cy-.21,level-.087,5.94,.172,6.91,0x9a9f92)
+  masonry(cx,cy-.21,level,reach,5.88,6.87)
+  house(cx,cy+.33,level,5.51,4.68,i%2?2:1)
+  for(let j=0;j<4;j++)box(cx,y+half+.19+j*.344,level+.024,5.7,.055,.33,j%2?0x987351:0x855f43)
+  post(cx-2.48,y+half+.33,level,.092,2.58)
+  post(cx+2.48,y+half+.33,level,.092,2.58)
+  box(cx,y+half+.92,level+2.58,5.98,.146,1.96,slate,0,.18)
+  lamp(b+.42,y+half+.37,level+2.15,.22)
+  if(i===2)sleeper(b-.85,y+half+.72,level+.055)
+  else for(let j=0;j<3;j++){
+   const q=cx-1.2+.38*j
+   post(q,y+half+.52,level+.05,.158,.205,0x864c31)
+   for(let k=0;k<5;k++)put('leaf',q+.105*cos(k*2.4),y+half+.52+.105*sin(k*2.4),level+.325+.05*k,.098,.169,.091,k%2?0x54754b:0x758642,k)
+  }
+ }
+ porch(x-.87,z,0)
+ for(let f=0;f<4;f++){
+  const start=a,low=h
+  for(let k=1;k<=count;k++){
+   h=low+lift*k
+   const b=start+run*k
+   bed(a,b,h,tread[(k*7+f)%5])
+   for(const side of [-1,1])stones(a,b,h,side)
+   box(a-.001,y,h-.084,.009,.137,width-.28,0x6b818b)
+   // A short joint runs across the tread only, away from the leading edge.
+   box((a+b)*.5,y+((k%3)-1)*.42,h+.001,run-.025,.003,.011,0x535f64)
+   a=b
+  }
+  for(const side of [-1,1]){
+   const v=y+side*(half-.075)
+   for(let k=0;k<=count;k+=8){
+    const u=start+(k+.5)*run,t=low+min(k+1,count)*lift
+    box(u,v,t+.406,.116,.684,.119,0x51443a)
+   }
+   beam([start,v,low+.748],[a,v,h+.748],.086,0x735035)
+   beam([a,v,h+.748],[a+.15,v,h+.748],.086,0x735035)
+  }
+  const end=a+(f===3?3.3:landing)
+  bed(a,end,h,tread[2])
+  porch(a+.5*landing,h,f+1)
+  lampPost(a+.25,h,-1)
+  if(f%2===0)stones(a,end,h,-1)
+  if(f===1||f===3){
+   const cx=a-1.16,cy=y-half-3.74
+   const base=min(roadBed(cx-3,cy),h)-1.6
+   box(cx,cy,(base+h)*.5,5.79,h-base,6.65,0x74746b)
+   masonry(cx,cy,h,h-base,5.79,6.65)
+   for(let j=0;j<3;j++){
+    const u=cx-2.36+j*2.36
+    box(u,cy-3.44,(base+h)/2-.15,.46,h-base-.3,.45,0x595f5d)
+    box(u,cy-3.44,h-.394,.65,.23,.54,0x878d84)
+   }
+   house(cx,cy,h,5.6,5.43,1)
+   box(a+.77,y-half-.24,h-.12,1.66,.24,.67,granite)
+  }
+  a=end
+ }
+ approach(a,357.6,h,stepHeight(lanes[3],357.6,y)+.008)
+ for(let j=0;j<6;j++){
+  const b=286+j*11.2,v=y+(j%3===1?-1:1)*5.62
+  const level=roadBed(b,v)+.59
+  const base=min(level,roadBed(b-4,v),roadBed(b+4,v))-2
+  box(b,v,(level+base)/2,8.18,level-base,8.44,0x696658)
+  house(b,v,level,7.68,5.95,1+j%2)
+ }
+ for(const [a,b,r] of [[239,144,2.8],[247,146,1.86],[264,142,2.35],[278,144,2.16],[281,158,3.26]]){
+  crown(a,b,roadBed(a,b)-.28,r,false)
+ }
+}
+
+straight=false
 const spark=[]
 for(const [m] of groups.get('lamp')){
  const [x,h,z]=m.elements.slice(12)
@@ -1726,10 +1882,11 @@ for(let k=0;k<4;k++){
 scene.add(shower)
 const glow=new T.PointLight(0xffa053,0,14)
 scene.add(glow)
-let dragging=false,current=29,night=false,pins=false,frame=0
+let dragging=false,current=37,night=false,pins=false,frame=0
 const buttons=[],markers=[]
 // Outer streets follow terrain directly. The older streets use the stepped deck.
 function anchor(i,x,y){
+ if(i>=37)return [x,y,ridge.z]
  if(i===35)return [x,y,roadBed(x,y)]
  if(i===0||i===17||i===29)return [x,y,tide]
  return i>=21?[x,y,hillside(x,y)]:[x,y+bend(x,y),H(y)]
@@ -1738,7 +1895,7 @@ places.forEach(([name,area,txt,ref,x,y],i)=>{
  let b=document.createElement('button')
  b.innerHTML='<em>'+String(i+1).padStart(2,'0')+'</em>'+name
  b.onclick=()=>look(i);$('#list').append(b);buttons.push(b)
- if([1,2,4,6,8,9,10,12,13,15,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36].includes(i)){
+ if([1,2,4,6,8,9,10,12,13,15,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37].includes(i)){
   let pin=document.createElement('button');pin.className='pin';pin.textContent=name;pin.onclick=b.onclick
   $('#markers').append(pin);const [px,py,z]=anchor(i,x,y);markers.push([pin,point(px,py,z+(i===15?105:4))])
  }
@@ -1750,8 +1907,8 @@ function draw(){
   const distance=cam.position.distanceTo(control.target)
   // Omit the river for inland views facing away from the bank.
   water.visible=control.target.z>cam.position.z||cam.position.y>150||cam.position.z> -310
-  const range=distance<13&&current!==26&&current!==30?133:current===-2?2000:1140
-  const nearFog=current>=0&&current!==26&&current!==30?Math.max(0,Math.min(1,(24-distance)/11)):0
+  const range=distance<13&&current!==26&&current!==30&&current!==38&&current!==37?133:current===-2?2000:1140
+  const nearFog=current>=0&&current!==26&&current!==30&&current!==38&&current!==37?Math.max(0,Math.min(1,(24-distance)/11)):0
   const overview=current===-2
   water.material.uniforms.plan.value=overview?1:0
   scene.fog.density=overview?.00026:T.MathUtils.lerp(night?.00108:.00078,.019,nearFog)
@@ -1805,7 +1962,7 @@ function look(i,keep=false){
  cam.position.copy(eye);control.target.copy(aim)
  cam.fov=i===-2?min(115,max(69,2*Math.atan(.88/mobile)*180/PI)):fov+max(0,1.18-mobile)*(p?29:47)
  cam.updateProjectionMatrix();control.update()
- const close=eye.distanceTo(aim)<24&&i!==26,r=close?(i===30?23:10):324
+ const close=eye.distanceTo(aim)<24&&i!==26,r=close?(i===30||i===37||i===38?29:10):324
  sun.shadow.bias=close?-.000036:-.00088;sun.shadow.normalBias=close?.014:.21
  sun.target.position.copy(aim);sun.position.copy(aim).add(new V(-155,250,160))
  Object.assign(sun.shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:740})
