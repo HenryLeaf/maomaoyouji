@@ -875,24 +875,81 @@ function roadBed(x,y){
  return u+v<1?heights(a,b,c,u,v):heights(d,b,c,1-v,1-u)
 }
 const paving=[],stoneTone=[],seams=[]
-for(const [i,line] of lanes.entries()){
- let previous
- for(let k=0;k<line.length;k++){
-  const {x,y,u,v,w}=line[k]
-  const next=[-.5,-.422,-.211,0,.211,.422,.5].map((f,j)=>{
-   const a=x-w*v*f,b=y+w*u*f
-   return [a,roadBed(a,b)+.185+i*.005+([0,6].includes(j)?.065:0),-b]
-  })
-  if(k>0)for(let j=0;j<6;j++){
-   const c=new T.Color(j===0||j===5?0x697874:0x798f9b)
-   c.multiplyScalar(.93+.065*cos(.8*k)*sin(4*i+7*j))
-   for(const [a,b] of [[0,0],[0,1],[1,0],[1,0],[0,1],[1,1]]){
-    paving.push(...(a?next:previous)[j+b])
-    stoneTone.push(c.r,c.g,c.b);seams.push(j+b,k-1+a)
-   }
-  }
-  previous=next
+// Blue stone stair streets. The path samples also locate shop entrances.
+// Centre a tread on each sample and insert the risers between, not at doors.
+const rise=.15
+const edges=[-.5,-.422,-.211,0,.211,.422,.5]
+const treadStone=new T.Color(0x798f9b),edgeStone=new T.Color(0x627578)
+const faceStone=new T.Color(0x465765),baseStone=new T.Color(0x5b6162)
+function stoneFace(a,b,c,d,tint,shade,across,along,end){
+ const corners=[a,b,c,d]
+ for(const n of [0,1,2,2,1,3]){
+  paving.push(...corners[n])
+  stoneTone.push(tint.r*shade,tint.g*shade,tint.b*shade)
+  seams.push(across+(n%2),n<2?along:end)
  }
+}
+function stepSection({x,y,u,v,w}){
+ return edges.map(f=>{
+  const a=x-w*v*f,b=y+w*u*f
+  return [a,roadBed(a,b),-b]
+ })
+}
+function interpolateRow(a,b,f){
+ return a.map((p,j)=>p.map((t,k)=>t+(b[j][k]-t)*f))
+}
+const atLevel=(row,z)=>row.map(([x,,y])=>[x,z,y])
+function tread(start,end,z,k,t0,t1){
+ const a=atLevel(start,z),b=atLevel(end,z)
+ for(let j=0;j<6;j++){
+  const tone=j===0||j===5?edgeStone:treadStone
+  stoneFace(a[j],a[j+1],b[j],b[j+1],tone,.95+.086*cos(.8*k+7*j),j,t0,t1)
+ }
+ // Close the exposed downhill cheek as far as the underlying rock.
+ for(const j of [0,6]){
+  const foot=([x,h,y])=>[x,h-.45,y]
+  stoneFace(a[j],b[j],foot(start[j]),foot(end[j]),baseStone,1,k,0,1)
+ }
+}
+function riser(row,z,h,k){
+ const low=atLevel(row,min(z,h)),high=atLevel(row,max(z,h))
+ for(let j=0;j<6;j++){
+  stoneFace(low[j],low[j+1],high[j],high[j+1],faceStone,1,j,k+.18,k+.32)
+ }
+}
+for(const [i,line] of lanes.entries()){
+ const rows=line.map(stepSection)
+ // Use the uphill edge, so a cross slope cannot bury half the stair.
+ const levels=rows.map(row=>Math.ceil((max(...row.map(p=>p[1]))+.096)/rise))
+ for(let k=0;k<line.length;k++){
+  const p=line[k]
+  p.level=levels[k]*rise+.001*i
+  if(k===0)continue
+  const delta=levels[k]-levels[k-1],n=abs(delta)
+  let a=rows[k-1],start=0,z=line[k-1].level
+  for(let j=0;j<n;j++){
+   const end=(j+.5)/n
+   const b=interpolateRow(rows[k-1],rows[k],end)
+   const h=z+Math.sign(delta)*rise
+   tread(a,b,z,k,k-1+start,k-1+end)
+   riser(b,z,h,k)
+   a=b;start=end;z=h
+  }
+  tread(a,rows[k],p.level,k,k-1+start,k)
+ }
+}
+// Seat small objects on the same tread as their projected position.
+function stepHeight(line,x,y){
+ let nearest=Infinity,z
+ for(let k=1;k<line.length;k++){
+  const a=line[k-1],b=line[k],dx=b.x-a.x,dy=b.y-a.y
+  const t=clamp(((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy))
+  const d=hypot(x-a.x-t*dx,y-a.y-t*dy)
+  if(d>=nearest)continue
+  nearest=d
+  z=a.level+rise*Math.round(t*(b.level-a.level)/rise)
+ }
+ return z
 }
 const roadGeo=geo(paving)
 roadGeo.setAttribute('color',new T.Float32BufferAttribute(stoneTone,3))
@@ -918,7 +975,7 @@ flags.onBeforeCompile=shader=>{
 // Lots turn with the road. A stepped stone foot reaches the lower side of
 // each plot, keeping the timber sills above the wet ground.
 const lots=[]
-function shop(x,y,t,z,w,d,h,fine){
+function shop(x,y,t,z,w,d,h,fine,landing,reach){
  const u=cos(t),v=sin(t)
  const local=(a,b)=>[x+a*u-b*v,y+a*v+b*u]
  const piece=(a,b,e,W,H,D,c)=>box(...local(a,b),z+e,W,H,D,c,t)
@@ -932,11 +989,11 @@ function shop(x,y,t,z,w,d,h,fine){
  piece(0,-p-.02,1.16,w*.39,2.32,.11,0x462d26)
  if(h>4.7)piece(0,-p-.23,2.61,w+.24,.19,1.18,wood)
  lamp(...local(w*.33,-p-.4),z+2.09,.25)
- const lip=roadBed(...local(0,-p-1.34))
+ const lip=landing
  const count=max(1,min(7,Math.ceil((z-lip)/.23)))
  for(let k=0;k<count;k++){
-  const height=z-.03-k*max(.03,(z-lip)/count)
-  piece(0,-p-.05-(k+.5)*1.28/count,(height+bottom)/2-z,w*.45,height-bottom,1.28/count+.04,0x869094)
+  const height=z-.03-k*max(0,(z-lip)/count)
+  piece(0,-p-.05-(k+.5)*reach/count,(height+bottom)/2-z,w*.45,height-bottom,reach/count+.04,0x869094)
  }
  if(!fine)return
  for(let k=-2;k<=2;k++)piece(k*w*.224,-p-.1,h*.5,.133,h,.18,wood)
@@ -975,7 +1032,10 @@ for(const [i,line] of lanes.entries()){
   }
   lots.push([a,b])
   const theta=Math.atan2(v,u)+(side<0?PI:0)
-  shop(a,b,theta,z+.18+.26*q,length,d,2.64*(1+Math.floor(rand()*3)),i<2||i===6)
+  const landing=line[k].level
+  const threshold=max(landing+.08,z+.18+.26*q)
+  shop(a,b,theta,threshold,length,d,2.64*(1+Math.floor(rand()*3)),i<2||i===6,
+    landing,abs(off)-d/2-w/2)
  }
 }
 // The foot of the eastern outcrop has patches of exposed bedrock.
@@ -1043,7 +1103,7 @@ function sleeper(x,y,z){
  }
  for(let i=0;i<40;i++){
   const a=207.1+3.6*rand(),b=45+rand()*12
-  put('leaf',a,b,roadBed(a,b)+.21,.085,.026,.047,i%3?0x938436:0x8d693a,i)
+  put('leaf',a,b,stepHeight(lanes[0],a,b)+.014,.085,.026,.047,i%3?0x938436:0x8d693a,i)
  }
 }
 
