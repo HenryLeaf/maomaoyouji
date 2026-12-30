@@ -94,7 +94,11 @@ def catalog(db, term):
             hits.append((score, (tag, *row)))
     for code, title, path, state, note, pending in db.execute(
             'SELECT 代号,稿名,路径,组状态,适用说明,依赖待核 FROM 作品接续'):
-        score, tag = match(q, re.sub(r'^[0-9]+_', '', title))
+        # Keep numbered editions distinguishable, even when the unnumbered titles coincide.
+        score, tag = match(q, title)
+        bare = re.sub(r'^[0-9]+_', '', title)
+        if bare != title:
+            score, tag = max((score, tag), match(q, bare))
         if code.casefold() == term.casefold():
             score, tag = 100, '编号'
         if score:
@@ -113,10 +117,20 @@ def grams(text):
                 yield word[i:i+2]
 
 
-def passages(path, text):
-    # Only literal body text under the designated heading is an author's quotation.
+SPEAKER = re.compile(
+    r'^(?:\*\*)?(作者|用户|助手|猫猫大师|猫猫声控|猫猫编剧|AI)(?:\*\*)?'
+    r'(?:[（(][^）)]*[）)]|前一轮.*|对.{1,24}的反馈)?(?:[：:](.*)|$)')
+
+
+def body_lines(path, text):
+    """The middle value is the original section's line number for author turns only."""
     dialogue = path.name.startswith('创作对谈_') and path.parts[0] == '00_导航'
-    quote = comment = False
+    # dialogue.py appends the entire transcript, including speakers' Markdown headings.
+    raw = text.partition('\n## 对谈原文\n')[2] if dialogue else ''
+    marker = re.match(r'\s*<!-- sha256 ([0-9a-f]{64}) -->\n', raw)
+    verified = marker and sha256(raw[marker.end():].encode()).hexdigest() == marker[1]
+    section = 0
+    author = comment = False
     for i, (raw, visible) in enumerate(visible_lines(text), 1):
         line = raw.strip()
         if not visible or not line:
@@ -125,9 +139,21 @@ def passages(path, text):
             comment = '-->' not in line
             continue
         if re.match(r'^#{1,2}(?:\s|$)', line):
-            quote = dialogue and line == '## 对谈原文'
+            if dialogue and not section and line == '## 对谈原文':
+                section, author = i, True
+            elif not verified:
+                section = 0
         if line.startswith('#'):
             continue
+        if section and (speaker := SPEAKER.match(line)):
+            author = speaker[1] in ('作者', '用户')
+            if not speaker[2]:
+                continue
+        yield i, section if author else 0, line
+
+
+def passages(path, text):
+    for i, quote, line in body_lines(path, text):
         kind = '作者原话' if quote else ROOTS[path.parts[0]]
         for start in range(0, len(line), 200):
             part = line[start:start+220]
@@ -160,7 +186,9 @@ def refresh(db, files):
         changed = 0
         for name in sorted(paths | old.keys()):
             raw = Path(name).read_bytes() if name in paths else None
-            digest = sha256(raw).digest() if raw is not None else None
+            # Invalidate pre-speaker caches only for transcripts, even if the file hasn't changed.
+            version = b'turns-v1\0' if Path(name).name.startswith('创作对谈_') else b''
+            digest = sha256(version + raw).digest() if raw is not None else None
             file, before = old.get(name, (None,None))
             if before == digest:
                 continue

@@ -128,6 +128,53 @@ class Catalog(unittest.TestCase):
             self.assertEqual({r[3] for r in semantic['行']}, {1, 2, 3})
             self.assertEqual(synonym['行'][0][-1], '孤寂无言')
 
+    def test_speaker_changes_and_embedded_headings(self):
+        doc = Path('00_导航/创作对谈_混合.md')
+        raw = ('作者（开场）：\n保留松风\n助手（节选）：\n试写纸舟\n作者：保留青山\n'
+               '**猫猫大师**\n镜头推远\n## 画面\n试写深巷\n**作者**\n落叶很好\n'
+               '助手前一轮候选摘录。\n弃用月色\n作者对这一组的反馈：\n保留渔火\n')
+        header = '# 对谈\n## 对谈原文\n\n<!-- sha256 ' + sha256(raw.encode()).hexdigest() + ' -->\n'
+        doc.write_text(header + raw)
+        self.index_files(doc)
+        self.assertEqual(list(query.search('松风+渔火', True)), [(str(doc), 2)])
+        self.assertFalse(list(query.search('松风+纸舟', True)))
+        with patch.object(query, 'build', lambda: build(self.root)):
+            words = '松风 青山 落叶 渔火 纸舟 镜头 深巷 月色'.split()
+            jobs = ['全文=' + w for w in words]
+            answers = query.execute('批量', jobs, 0, '作者原话')
+            self.assertEqual([bool(r['行']) for r in answers], [True]*4 + [False]*4)
+            self.assertEqual(query.execute('全文', ['纸舟'], 1, '导航')[0]['行'][0][-1], '试写纸舟')
+            doc.write_text(header + raw + '## 判断\n作者：推测\n')
+            self.assertFalse(query.execute('语义', ['推测'], 1, '作者原话')[0]['行'])
+
+    def test_numbered_editions_and_homophones(self):
+        for group, title in [('A', '02_渡船'), ('B', '07_渡船')]:
+            path = Path(f'02_作品/风物志/{group}.md')
+            new = path.rename(path.with_name(title + '.md'))
+            for doc in (Path('00_导航/作品接续.md'), Path('00_导航/版本依赖.md')):
+                doc.write_text(doc.read_text().replace(str(path), str(new)))
+        with closing(build(self.root)) as db:
+            for term in ('07_渡船', '《07_渡船》是哪一稿'):
+                self.assertTrue(query.retrieval.catalog(db, term)[0][-1].startswith('B '))
+            self.assertEqual(len(query.retrieval.catalog(db, '渡船')), 2)
+        self.assertEqual(query.retrieval.match('maomaoyouji', '猫猫游记')[1], '拼音')
+        self.assertEqual(query.retrieval.match('叶路', '夜鹭')[1], '同音')
+
+    def test_long_line_rename_and_duplicate_text(self):
+        first = Path('00_导航/原名.md')
+        second = Path('00_导航/副本.md')
+        for doc in (first, second):
+            doc.write_text('雨' * 199 + '青瓷' + '雨' * 20 + '青瓷\n')
+        self.index_files(first, second)
+        with patch.object(query, 'build', lambda: build(self.root)):
+            one = query.execute('全文', ['青瓷'], 1)[0]
+            self.assertTrue(one['已截断'])
+            new = first.rename('00_导航/改名.md')
+            self.assertEqual(self.index_files(new), (2, 2))
+            rows = query.execute('全文', ['青瓷'], 0)[0]['行']
+            self.assertEqual(sorted(r[2] for r in rows), sorted([str(new), str(second)]))
+            self.assertTrue(all('青瓷' in row[-1] for row in rows))
+
     def test_extension_changes_only_csv(self):
         with closing(build(self.root)) as db:
             schema = list(db.execute('SELECT sql FROM sqlite_schema ORDER BY name'))

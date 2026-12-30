@@ -41,14 +41,14 @@ def search(term, dialogue=False):
     for name in tracked.decode().split('\0'):
         path = Path(name)
         if path in files:
-            if dialogue and not path.name.startswith('创作对谈_'):
+            if dialogue and (path.parts[0] != '00_导航' or not path.name.startswith('创作对谈_')):
                 continue
             text = path.read_text(encoding='utf-8')
             if dialogue:
-                before, marker, original = text.partition('\n## 对谈原文\n')
-                original = original.split('\n## ', 1)[0]
-                if marker and all(word in original for word in terms):
-                    yield (name, before.count('\n') + 2)
+                turns = [(section, line) for _, section, line in retrieval.body_lines(path, text)
+                         if section]
+                if turns and all(any(word in line for _, line in turns) for word in terms):
+                    yield (name, turns[0][0])
                 continue
             for i, line in enumerate(text.splitlines(), 1):
                 index = line.find(term)
