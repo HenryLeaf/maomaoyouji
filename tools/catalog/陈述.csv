@@ -40,3 +40,7 @@ F38,E17,name,catalog,确认,,含烟州,F37,S18
 F39,E18,name,catalog,确认,,芦荡镇,,S19
 F40,E18,name,catalog,确认,,芦苇镇,F39,S19
 F41,E18,inProvince,world,确认,E16,,,S19
+F42,E19,name,catalog,确认,,玄脊城,,S20
+F43,E19,name,catalog,确认,,乌圆城,F42,S20
+F44,E16,capital,world,确认,E19,,,S21
+F45,E19,inProvince,world,确认,E16,,,S21
