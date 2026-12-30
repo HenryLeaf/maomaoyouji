@@ -13,10 +13,20 @@ body.walk header{background:none;color:white;text-shadow:0 1px 8px #081625}body.
 @media(max-width:700px){nav button{padding:7px}section{top:2%;bottom:auto;right:2%;transform:none}header{padding:4px!important}h1{font-size:17px}small{font-size:10px}}
 nav button:nth-child(11),nav button:nth-child(12){order:1}
 @media(max-width:1450px){aside,footer{display:none}}
+#tour{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(4% + 62px);display:flex;align-items:center;background:#163f39f5;border:1px solid #ffedca55;color:#fff7df;padding:3px;border-radius:24px;z-index:4;box-shadow:0 5px 20px #132a2338}
+#tour button{padding:2px 13px;font-size:21px;border-radius:20px}
+#tour button:hover{background:#ffffff22}
+select{font:inherit;color:inherit;background:#163f39;border:none;text-align:center;cursor:pointer;padding:4px}
+@media(max-width:810px){nav{width:96vw;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}#tour{bottom:calc(4% + 50px);font-size:14px}body.walk h1{font-size:16px}}
+label.visit{pointer-events:auto;cursor:pointer}
+label.visit:hover,label.visit:focus{background:#98462c}
+@media(max-height:520px){#tour{bottom:12px;left:12px;transform:none;font-size:13px}nav{bottom:12px;left:auto;right:12px;transform:none;width:calc(100% - 270px);flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}}
+@media(max-width:500px) and (max-height:520px){nav{display:flex;width:96vw;right:2%}#tour{bottom:65px}#tour{left:50%;transform:translateX(-50%)}}
 </style>
 <header><small>猫 猫 游 记　/　云 山 州</small><h1>雾霭山与清水江</h1><p>地形沙盘　·　尺度试用稿</p></header>
 <section><button class=on>地名</button><button class=on>南路</button><button>复位</button></section>
 <svg></svg>
 <nav><button>全域</button><button>俯瞰</button><button>沿江</button><button>山下镇</button><button>雾月渡</button><button>云猫峰</button><button>脊路</button><button>望镇</button><button>回水湾</button><button>坡街</button><button>月渡</button><button>山腰</button><button>出山集</button></nav>
+<div id="tour"><button id="prev" aria-label="上一景">‹</button><select id="walks" aria-label="山下镇风物"><option value="" disabled>山下镇 · 走街看风物</option></select><button id="next" aria-label="下一景">›</button></div>
 <footer>拖动旋转　滚轮缩放　右键平移</footer><aside>江面 0 m　 /　峰顶 2,500 m</aside>
 <script>const bench='@@BENCH@@',dem='@@DEM@@',tex='@@TEX@@';SCRIPT</script></html>

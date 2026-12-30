@@ -1,3 +1,4 @@
+import {town} from './town.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import world from './data.json'
@@ -37,9 +38,10 @@ function height(x,y){
  if(abs(x)<120&&y>-12&&y<204){
  if(y>=186)return mix(z,43.5+.05162*(y-186),min((120-abs(x))/26,(204-y)/6))
  let level=stair(y)
- if(y<.05||bay(x,y)<0)level=-.35
  if(x<-18&&y<56)level=mix(1.15+y*.045,level,(y-34)/22)
  if(x>18&&y<84)level=mix(level,1.18+.144*y,min((x-18)/25,(84-y)/18))
+ // Cut the channel after blending the quay levels, including the west steps.
+ if(y<.05||bay(x,y)<0)level=-.35
  return mix(z,level,min((120-abs(x))/26,(y+12)/9,(204-y)/18))
  }
  return z
@@ -192,6 +194,8 @@ function lamp(x,y,z,s=.18){
  lightpoints.push([x,z,-y,s])
 }
 for(let [x,y,w,d,n,e,r,k] of world.homes){
+ // The procedural west row duplicated the inn at the street bend.
+ if(k==='民居'&&y===52&&x<0)continue
  let h=height(x,y)+.16,special=k!=='民居',close=abs(x)<36&&y<120
  let az=abs(x-cx(y))<11&&y>=18?(x<cx(y)?PI/2:-PI/2):0
  if(x<-20&&y<40)az=.12
@@ -702,8 +706,9 @@ function stall(side,y,goods,col){
  for(let a=0;a<4;a++)basket(x,y-.79+a*.53,.268,.226)
  basket(x-.11*side,y-1.39,0,.27)
  }else if(goods===1){
- for(let i=0;i<6;i++)wheel(x+(i%2)*.19-.1,y-.85+i*.33,.74+.22*sin(i*4),.2)
+ for(let i=0;i<6;i++)if(y!==51.52||i<2||i>3)wheel(x+(i%2)*.19-.1,y-.85+i*.33,.74+.22*sin(i*4),.2)
  for(let i=0;i<7;i++){
+ if(y===51.52&&i>=2&&i<=4)continue
  let v=y-.89+i*.29
  wares('cap',x-.24*side,v,.34,.092,.079,.097,i%2?0xc47645:0xb5ba92)
  }
@@ -727,13 +732,35 @@ for(let j=0;j<4;j++){
  stall(1,51.52+j*14,(j+1)%3,[0x397574,0x99502f,0x8c7539,0x397574][j])
 }
 
+const stops=town(scene,world,height,stair,cx)
+const first=document.querySelectorAll("nav button").length
+const picker=document.querySelector('#walks')
+// Existing atlas views 0–12 and close-ups in town.js joint walking order.
+const routeIds=[6,7,11,13,9,27,14,12,25,15,16,26,17,19,20,21,22,23,8,24,10,18]
+for(const i of routeIds){
+ const old=['','','','','','','脊路','观云台 · 望镇','回水湾','青石坡街','雾月渡 · 月夜','林间坡道','出山集']
+ picker.add(new Option(old[i]||stops[i-first].name,i))
+}
+picker.onchange=()=>goto(+picker.value)
+function step(direction){
+ const at=routeIds.indexOf(current)
+ goto(routeIds[at<0?(direction<0?routeIds.length-1:3):(at+direction+routeIds.length)%routeIds.length])
+}
+document.querySelector('#prev').onclick=()=>step(-1)
+document.querySelector('#next').onclick=()=>step(1)
+const visits=new Map([['山下镇',13],['脊路',6],['观云台',7],['林间坡道',11],['雾月渡',10],['香盏肆',21],['后街客栈',18],['竹器铺',15],['蓝记',16],['低水阶',24],['客货船埠',23],['鱼市',19],['出山集 · 青石坡街',12]])
 const tags=[
  ['出山集 · 青石坡街',-1,52,[3,4],39,-52],['脊路',-3,2140,[0,1],88,-15],['林间坡道',-185,1135,[0,1],-90,-10],
  ['云猫峰 · 2,500 m',0,3280,[0,1,5],0,-25],['山门',-56,2760,[0,1,5],-78,-18],['观云台',-16,1980,[0,1],70,-15],
  ['山下镇',-42,90,[0,1,2],-76,-20],['雾月渡',0,-5,[0,1,2,3,4],55,21],['清水江',1020,163,[0,1],84,11],['清水江',294,-62,[2],50,23],
- ['香盏肆',10,13,[3,4],-7,-29],['后街客栈',-9,52,[3,4],-54,-24],['蓝记',6,65,[3],25,-26],['竹器铺',-8,65,[3],-49,-42],['客货船埠',62,-16,[3,4],52,-20],['低水阶',-28,-5,[4],-48,-20],['鱼市',14,37,[4],46,-11]
+ ['香盏肆',10,13,[3,4],-7,-29],['后街客栈',-9,52,[3,4],-54,-24],['蓝记',6,65,[3],25,-26],['竹器铺',-8,65,[3],-49,-42],['客货船埠',46,-24,[3,4],52,-20],['低水阶',-28,-5,[4],-48,-20],['鱼市',14,37,[4],46,-11]
 ].map(([t,x,y,views,dx,dy])=>{
  let tag=document.createElement('label');tag.textContent=t;document.body.append(tag)
+ if(visits.has(t)){
+  tag.className='visit';tag.tabIndex=0;tag.setAttribute('role','button')
+  tag.onclick=()=>goto(visits.get(t))
+  tag.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tag.click()}}
+ }
  return {tag,p:new V(x,height(x,y)+2,-y),views,dx,dy}
 })
 const presets=[
@@ -772,31 +799,40 @@ function redraw(){
 }
 function goto(i){
  current=i
- streetHaze.value=i===9||i===12
+ const stop=stops[i-first],dark=i===10||!!stop?.night, fair=i===12||i===25
+ picker.value=i<6?'':String(i)
+ stops.forEach((s,j)=>{s.root.visible=i>=6&&(j===12?fair:s.night?dark:!fair)})
+ streetHaze.value=!!stop||i===9||i===12
  camera=i<6?ortho:pov;controls.object=camera
  controls.maxPolarAngle=i<6?1.52:2.93
  controls.zoomToCursor=i<6
  inlet.visible=i<6;atmosphere.visible=i>=6;overlay.visible=i<6&&trail.classList.contains('on')
- seaOfClouds.visible=i===7;water.visible=(i>=7&&i<=10)||i===12
+ seaOfClouds.visible=i===7;water.visible=!!stop||(i>=7&&i<=10)||i===12
  water.material.polygonOffset=i===7;water.material.polygonOffsetUnits=-3
  for(let o of vapors){
  if(!o.userData.alpha)o.userData.alpha=o.material.opacity
  o.material.opacity=o.userData.alpha*(i===7?.34*T.MathUtils.smoothstep(abs(o.position.x),180,510):1)
  }
- market.visible=i===12;for(let o of paths)o.visible=i!==7;mountainMode.value=i===12?9:i===11?6:i;night.value=+(i===10)
+ market.visible=fair;for(let o of paths)o.visible=i!==7;mountainMode.value=i===12?9:i===11?6:i;night.value=dark?1:0
  for(let [o,material] of patches)o.material=i<6?plains:material
- scene.fog=i<6?null:new T.FogExp2(i===10?0x24374e:i>=8?0x899da9:0xbac9d2,[.00082,.00025,.005,.017,.0048,.0016,.017][i-6])
- hemi.intensity=i<6?1.85:i===10?.53:i===8?.84:.97
- light.intensity=i<6?2.3:i===10?.51:1.65
+ scene.fog=i<6?null:new T.FogExp2(dark?0x24374e:i>=8?0x899da9:0xbac9d2,[.00082,.00025,.005,.017,.0048,.0016,.017][i-6]??(dark?.095:.038))
+ hemi.intensity=i<6?1.85:dark?.53:i===8?.84:.97
+ light.intensity=i<6?2.3:dark?.51:1.65
  light.position.set(i===7?6:-6,6,i===7?-1:1)
+ if(stop&&!dark){
+  hemi.intensity=1.21
+  light.intensity=2.36
+  light.position.set(-4,5,3).applyQuaternion(stop.root.quaternion)
+ }
  nav.forEach((b,j)=>b.classList.toggle('on',j===i))
+ if(i<first)nav[i].scrollIntoView({inline:'nearest',block:'nearest'})
  document.body.classList.toggle('close',i>=1)
  document.body.classList.toggle('walk',i>=6)
- document.querySelector('h1').textContent=i===12?'出山集 · 青石坡街':i===11?'南路 · 山腰':'雾霭山与清水江'
+ document.querySelector('h1').textContent=stop?stop.name:i===12?'出山集 · 青石坡街':i===11?'南路 · 山腰':'雾霭山与清水江'
  if(i>=6){
- const [a,h,b,u,t,v,fov]=scenes[i===12?3:i-6]
+ const [a,h,b,u,t,v,fov]=stop?.shot??scenes[i===12?3:i-6]
  // Distant water and the riverbed are separated by only 55 mm.
- pov.near=i===7?6:.075
+ pov.near=i===7?6:stop ? .024 : .075
  pov.aspect=innerWidth/innerHeight;pov.fov=fov+max(0,1-pov.aspect)*25
  pov.updateProjectionMatrix()
  controls.target.set(u,t,-v);pov.position.set(a,h,-b)
@@ -809,6 +845,7 @@ function goto(i){
  controls.target.set(x,y,z)
  camera.position.setFromSphericalCoords(10000,Math.PI/2-el,az).add(controls.target)
  controls.update();nav.forEach((b,j)=>b.classList.toggle('on',j===i))
+ if(i<first)nav[i].scrollIntoView({inline:'nearest',block:'nearest'})
  document.body.classList.toggle('close',i>=1);redraw()
 }
 function resize(){renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);goto(current)}
