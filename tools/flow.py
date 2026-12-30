@@ -44,10 +44,11 @@ def paths(cell, files):
         yield path
 
 
-def rows(page, files):
+def rows(page, files, text=None):
     if page not in files:
         raise ValueError(f"缺少台账 {page}")
-    for i, line in enumerate(page.read_text().splitlines(), 1):
+    body = page.read_text() if text is None else text
+    for i, line in enumerate(body.splitlines(), 1):
         if not line.startswith("|"):
             continue
         fields = [x.strip() for x in line[1:-1].split("|")]
@@ -58,9 +59,9 @@ def rows(page, files):
         yield fields
 
 
-def inventory(files):
+def inventory(files, text=None):
     owners, items = {}, {}
-    for key, state, sources, proof, note in rows(BOARD, files):
+    for key, state, sources, proof, note in rows(BOARD, files, text):
         if not re.fullmatch(r"[A-Z][A-Z0-9-]*", key) or key in items or state not in STATES:
             raise ValueError(f"{key} 代号重复、格式或状态错误")
         docs = list(paths(sources, files))
@@ -81,10 +82,10 @@ def inventory(files):
     return owners, items
 
 
-def dependencies(files, owners, items):
+def dependencies(files, owners, items, text=None):
     seen, pending, edges = set(), set(), []
     locked = set()
-    for key, source, digest, state, note in rows(DEPS, files):
+    for key, source, digest, state, note in rows(DEPS, files, text):
         targets = list(paths(source, files))
         if (key not in items or len(targets) != 1 or state not in {"跟踪", "待核", "留版"}
                 or not re.fullmatch("[0-9a-f]{16}", digest)):
@@ -139,6 +140,9 @@ def main():
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("check")
     commands.add_parser("missing")
+    commands.add_parser("review").add_argument("--days", type=int, default=180)
+    commands.add_parser("history").add_argument("path", type=Path)
+    commands.add_parser("preview")
     commands.add_parser("list").add_argument("word", nargs="?", default="")
     commands.add_parser("impact").add_argument("terms", nargs="+")
     commands.add_parser("stamp").add_argument("path", type=Path)
@@ -146,7 +150,23 @@ def main():
     os.chdir(ROOT)
     from maintain import workspace_files
     files = set(workspace_files())
-    if args.action == "stamp":
+    if args.action == "preview":
+        import difflib
+        from lifecycle import plan
+        for page, new in plan(files, "HEAD", None).items():
+            print("".join(difflib.unified_diff(page.read_text().splitlines(True),
+                          new.splitlines(True), str(page), "预览")), end="")
+    elif args.action == "review":
+        from lifecycle import review
+        if args.days < 0:
+            raise ValueError("天数不可为负")
+        review(files, args.days)
+    elif args.action == "history":
+        if args.path not in files:
+            raise ValueError("请给现存仓库相对路径")
+        subprocess.run(["git", "--literal-pathspecs", "log", "--follow", "--format=%h %cs %s",
+                        "--", str(args.path)], check=True)
+    elif args.action == "stamp":
         p = args.path
         if p not in files:
             raise ValueError("请给仓库相对文件路径，忽略文件或链接不可用")

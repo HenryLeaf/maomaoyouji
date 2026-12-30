@@ -353,6 +353,43 @@ class Workspace(unittest.TestCase):
         self.assertEqual(self.cmd('git', 'diff', '--cached', '--name-only'), 'private.md')
         self.assertEqual(self.cmd('git', 'diff', '--name-only'), '')
 
+    def test_automatic_delivery_and_review(self):
+        ledger = '00_导航/作品接续.md'
+        deps = '00_导航/版本依赖.md'
+        world = '01_世界/地理/小镇.md'
+        for p in (ledger, deps, '00_导航/创作SOP.md'):
+            self.put(p, '# 工作表\n')
+        self.put(deps, '| 代号 | 文件 | 指纹 | 处理 | 说明 |\n|---|---|---|---|---|\n')
+        self.cmd('git', 'add', '00_导航')
+        self.cmd('git', 'commit', '-qm', 'baseline')
+        self.cmd('git', 'push', '-q', 'origin', 'HEAD:main')
+        draft = '05_寻道/实践/二/试作.md'
+        other = '05_寻道/实践/二/未选择.md'
+        self.put(other, '不发布')
+        self.put(draft, f'# 试作\n<!-- 初版依据 {world} -->\n')
+        preview = self.cmd('python3', 'tools/flow.py', 'preview')
+        self.assertIn('未选择', preview)
+        self.assertNotIn('试作', (self.root / ledger).read_text())
+        self.assertEqual(self.cmd('bash','tools/push.sh','--',draft), 'OK')
+        self.assertNotIn('未选择', (self.root / ledger).read_text())
+        self.assertIn('试作', (self.root / ledger).read_text())
+        self.assertIn('跟踪', (self.root / deps).read_text())
+        self.put(world, '新版旧篓\n')
+        self.cmd('bash','tools/push.sh','--',world)
+        text = (self.root / deps).read_text()
+        self.assertIn('待核', text)
+        self.put(deps, text.replace('待核', '已复核').replace('初版依据', '原场仍成立'))
+        self.cmd('bash','tools/push.sh','--',deps)
+        self.assertIn('跟踪', (self.root / deps).read_text())
+        self.put(ledger, (self.root / ledger).read_text().replace('| 试作 |', '| 封存 |'))
+        self.cmd('bash','tools/push.sh','--',ledger)
+        self.assertIn('留版', (self.root / deps).read_text())
+        before = self.cmd('git','rev-parse','HEAD')
+        self.put(draft, '不小心改了原稿')
+        self.cmd('bash','tools/push.sh','--',draft,ok=False)
+        self.assertEqual(self.cmd('git','rev-parse','HEAD'), before)
+        self.assertEqual((self.root / draft).read_text(), '不小心改了原稿')
+
     def test_voice_routing_and_heading_recall(self):
         voice = 'skill/mm-voice/references/一只猫的嗓子.md'
         self.put(voice, '## 夜鹭 · 试演方向（未定稿）\n基础声线\n')

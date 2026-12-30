@@ -368,6 +368,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check")
     check.add_argument("--base")
+    check.add_argument("--delivery", help=argparse.SUPPRESS)
     check.add_argument("--verify", action="store_true", help="只核对，不写入")
     check.add_argument("--indexes-only", action="store_true")
     new = commands.add_parser("archive")
@@ -410,7 +411,14 @@ def main():
         errors = fix_links(md_files(), renamed, repair=bool(args.base))
         if Path("00_导航/创作SOP.md").exists():
             import flow
-            flow.audit(set(workspace_files()))
+            files = set(workspace_files())
+            if args.delivery:
+                if not args.base or args.verify or git("branch", "--show-current").strip():
+                    raise ValueError("仅供隔离交付使用")
+                from lifecycle import plan
+                for page, text in plan(files, args.base, args.delivery).items():
+                    write(page, text)
+            flow.audit(files)
         if errors:
             raise ValueError("Markdown 引用待修复\n" + "\n".join(errors))
 

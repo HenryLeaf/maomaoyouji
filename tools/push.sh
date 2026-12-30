@@ -128,7 +128,7 @@ for attempt in 1 2 3; do
     stage=维护与检查
     (
         cd -- "$workspace"
-        python3 tools/maintain.py check --base "$remote"
+        python3 tools/maintain.py check --base "$remote" --delivery "$candidate"
         if [[ -f 02_作品/README.md ]]; then git add -- 02_作品/README.md; fi
         if ! git diff --quiet HEAD; then
             git add -u
@@ -168,6 +168,8 @@ for attempt in 1 2 3; do
         rm -- "$verify_index"
         rmdir -- "$(dirname -- "$verify_index")"
         git --literal-pathspecs restore --staged --source="$candidate" -- "$@"
+        # restore --staged leaves stat data empty. Refresh without staging disk changes.
+        git update-index --refresh || [[ $? == 1 ]]
         if ! git read-tree -m -u "$candidate" "$head"; then
             git --literal-pathspecs restore --staged --source="$original_index" -- "$@"
             exit 1
