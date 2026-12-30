@@ -416,13 +416,13 @@ const woods=[]
 let forestSeed=901
 function nextTree(){forestSeed=forestSeed*16807%2147483647;return forestSeed/2147483647}
 for(let i=20;i<begin-90;i+=2){
- if(abs(route[i][1]-1540)<52)continue
+ if(abs(route[i][1]-1980)<70)continue
  const [u,v]=normalAt(i)
  for(let s of [-1,1]){
  if(nextTree()<.31)continue
  const a=s*(4.8+nextTree()*14)
  const x=route[i][0]+u*a,y=route[i][1]+v*a,z=raster(x,y),h=4.6+nextTree()*7
- if(i<breaks[1]&&abs(x)<38&&y>1150)continue
+ if(abs(x+16)<38&&y>1150)continue
  woods.push([x,y,z,h])
  }
 }
@@ -650,7 +650,7 @@ const seaOfClouds=new T.Mesh(new T.PlaneGeometry(4200,3560,180,160),new T.Shader
  float v=smoothstep(.27,.8,q);
  vec3 col=mix(vec3(.13,.18,.23),vec3(.9,.93,.97),v);
  col=mix(col,vec3(.61,.69,.76),smoothstep(340.,1950.,distance(p,cameraPosition)));
- gl_FragColor=vec4(col,bank);
+ gl_FragColor=vec4(col,bank*(.14+.42*v));
  #include <colorspace_fragment>
  }`,transparent:true,depthWrite:false
 }))
@@ -729,7 +729,7 @@ for(let j=0;j<4;j++){
 
 const tags=[
  ['出山集 · 青石坡街',-1,52,[3,4],39,-52],['脊路',-3,2140,[0,1],88,-15],['林间坡道',-185,1135,[0,1],-90,-10],
- ['云猫峰 · 2,500 m',0,3280,[0,1,5],0,-25],['山门',-56,2760,[0,1,5],-78,-18],['观云台',0,1540,[0,1],70,-15],
+ ['云猫峰 · 2,500 m',0,3280,[0,1,5],0,-25],['山门',-56,2760,[0,1,5],-78,-18],['观云台',-16,1980,[0,1],70,-15],
  ['山下镇',-42,90,[0,1,2],-76,-20],['雾月渡',0,-5,[0,1,2,3,4],55,21],['清水江',1020,163,[0,1],84,11],['清水江',294,-62,[2],50,23],
  ['香盏肆',10,13,[3,4],-7,-29],['后街客栈',-9,52,[3,4],-54,-24],['蓝记',6,65,[3],25,-26],['竹器铺',-8,65,[3],-49,-42],['客货船埠',62,-16,[3,4],52,-20],['低水阶',-28,-5,[4],-48,-20],['鱼市',14,37,[4],46,-11]
 ].map(([t,x,y,views,dx,dy])=>{
@@ -740,7 +740,7 @@ const presets=[
  [0,750,-1680,6140,.28,.69],[0,0,-1704,5950,0,1.569],[0,15,-8,700,.16,.87],[-4,21,-65,222,.29,.95],[9,3,-7,112,.26,.73],[0,1980,-3100,1650,-.6,.47]]
 const scenes=[
  [route[begin+21][0]+2,levels[begin+21]+5,route[begin+21][1],route[begin+54][0],levels[begin+54]+1,route[begin+54][1],61],
- [0,height(0,1396)+.32,1396,0,315,300,42],
+ [-16,height(-16,1980)+.32,1980,0,245,250,37],
  [-9,1.94,-3,3.1,9.5,38,48],
  [cx(49),tread(49)+.32,49,cx(65),stair(65)+.7,65,64],
  [1.65,1.15,-1.04,-2.25,1.27,-5.87,61],
@@ -778,13 +778,14 @@ function goto(i){
  controls.zoomToCursor=i<6
  inlet.visible=i<6;atmosphere.visible=i>=6;overlay.visible=i<6&&trail.classList.contains('on')
  seaOfClouds.visible=i===7;water.visible=(i>=7&&i<=10)||i===12
+ water.material.polygonOffset=i===7;water.material.polygonOffsetUnits=-3
  for(let o of vapors){
  if(!o.userData.alpha)o.userData.alpha=o.material.opacity
  o.material.opacity=o.userData.alpha*(i===7?.34*T.MathUtils.smoothstep(abs(o.position.x),180,510):1)
  }
  market.visible=i===12;for(let o of paths)o.visible=i!==7;mountainMode.value=i===12?9:i===11?6:i;night.value=+(i===10)
  for(let [o,material] of patches)o.material=i<6?plains:material
- scene.fog=i<6?null:new T.FogExp2(i===10?0x24374e:i>=8?0x899da9:0xbac9d2,[.00082,.00035,.005,.017,.0048,.0016,.017][i-6])
+ scene.fog=i<6?null:new T.FogExp2(i===10?0x24374e:i>=8?0x899da9:0xbac9d2,[.00082,.00025,.005,.017,.0048,.0016,.017][i-6])
  hemi.intensity=i<6?1.85:i===10?.53:i===8?.84:.97
  light.intensity=i<6?2.3:i===10?.51:1.65
  light.position.set(i===7?6:-6,6,i===7?-1:1)

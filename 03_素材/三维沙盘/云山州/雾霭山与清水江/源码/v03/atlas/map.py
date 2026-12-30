@@ -57,18 +57,26 @@ blade=grade-np.minimum(455,np.maximum(0,offset-3)*2.37)+np.minimum(1,offset/44)*
 ridgeweight=blend((y-2010)/82)*blend((2260-y)/67)*blend((312-offset)/121)
 slope=slope*(1-ridgeweight)+blade*ridgeweight
 H=H*(1-mask)+np.maximum(slope,.104*y)*mask
-# Two eroded table mountains, with steep inner faces and broken shoulders.
-for a,b,alt,r,t in [(580,834,1290,276,476),(-648,852,1330,323,490),(923,440,992,208,298),(-950,552,882,238,278),(484,345,624,161,158),(-488,392,595,147,175)]:
-    z=np.hypot((x-a+(u-x)*.42)/r,(y-b+(v-y)*.43)/t)
-    cliff=alt*(.92-.16*z-.83*blend((z-.73)/.66))+.45*rough
-    H=np.maximum(H,cliff*blend((q-70)/160))
+# Overlapping spurs descend towards the river. The crests bend along
+# different axes, with broad scree slopes below the exposed rock.
+for a,b,alt,r,t,lean in [(778,1080,1340,555,905,.24),(-870,1260,1480,612,1050,-.34),
+                         (1090,586,953,557,650,-.21),(-1080,690,1060,590,740,.24),
+                         (624,563,705,417,658,.32),(-563,732,816,389,640,-.23)]:
+    along=y-b+.52*(v-y)
+    across=x-a-lean*along+.48*(u-x)
+    z=np.hypot(across/r,along/t)
+    spur=alt*np.maximum(0,1-z*.81)**1.32+.64*rough
+    H=np.maximum(H,spur*blend((q-50)/320))
 H=np.where(q<=0,0,H)
 H=np.minimum(H,2500)
 terrace=blend((233-abs(x))/121)*blend((247-y)/60)*blend(y/3)
 H=H*(1-terrace)+terrace*(1.1+.075*y+.165*np.maximum(y-10,0))*blend((bay(x,y)+.06)*7)
 H=np.where(q<=0,0,H)
 H=trail.shape(H,profile)
-H=np.where((abs(x)<=9)&(abs(y-1540)<9),840,H)
+# Rock shoulder adjoining the lower end of the ridge. Keep the approach
+# level, then roll off on the exposed south side.
+shoulder=blend((56-abs(x+16))/43)*blend((y-1954)/26)*blend((2050-y)/32)
+H+=shoulder*(1355-H)
 
 trail.patch(H,profile)
 
