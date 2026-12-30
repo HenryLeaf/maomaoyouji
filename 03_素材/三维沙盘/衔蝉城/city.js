@@ -3,7 +3,7 @@ import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {places} from './places.js'
 const $=s=>document.querySelector(s), V=T.Vector3
-const scene=new T.Scene(), cam=new T.PerspectiveCamera(43,1,.045,1650)
+const scene=new T.Scene(), cam=new T.PerspectiveCamera(43,1,.045,2350)
 const renderer=new T.WebGLRenderer({antialias:true})
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.BasicShadowMap
@@ -11,7 +11,7 @@ renderer.shadowMap.autoUpdate=false
 document.body.prepend(renderer.domElement)
 const control=new OrbitControls(cam,renderer.domElement)
 control.maxPolarAngle=Math.PI-.06
-control.minDistance=.49;control.maxDistance=965
+control.minDistance=.49;control.maxDistance=1570
 const sun=new T.DirectionalLight(0xffe2ad,2.65),sky=new T.HemisphereLight(0x9fbffc,0x877e80,1.58)
 scene.add(sky,sun,sun.target)
 sun.castShadow=true
@@ -22,8 +22,12 @@ const {sin,cos,abs,PI,max,min,hypot}=Math
 let seed=365
 function rand(){seed=seed*16807%2147483647;return seed/2147483647}
 const clamp=t=>max(0,min(1,t))
-const bank=-134, tide=-6, apron=y=>2+min(0,y+6)*.045
-const deck=[2,4,10,18,27,37,48,60,82,114,145,150]
+const bank=-134, tide=-6, apron=y=>{
+ const t=clamp((y-bank)/128)
+ return -3.76+5.76*t*t*(3-2*t)
+}
+const pitch=(y,span)=>Math.atan((apron(y+span/2)-apron(y-span/2))/span)
+const deck=[2,4,10,18,27,37,43,49,56,65,73,75]
 function H(y){
  if(y<=bank)return tide
  if(y<0)return apron(y)
@@ -66,6 +70,12 @@ for(let s of [-1,1]){
  }
 }
 shapes.roof=geo(roof)
+// Only the large residential facades share this paper-window material.
+shapes.home=shapes.box
+const tilesMaterial=basic.clone()
+tilesMaterial.defines={...tilesMaterial.defines,WET_TILE:1}
+const home=basic.clone()
+home.defines={...home.defines,PAPER_WINDOWS:1}
 const groups=new Map(),dummy=new T.Object3D()
 let reservedCourt=false, straight=false
 function put(k,x,y,h,w,b,d,c,ry=0,rx=0,rz=0){
@@ -162,7 +172,8 @@ const water=new Reflector(new T.PlaneGeometry(2600,2600),{
  float shine=smoothstep(.68,.94,wave)*smoothstep(.15,.96,cos(surface.x*.037+2.+surface.y*.013));
  vec3 light=mix(vec3(.98,.94,.76),vec3(.21,.32,.56),nightMix);
  vec3 col=mix(river,pow(max(reflection,vec3(0.)),vec3(.73)),.22+.54*fresnel)+light*shine*.53+wave*.048;
- gl_FragColor=vec4(col,1.);
+ float haze=smoothstep(460.,1320.,length(cameraPosition-vec3(surface.x,-6.,-surface.y)));
+ gl_FragColor=vec4(mix(col,mix(vec3(.80,.88,.9),vec3(.13,.22,.33),nightMix),haze),1.);
  }`}})
 water.position.y=tide;water.rotation.x=-PI/2;water.renderOrder=3
 const reflect=water.onBeforeRender
@@ -284,13 +295,21 @@ function hillside(x,y){
  const rise=roll(0,245,y)
  const span=159+24*sin(y*.028)-30*rise
  const flank=Math.exp(-Math.pow(u/(span+39),2.02))
- const rear=Math.exp(-Math.pow(max(0,y-235)/122,2))
+ // North of the crest, a long convex shoulder eases into the inhabited plain.
+ const rear=1-roll(236,570,y)
+ const plain=roll(275,525,y)*(5+3.8*sin(.012*x+.006*y)+2.9*cos(.018*y-.003*x))
  const uneven=sin(x*.057+y*.048)*cos(x*.014-y*.025)+.35*cos(y*.061+x*.103)
- const swell=rise*rear*((123+uneven*7)*flank+10)
+ const swell=rise*rear*((61+uneven*4)*flank+10)
  // Do not cover the stone stair or bury any of the old street fronts.
  const inside=1-roll(225,276,y),edge=roll(109,187,u)
  const cap=max(0,H(y-bend(x,y)-6)-3)
- return 2+swell-(1-edge)*inside*max(0,swell-cap)
+ // Shallow, separate ridges across the inland plain. Long gaps keep the horizon open.
+ const fold=(cx,cy,rx,ry,a)=>Math.exp(-(((x-cx)/rx)**2+((y-cy+(x-cx)*a)/ry)**2))
+ const hills=.66*roll(655,865,y)*(42*fold(-508,892,328,113,.19)+
+  32*fold(402,864,243,119,-.22)+66*fold(128,1113,353,115,.17)+
+  38*fold(-978,1000,283,170,-.18)+54*fold(934,1193,382,158,-.24))*
+  (1+.066*sin(x*.023+y*.014)+.041*sin(x*.044-y*.011))
+ return 2+plain+hills+swell-(1-edge)*inside*max(0,swell-cap)
 }
 const strata=[],hues=[]
 const stones=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
@@ -307,14 +326,15 @@ function triangle(a,b,c,tint){
  for(let k=0;k<3;k++)hues.push(tint.r,tint.g,tint.b)
 }
 const clay=new T.Color(0xb89f7e),forest=new T.Color(0x386655)
-for(let i=-90;i<90;i++){
- const at=k=>k*4+Math.sign(k)*Math.pow(max(0,abs(k)-56),2)*1.4
+for(let i=-129;i<129;i++){
+ const at=k=>Math.sign(k)*(4*min(abs(k),56)+10*max(0,abs(k)-56)+max(0,abs(k)-118)**2*6)
  const x=at(i),u=at(i+1)
- for(let j=0;j<109;j++){
-  const north=k=>bank+k*4+max(0,k-92)**2*5
+ for(let j=0;j<209;j++){
+  const north=k=>bank+min(k,92)*4+10*max(0,k-92)+max(0,k-197)**2*6
   const y=north(j),v=north(j+1)
   const a=station(x,y),b=station(u,y),c=station(x,v),d=station(u,v)
   const col=clay.clone().lerp(forest,clamp(.21+roll(115,385,abs(x))+.23*cos(x*.031+y*.063)+.29*roll(12,95,y))).multiplyScalar(.89+rand()*.11)
+  if(y>650)col.lerp(new T.Color(0x577454),roll(650,904,y)*(.55+.27*cos(.015*x-.022*y)))
   triangle(a,b,c,col);triangle(c,b,d,col)
   if(!j){
    const l=[x,tide-1,a[2]],r=[u,tide-1,b[2]]
@@ -350,21 +370,23 @@ function dais(x,y,z,w,d,h){
 for(let s of [-1,1]){
  for(let i=0;i<4;i++){
   const x=s*(28+i*14),y=176+3*i
-  dais(x,y,80,14,14,10+i*6)
-  house(x,y,90+i*6,12,9,i%2+2,true)
+  dais(x,y,54,14,14,12+i*5)
+  house(x,y,66+i*5,12,9,i%2+2,true)
  }
  for(let i=0;i<3;i++){
   const x=s*(21+i*13),y=201
-  dais(x,y,112,14,20,19-i*6)
-  house(x,y,131-i*6,13,11,3,true)
+  dais(x,y,63,14,20,22-i*4)
+  house(x,y,85-i*4,13,11,3,true)
  }
- for(let i=0;i<16;i++)pine(s*(14+rand()*64),165+rand()*3,82,1.9+rand()*3)
+ for(let i=0;i<16;i++)pine(s*(14+rand()*64),165+rand()*3,55,1.9+rand()*3)
 }
-dais(0,183,81,38,15,18)
-house(0,180,99,24,11,3,true)
-dais(0,204,113,36,26,22)
-dais(0,222,144,103,23,10)
-dais(0,221,154,67,24,14)
+dais(0,181,54,39,18,20)
+house(0,180,74,28,11,3,true)
+// From this height up, the skyline belongs to the builders.
+dais(0,199,64,32,17,29)
+dais(0,227,68,141,46,19)
+dais(0,227,87,113,44,17)
+dais(0,227,104,99,39,16)
 // Three heavy rooflines, with galleries deep enough to throw shadows
 // across the vermilion columns. The highest ridge stands over the river.
 function greatHall(x,y,z,w,d,h){
@@ -392,30 +414,31 @@ function greatHall(x,y,z,w,d,h){
   beam([x+a*.69*W,y,z+h+r*.86],[x+a*.76*W,y,z+h+r*1.23],.58,gold)
  }
 }
-greatHall(0,221,168,60,21,10)
-greatHall(0,221,182,47,18,9)
-greatHall(0,221,195,40,16,10.6)
-for(const s of [-1,1]){
- // The lower wings turn at different streets.
- const west=s<0
+// Recessed upper stories sit within the lower roof, hiding the intersection.
+greatHall(0,227,120,92,38,13)
+greatHall(0,227,137,74,30,12)
+greatHall(0,227,153,59,23,14)
+for(const side of [-1,1]){
+ const west=side<0
  for(const [a,b,z,n,w] of [
-  [65,223,149,west?4:6,11],[84,209,127,3,17],
-  [103,200,west?115:104,west?6:2,12],[119,185,85,west?3:5,14],
-  [139,172,70,3,12],[157,166,61,west?2:3,12]]){
-  const x=s*a, foot=max(0,min(z-6,hillside(x,b)-13))
-  dais(x,b,foot,20,24,z-foot)
-  house(x,b,z,w,11,n,true)
+  [63,224,104,west?4:6,13],[83,209,87,4,17],
+  [104,200,west?81:74,west?5:3,14],[124,185,68,west?3:5,15],
+  [144,172,61,3,13],[164,166,54,west?2:3,12]]){
+  const x=side*a, foot=max(0,min(z-6,hillside(x,b)-13))
+  dais(x,b,foot,21,25,z-foot)
+  house(x,b,z,w,12,n,true)
  }
  for(let j=0;j<7;j++){
-  const x=s*(66+j*16),y=158+sin(j*.8)*6,h=70-3.75*j
-  dais(x,y,29,16.1,11,h-29)
+  const x=side*(66+j*16),y=158+sin(j*.8)*6,h=58-2.64*j
+  dais(x,y,22,16.1,11,h-22)
   house(x,y,h,13,7,1+(j%3===0),true)
  }
-}
-for(let s of [-1,1]){
- house(40*s,222,154,14,12,4,true)
-
- for(let k=0;k<4;k++)pine((18+k*8)*s,212,154,2.1+k*.21)
+ // A lower precinct facing east and west, visible to arrivals by land.
+ for(let j=0;j<5;j++){
+  const x=side*(84+j*19.8),y=237+j*7,z=85-j*7
+  dais(x,y,24,20,25,z-24)
+  house(x,y,z,j%2===0?15:13,12,j%2===0?3:1,true)
+ }
 }
 // Uneven clumps of shade, especially along the lower retaining walls.
 straight=false
@@ -446,20 +469,22 @@ function boat(x,y,s){
 straight=true
 function rowHouse(x,y,z,w,d,n,turn=0){
  const h=2.65*n
- box(x,y,z+h*.5-.74,w,h+1.55,d,[0xbd7950,0xe2c59c,0xf1debc,0x9d5340,0xe9c68a][Math.floor(rand()*5)],turn)
- box(x,y,z+h-.88,w+.21,1.36,d+.22,0x533631,turn)
+ put('home',x,y,z+h*.5-.74,w,h+1.55,d,[0xbd7950,0xe2c59c,0xf1debc,0x9d5340,0xe9c68a][Math.floor(rand()*5)],turn)
+ box(x,y,z+h-.16,w+.21,.35,d+.22,0x533631,turn)
  put('roof',x,y,z+h,w*.666,2.05,d*.73,rand()<.36?0x435267:0x294655,turn)
  box(x,y,z+h+1.75,w*.945,.125,.22,0x867458,turn)
  if(rand()<.63)lamp(x-.5*d*sin(turn),y-.5*d*cos(turn),z+h-.85,.24)
 }
 function arc(x){return 5.8*sin(x*.031)+.00022*x*x}
 for(let side of [-1,1]){
- for(let j=0;j<7;j++)for(let i=0;i<24;i++){
-  const x=side*(14+13.6*i+rand()*2.4),y=-108+j*14.7+arc(x)+rand()*2
-  if(y>-7&&abs(x)<185||abs(x)<44&&j===0||i%8===3||abs(x+127)<12&&j===0)continue
+ for(let j=0;j<10;j++)for(let i=0;i<33;i++){
+  const x=side*(22+9.65*i+rand()*1.12)
+  const y=-108+j*10.46+arc(x)*.43+rand()*.93
+  const t=.075*cos(x*.031)+x*.00019
+  if(x>65&&x<89&&y> -68&&y< -49||y>-6||abs(x)<36&&j<2||i%12===8||abs(x+127)<12&&j===0)continue
   const z=hillside(x,y)
-  if(rand()<.21){pine(x,y,z,1.45+rand()*2.9);continue}
-  rowHouse(x,y,z,7+rand()*5,5+rand()*3,1+Math.floor(rand()*(j<2?2:3)),.11*cos(x*.031)+x*.00044)
+  if(rand()<.077){pine(x,y,z,1.45+rand()*1.8);continue}
+  rowHouse(x,y,z,5.7+rand()*1.45,4.8+rand(),1+Math.floor(rand()*(j<2?2:4)),t)
  }
  for(let j=0;j<19;j++)for(let i=0;i<15;i++){
   const x=side*(185+14*i+rand()*4-32*roll(52,192,j*14)),y=j*14+rand()*6+sin(i*.44)*8
@@ -480,7 +505,7 @@ for(let side of [-1,1]){
  // A gradual climb from the quay, edged by long roofed galleries.
  for(let j=0;j<21;j++){
   const y=bank+4+j*6.09,z=apron(y)
-  box(side*4.2,y,z+.056,8.46,.138,6.13,0xc6af8d,0,.045)
+  box(side*4.2,y,z+.056,8.46,.138,6.13,0xc6af8d,0,pitch(y,6.09))
   for(let edge of [9.3,13])post(edge*side,y,z-.28,.19,4.13,red)
   box(11.15*side,y,z+3.7,4.5,.57,6.27,wood)
   put('roof',11.15*side,y,z+4.03,4.73,1.6,2.98,slate,PI/2)
@@ -556,11 +581,11 @@ function cat(x,y,h,c,s=1,asleep=false){
  b(.122,0,z,.105,.098,.095)
  for(let a of [-1,1]){
   put('ear',x+(.122+a*.062)*s,y,h+(z+.084)*s,.043*s,.102*s,.04*s,c,0,0,-a*.19)
-  b(.122+a*.043,-.083,z+.01,.012,asleep?.003:.016,.012,0x302520)
+  b(.122+a*.043,-.091,z+.01,asleep?.024:.012,asleep?.005:.016,.012,0x302520)
   b(.122+a*.02,-.091,z-.016,.026,.022,.019,cream)
   b(.108+a*.05,-.087,.026,.043,.024,.063,cream)
  }
- b(.122,-.112,z-.008,.01,.008,.008,0xc17761)
+ b(.122,-.113,z-.008,.013,.01,.01,0xc17761)
  for(let i=0;i<20;i++)b(-.117-.153*cos(i*.108),-.144*sin(i*.108),.036,.035,.032,.031)
 }
 for(let j=0;j<9;j++){
@@ -644,17 +669,17 @@ for(let j=0;j<5;j++){
  post(x,110,37.52,.056,.64+j*.077);wheel(x,109.937,38.08+j*.087,.23+j*.027)
 }
 cat(82,109.19,37,0xc2834e)
-post(-78,132,48,3.22,.41,rock);post(-78,132,48.41,.88,.95,slate)
-for(let a of [0,.75,1.57])ring(-78,132,50.7,1.42,gold,a)
-for(let j=0;j<36;j++)box(-78+2.72*cos(j*PI/18),132+2.72*sin(j*PI/18),48.46,.24,.08,.07,wood,j*PI/18)
-cat(-76,132,48.41,cream)
-for(let j=0;j<3;j++)for(let i=0;i<5-j;i++)box(-17+i*1.42,152.85,60.289+j*.58,1.4,.57,1.12,j===2?0xb6afa2:rock)
-table(-15,151.79,60,1.7,.67,.31)
+post(-78,132,43,3.22,.41,rock);post(-78,132,43.41,.88,.95,slate)
+for(let a of [0,.75,1.57])ring(-78,132,45.7,1.42,gold,a)
+for(let j=0;j<36;j++)box(-78+2.72*cos(j*PI/18),132+2.72*sin(j*PI/18),43.46,.24,.08,.07,wood,j*PI/18)
+cat(-76,132,43.41,cream)
+for(let j=0;j<3;j++)for(let i=0;i<5-j;i++)box(-17+i*1.42,152.85,49.289+j*.58,1.4,.57,1.12,j===2?0xb6afa2:rock)
+table(-15,151.79,49,1.7,.67,.31)
 for(let j=0;j<4;j++){
- fish(-15.6+j*.39,151.9,60.354,gold)
- post(-15.6+j*.39,151.63,60.31,.078,.092,green)
+ fish(-15.6+j*.39,151.9,49.354,gold)
+ post(-15.6+j*.39,151.63,49.31,.078,.092,green)
 }
-for(let j=0;j<5;j++)ring(-16.6,151.65,60.04+j*.054,.49,cream)
+for(let j=0;j<5;j++)ring(-16.6,151.65,49.04+j*.054,.49,cream)
 const rack=apron(-124)
 for(let j=0;j<9;j++)fish(-128+j*.38,-124,rack+.45,0xc88643)
 table(-126.45,-124,rack,3.82,.91,.4)
@@ -701,7 +726,7 @@ for(let s of [-1,1])for(let i=0;i<12;i++){
   if(i%3===1)house(x,y,88,7,6,2,true)
   else pine(x,y,88,3.5)
  }
- if(s>0||i>2||i===0)crown(s*(5+i*7.3),149,60,1.95+rand()*2.35,s===-1&&i>5)
+ if(s>0||i>2||i===0)crown(s*(5+i*7.3),149,49,1.95+rand()*2.35,s===-1&&i>5)
 }
 for(const [x,y,h,r] of [[-47,21,4,4],[23,22,4,4],[30,19,4,3],[-84,68,18,5],[83,68,18,3.5],[-36,85,27,3],[-22,108,37,2.1],[-146,1,2,2.8]])crown(x,y,h,r,true)
 // A flag above the stair at the end of the narrow lane.
@@ -739,7 +764,7 @@ for(let i=2;i<=6;i++)for(let j=0;j<6;j++){
 straight=true
 for(let s of [-1,1]){
  for(let k=0;k<240;k++){
-  const x=s*(289+rand()*255),y=-68+rand()*370
+  const x=s*(715+rand()*195),y=-68+rand()*870
   if(y<shore(x)+8)continue
   const z=hillside(x,y)
   if(abs(x)>410||y<0&&abs(x)>330||y>240){
@@ -760,7 +785,7 @@ straight=true
 for(let side of [-1,1]){
  for(let k=0;k<28;k++){
   const y=-132+k*4.46
-  box(side*7.9,y,apron(y)+.14,.45,.15,4.47,0x796b58,0,.045)
+  box(side*7.9,y,apron(y)+.14,.45,.15,4.47,0x796b58,0,pitch(y,4.46))
   if(k%3===0){
    post(side*7.9,y,apron(y)+.14,.28,1.18,rock)
    box(side*7.9,y,apron(y)+1.34,.67,.19,.67,0xd2b486)
@@ -769,8 +794,233 @@ for(let side of [-1,1]){
  }
  for(let j=0;j<4;j++){
   const x=side*(3.3+j*.93), y=-128.7
-  box(x,y,apron(y)+.18,.86,.16,1.24,j%2?0x77664e:0x9f9285,0,.045)
+  box(x,y,apron(y)+.18,.86,.16,1.24,j%2?0x77664e:0x9f9285,0,pitch(y,1.24))
  }
+}
+// The long streets go round the palace hill, then meet again inland.
+// Use low polygon hip roofs for roofscapes, keep individual stalls at street level.
+const hips=[]
+for(const s of [-1,1]){
+ const a=[-1,0,s],b=[1,0,s],c=[.62,1,0],d=[-.62,1,0]
+ hips.push(...a,...b,...c,...a,...c,...d, s,0,-1,s,0,1,.62*s,1,0)
+}
+shapes.hip=geo(hips)
+const westRoad=y=>-422+42*sin(y*.011)-.124*y
+const eastRoad=y=>431+32*sin(y*.015+.4)-.15*y
+const northStreet=x=>554+36*(1-cos(x*.009))+13*(1-cos(x*.016))
+const lane=y=>-127+29*sin((y-550)*.017)
+const lotColours=[0xe7d1aa,0xc58b60,0x914e36,0xdaba88,0xe6cd95]
+const tileColours=[0x223944,0x425b63,0x47505a,0x30455b,0x28423f]
+function block(x,y,z,w,d,h,a){
+ // Extend plinths into the rolling ground on the uphill streets.
+ const foundation=1.6+abs(hillside(x,y+d/2)-hillside(x,y-d/2))+abs(hillside(x+w/2,y)-hillside(x-w/2,y))
+ put('home',x,y,z+(h-foundation)/2,w,h+foundation,d,lotColours[Math.floor(rand()*5)],a)
+ box(x,y,z+h-.23,w+.33,.46,d+.31,0x5b382a,a)
+ if(h>8){
+  box(x,y,z+h*.49,w+.65,.45,d+.65,0x293e44,a)
+  box(x,y,z+h*.49-.65,w+.2,.95,d+.22,0x633a2f,a)
+ }
+ put('hip',x,y,z+h,w*.619,1.7+rand()*1.67,d*.69,tileColours[Math.floor(rand()*5)],a)
+ if(rand()<.49){
+  const f=rand()<.5?-1:1
+  put('lamp',x-f*(d*.5+.34)*sin(a),y+f*(d*.5+.34)*cos(a),z+h-1.07,.62,.37,.62,0xffffff)
+ }
+}
+function park(x,y,z,r){
+ const green=rand(),angle=rand()
+ if(hypot(x-63,y-588)<18||hypot(x-68,y-570)<18)return
+ put('leaf',x,y,z+r*.68,r,r*.95,r*1.19,green<.5?0x375c49:0x537047,angle*PI)
+}
+// Different trades gather at street bends. Leave terraces, courtyards
+// and winding corridors between groups of two- and three-storey roofs.
+for(let j=0;j<58;j++)for(let i=-41;i<=41;i++){
+ const x=i*18+7*sin(j*.38+i*.14)+rand()*3
+ const y=-103+j*16+6*cos(x*.023+j*.082)+rand()*3
+ const a=abs(x),z=hillside(x,y),r=hypot(x/782,(y-204)/583)
+ const rim=.975+.069*sin(x*.021+y*.016)+.039*cos(y*.043)
+ if(y<shore(x)+21||r>rim+.10)continue
+ if(y<256&&a<(y<0?335:396)||y>=256&&y<343&&a<103||y>=256&&y<288&&a<184)continue
+ const gap=min(abs(x-westRoad(y)),abs(x-eastRoad(y)),abs(y-northStreet(x)),y>420?abs(x-lane(y)):1e3)
+ if(gap<15||abs(x)<55&&abs(y-554)<24||hypot(x-68,y-570)<17)continue
+ if(hypot(x-63,y-588)<17)continue
+ if(r>rim||rand()<.119){
+  park(x,y,z,4+rand()*6);continue
+ }
+ const near=gap<39
+ const turn=.24*sin(j*.31+i*.07)+.13*cos(i*.38+j*.15)
+ if(near&&rand()<.08){
+  box(x,y,z-2.7,14,6.1,11,0x776458)
+  house(x,y,z+.35,10,7,rand()<.75?3:5,true)
+ }else{
+  const n=(near?3:2)+Math.floor(rand()*(r<.78?4:3))
+  block(x,y,z,8+rand()*5.8,6+rand()*3,2.72*n,turn)
+ }
+}
+// A lit ribbon follows the crossfall of the land. North and south approaches
+// have separate gradients. Lamp pairs are spaced more closely near the markets.
+function avenue(f,from,to,width,across=false){
+ const loc=(t,k=0)=>across?[t,f(t)+k]:[f(t)+k,t]
+ const sample=(t,k)=>{const [x,y]=loc(t,k);return [x,y,hillside(x,y)+.31]}
+ for(let t=from;t<to;t+=6){
+  const a=sample(t,0),b=sample(t+6,0)
+  beam(a,b,width,0xb19a78,.46)
+  for(const sign of [-1,1]){
+   const [x,y,z]=sample(t,sign*(width*.5+.33))
+   if(abs(x)<53&&abs(y-554)<24)continue
+   if((t-from)%12===0){
+    post(x,y,z-.59,.21,4.1,red)
+    put('lamp',x,y,z+3.64,.46,.63,.46,0xffffff)
+   }
+   if(rand()<.28)park(...sample(t,sign*(width*.5+5)),2+rand()*3.3)
+  }
+ }
+}
+avenue(westRoad,-60,696,9)
+avenue(eastRoad,-60,722,10)
+avenue(northStreet,-554,502,11,true)
+avenue(lane,432,780,8)
+// Inland covered market. The paving spans a small level shelf in the north street.
+const floorZ=hillside(0,554)+1.74
+box(0,554,floorZ-2.05,105,4.1,36,0x9b876e)
+for(let s of [-1,1]){
+ const a=s*52.5,b=s*75
+ beam([a,554,floorZ-.19],[b,northStreet(b),hillside(b,northStreet(b))+.31],8,0xc8a47f,.39)
+ for(let i=-4;i<=4;i++){
+  const x=i*11,y=554+s*12
+  house(x,y,floorZ,8,6,i%3===0?3:2)
+  for(let j=0;j<3;j++){
+   const a=x+3.33*(j-1),b=554+s*5.5
+   if((i+j+s)%6===0)continue
+   for(const k of [-1,1])post(a+k*1.54,b,floorZ,.07,2.3)
+   box(a,b,floorZ+2.34,3.35,.14,3.9,[green,0x9f3d25,0xe8b765,0x32495f][(i+j+6+s)%4],0,.16*s)
+   lamp(a-1.16,b-s*1.4,floorZ+1.77,.222)
+   table(a,b,floorZ,2.82,1.31,.46)
+   for(let k=-2;k<=2;k++){
+    if(j===1)fish(a+k*.43,b,floorZ+.523,k%2?0x628392:0xc4c2ae)
+    else{
+     post(a+k*.49,b,floorZ+.46,.173,.165,k%2?0x2e6a78:cream)
+     post(a+k*.49,b,floorZ+.625,.146,.017,0xdca249)
+    }
+   }
+   if(abs(i)<2)cat(a+.42,b-s*1.12,floorZ,j%2?0xcca16a:0xf2e3ca,1.17,j===2)
+  }
+ }
+ for(let i=-44;i<48;i+=11){
+  post(i,554+s*3.13,floorZ,.11,3.87)
+  if(i<44){
+   for(let j=0;j<6;j++){
+    const p=t=>[i+t*11,554+s*3.13,floorZ+3.76-.64*sin(PI*t)]
+    beam(p(j/6),p((j+1)/6),.037,wood)
+    if(j%2)lamp(...p(j/6),.18)
+   }
+  }
+ }
+}
+// The river bank continues beyond the original landing.
+for(const side of [-1,1])for(let j=0;j<20;j++){
+ const x=side*(244+19*j),y=shore(x),z=apron(y)
+ const t=Math.atan((shore(x+10)-shore(x-10))/20)
+ box(x,y+4,z-1.4,20,3.38,7.65,0x8e8176,t)
+ if(j%5!==0)rowHouse(x,y+10,apron(y+10)+.25,13,6,j%4===0?3:1,t)
+ if(j%2===0){
+  box(x,y-9,tide+1.97,5.8,.58,19,wood)
+  boat(x+5.3,y-15,1.32)
+  lamp(x,y+1,z+2.75,.47)
+  post(x,y+1,z,.14,2.43)
+ }
+ if(j%4===1)junk(x+7,y-35-rand()*52,2.5+rand()*1.57,j%3===0)
+}
+
+// Along the quay a row of narrow shops alternates with cats' landing steps.
+for(let side of [-1,1]){
+ for(let j=0;j<68;j++){
+  const x=side*(21+8.14*j),y=shore(x)+4,z=apron(y)
+  if(j%7===1||abs(x+127)<10)continue
+  const t=Math.atan((shore(x+5)-shore(x-5))/10)
+  const n=1+(j%4===0||j%7===3?1:0)
+  rowHouse(x,y,z+.28,5.92,3.76,n,t)
+  const f=y-2.39
+  box(x,f,z+1.62,5.83,.86,.27,0x482d28,t)
+  box(x,f-.24,z+2.22,6.25,.108,1.25,j%3===1?green:0x954632,t,.26)
+  put('lamp',x+1.84,f-.36,z+1.56,.22,.34,.22,0xffdf8b)
+  if(j%3===0){
+   post(x-1.81,f-.64,z+.11,.072,1.9)
+   for(let q=0;q<4;q++)box(x-1.82+.36*q,f-.51,z+1,.08,.62,.1,0xead39e)
+  }
+ }
+}
+// The rear of the palace has courts below the crest. The eye follows short
+// galleries and groves down the slope to the district at its foot.
+for(let i=0;i<6;i++){
+ const y=259+i*14
+ for(let j=-5;j<=5;j++){
+  const x=j*17.8,h=hillside(x,y)+max(5,17-i*3)
+  box(x,y,h-14,17.91,28,15.5,0x655d57)
+  box(x,y,h,18,.61,15.72,0xb09e7b)
+  if((i+j+6)%4===2)pine(x,y,h,3.72)
+  else if(abs(j)===5||j===0||i%2===0)house(x,y,h+.32,12.5,8,abs(j)===5?3:1,true)
+  else rowHouse(x,y,h+.32,12,7,2)
+ }
+}
+for(let k=0;k<800;k++){
+ const x=rand()*1850-925,y=750+rand()*440
+ const h=hillside(x,y)
+ if(h>15||k%5===0)park(x,y,h-.6,3.7+rand()*7.14)
+}
+// An open window above the river quarter, with an inward bench and a glazed bowl.
+{
+ const x=77,y=-58,z=apron(y)+11.7
+ box(x,y,z-6.3,8.2,12.6,6.8,0xb0805b)
+ box(x,y,z-.04,8.55,.17,7.05,wood)
+ for(const side of [-1,1]){
+  for(const b of [-3.2,-.1,3.2])post(x+side*3.82,y+b,z,.17,3.61,wood)
+  box(x+side*3.88,y,z+1.81,.24,3.7,6.76,wood)
+  box(x+1.61*side,y,z+1.64,.205,3.54,.24,0x663522)
+  box(x+2.79*side,y,z+1.68,2.09,3.4,.22,wood)
+ }
+ box(x,y,z+3.38,8.15,.29,.45,wood)
+ box(x,y+1.87,z+3.4,8,.38,3.32,wood)
+ put('roof',x,y,3.72+z,5.13,2.42,4.5,slate)
+ for(let j=0;j<7;j++)box(x,y+.27-.21*j,z+.12,3.26,.15,.207,j%2?0xbd8657:0xb37d4d)
+ box(x,y-.99,z+.115,3.36,.20,.087,0x613c27)
+ const bx=x+.52,by=y-.54
+ post(bx,by,z+.19,.18,.06,0x2d4a50)
+ for(let j=0;j<9;j++)ring(bx,by,z+.255+j*.016,.17+.107*Math.sqrt(j/8),j===8?0xe1cb9e:0x368081)
+ post(bx,by,z+.35,.253,.012,0xc19b72)
+ put('cloth',x+1.62,y+.36,z+3.23,.57,1.3,.52,0x237575)
+ cat(x-.67,y-.47,z+.20,0xe4ac63,1.56,true)
+ for(let i=0;i<3;i++)ball(x-.96+i*.13,y-.47,z+.52,.039,.04,.126,0xa76336)
+ // Cool sky reflected from the open north window, warm light from the floor.
+ const bounce=new T.PointLight(0xc9e4ff,0,5)
+ bounce.position.copy(point(x-.06,y+.46,z+1.45))
+ scene.add(bounce)
+ scene.userData.windowLight=bounce
+}
+
+// Around the old tree a step follows the roots. The street bends on past it.
+{
+ const x=63,y=588,z=hillside(x,y)
+ const bark=0x544233
+ put('round',x,y,z-1,9.6,2.62,9.6,0x938778)
+ put('round',x,y,z+.27,8.2,1.25,8.2,0xbdb196)
+ for(let j=0;j<10;j++){
+  const a=j*.6283,u=cos(a),v=sin(a)
+  beam([x+u*4,y+v*4,z+.84],[x+u*.64,y+v*.64,z+3.35],.8,bark)
+ }
+ for(let j=0;j<14;j++){
+  const a=j*2.399,u=cos(a),v=sin(a),h=4+j*.61,r=6+rand()*6
+  const limb=[x+u*r*.43,y+v*r*.43,z+h+2.4]
+  beam([x+u*.7,y+v*.7,z+h-1.3],limb,1.08,bark)
+  for(let k=-1;k<=1;k++){
+   const end=[x+u*r-v*k*2.7,y+v*r+u*k*2.7,z+h+4+rand()*2]
+   beam(limb,end,.54,bark)
+   const [ex,ey,ez]=end
+   for(let i=0;i<4;i++)put('leaf',ex+sin(i*2)*2,ey+cos(i*2)*2,ez+i*.6,4,2.1,3.5,[0x193e32,0x32563e,0x577b3f,0x9eaa47][i],a)
+  }
+ }
+ post(x,y,z+.84,1.64,12,bark)
+ cat(x-3,y-5,z+.9,0x885735,1.6,true)
+ cat(x-1,y-5.8,z+.9,0xe8d6ab,1.36,true)
 }
 straight=false
 const spark=[]
@@ -786,7 +1036,7 @@ const halos=new T.Points(dots,new T.ShaderMaterial({
  vec4 loc=modelViewMatrix*vec4(position,1.);
  gl_Position=projectionMatrix*loc;
  gl_Position.z-=.00008;
- gl_PointSize=clamp(1850./max(1.,-loc.z),9.,94.);
+ gl_PointSize=clamp(1850./max(1.,-loc.z),5.,94.);
  }`,
  fragmentShader:`void main(){
  float t=length(gl_PointCoord-.5);
@@ -803,12 +1053,12 @@ for(const [key,items] of groups){
   const scale=entry[0].getMaxScaleOnAxis()
   const thin=key==='box'&&Math.abs(entry[0].determinant())<.22&&scale<5
   const small=thin||['ball','ear','ring','round'].includes(key)||key==='box'&&scale<1.52
-  const k=(small?'fine':'main')+Math.floor(e[12]/70)+','+Math.floor(e[14]/70)
+  const k=(small?'fine':'main')+Math.floor(e[12]/116)+','+Math.floor(e[14]/116)
   if(!tiles.has(k))tiles.set(k,[])
   tiles.get(k).push(entry)
  }
  for(const [k,chunk] of tiles){
-  const mesh=new T.InstancedMesh(shapes[key],key==='lamp'?lit:basic,chunk.length)
+  const mesh=new T.InstancedMesh(shapes[key],key==='lamp'?lit:key==='home'?home:key==='roof'||key==='hip'?tilesMaterial:basic,chunk.length)
   chunk.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
   mesh.customDepthMaterial=depth
   mesh.castShadow=!k.startsWith('fine')&&!['lamp','ring','ball','ear'].includes(key)
@@ -820,18 +1070,18 @@ for(const [key,items] of groups){
  }
 }
 // An angular field for the sky plus low, independent banks of mist over the slope.
-const dusk={value:0}
+const weather={value:0},dusk={value:0},fallRange={value:790}
 const noiseGL=`
 float hash(vec2 p){vec3 p3=fract(p.xyx*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
 float val(vec2 p){vec2 f=fract(p),q=f*f*(3.-2.*f),i=floor(p);
  return mix(mix(hash(i),hash(i+vec2(1,0)),q.x),mix(hash(i+vec2(0,1)),hash(i+1.),q.x),q.y);}
 float fb(vec2 p){float c=0.,w=.54;for(int i=0;i<6;i++){c+=w*val(p); p=mat2(1.6,1.2,-1.2,1.6)*p+9.1;w*=.5;}return c;}
 `
-const dome=new T.Mesh(new T.SphereGeometry(1200,36,18),new T.ShaderMaterial({
- uniforms:{dusk},side:T.BackSide,depthWrite:false,
+const dome=new T.Mesh(new T.SphereGeometry(2200,36,18),new T.ShaderMaterial({
+ uniforms:{dusk,weather},side:T.BackSide,depthWrite:false,
  vertexShader:`varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`,
  fragmentShader:noiseGL+`
- varying vec3 d;uniform float dusk;void main(){
+ varying vec3 d;uniform float dusk,weather;void main(){
  vec3 v=normalize(d);float t=max(0.,v.y);
  vec2 p=v.xz/(t+.17)*2.3;
  p+=vec2(.72,-.81);
@@ -846,6 +1096,9 @@ const dome=new T.Mesh(new T.SphereGeometry(1200,36,18),new T.ShaderMaterial({
  color=mix(vec3(.84,.905,.92),color,smoothstep(.0,.085,t));
  vec3 midnight=mix(vec3(.195,.30,.46),vec3(.013,.039,.126),t*1.8)-c*.036;
  midnight+=smoothstep(.9982,1.,hash(floor(v.xy*482.)))*.68*(1.-c);
+ float west=weather*smoothstep(.42,.94,-v.x);
+ float rain=west*(1.-smoothstep(.05,.44,t));
+ color=mix(color,mix(vec3(.39,.52,.64),vec3(.19,.26,.38),c),rain*.89*smoothstep(.0,.1,t));
  gl_FragColor=vec4(mix(color,midnight,dusk),1.);
  }`
 }))
@@ -859,21 +1112,26 @@ const veil=new T.ShaderMaterial({uniforms:{dusk},transparent:true,depthWrite:fal
  float v=smoothstep(.17,.71,fb(st*vec2(7.,2.4)))*pow(a,1.35);
  gl_FragColor=vec4(mix(vec3(.88,.952,1.),vec3(.24,.39,.60),dusk),smoothstep(16.,120.,dist)*v*.66);
  }`})
-for(let [x,y,h,w,d] of [[0,286,142,690,64],[-164,174,88,320,44],[151,135,66,251,38],[-104,93,49,185,23],[80,177,139,168,44],[-244,1,24,254,21],[0,290,202,335,70],[249,35,36,235,26],[0,151,106,262,40]]){
+for(let [x,y,h,w,d] of [[0,286,99,690,44],[-164,174,66,320,35],[151,135,54,251,32],[-104,93,49,185,23],[80,177,139,168,44],[-244,1,24,254,21],[0,290,153,335,49],[249,35,36,235,26],[0,151,82,262,31]]){
  const m=new T.Mesh(new T.PlaneGeometry(w,d),veil)
  m.position.copy(point(x,y,h));m.rotation.z=.07;scene.add(m)
 }
 // Project cloud light onto the same world coordinates for stone, trees and roofs.
 function sunlight(shader){
- shader.uniforms.dusk=dusk
- shader.vertexShader='varying vec3 wp;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+ shader.uniforms.dusk=dusk;shader.uniforms.fallRange=fallRange;shader.uniforms.weather=weather
+ shader.vertexShader='varying vec3 facade;varying vec3 wp;\n'+shader.vertexShader.replace('#include <project_vertex>',`
  vec4 loc=vec4(transformed,1.);
  #ifdef USE_INSTANCING
  loc=instanceMatrix*loc;
+ #ifdef PAPER_WINDOWS
+  float along=abs(normal.x)>.5?position.z:position.x;
+  facade=vec3(along+.5,(.5-position.y)*length(instanceMatrix[1].xyz),
+   dot(instanceMatrix[3].xz,vec2(.5191,.1891))+.15*normal.z);
+ #endif
  #endif
  wp=(modelMatrix*loc).xyz;
  #include <project_vertex>`)
- shader.fragmentShader='varying vec3 wp;uniform float dusk;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+ shader.fragmentShader='varying vec3 facade;varying vec3 wp;uniform float dusk,fallRange,weather;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
  float u=wp.x+.556*wp.y+wp.z*.10;
  float field=.04+cos(u*.042-1.92)+.44*cos((wp.z-.64*wp.y)*.079)+.24*sin(u*.113);
  float openGround=length((wp.xz+vec2(0.,72.))*vec2(.00225,.0032));
@@ -895,11 +1153,32 @@ function sunlight(shader){
  float grain=fract(sin(dot(floor(wp*3.),vec3(14.13,43.1,17.))) * 2819.);
  outgoingLight*=mix(mix(vec3(.19,.3,.53),vec3(1.56,1.40,1.20),ray),vec3(.72,.84,1.),dusk)*(.94+.12*grain);
  outgoingLight+=vec3(.004,.013,.028)*(1.-dusk)*(.5+.5*ray);
- float falloff=smoothstep(720.,1150.,distance(cameraPosition,wp));
- outgoingLight=mix(outgoingLight,mix(vec3(.53,.74,.82),vec3(.034,.075,.153),dusk),falloff);
+ #ifdef PAPER_WINDOWS
+ vec2 uv=vec2(facade.x*5.,facade.y/2.68);
+ vec2 grid=abs(fract(uv)-.5);
+ float warm=fract(sin(floor(uv.y)*15.+facade.z)*3125.);
+ float mask=(1.-smoothstep(.335,.416,grid.x))*(1.-smoothstep(.18,.244,grid.y));
+ float light=step(.51,warm)*step(.22,fract(sin(facade.z+floor(uv.x)*8.)*177.));
+ vec3 paper=mix(vec3(.053,.035,.034),vec3(.62,.36,.128),.19+.11*warm)*(1.-.9*dusk);
+ paper+=dusk*light*vec3(1.,.43,.104)*(.46+warm);
+ outgoingLight=mix(outgoingLight,paper,mask);
+ outgoingLight*=1.-.57*smoothstep(.435,.476,grid.y);
+ #endif
+ // The shower darkens the west. Wet tiled roofs catch the sky on the lit edge.
+ float storm=weather*smoothstep(115.,480.,-wp.x+.16*wp.z);
+ outgoingLight*=1.-storm*.72;
+ #ifdef WET_TILE
+ vec3 n=inverseTransformDirection(normal,viewMatrix);
+ vec3 viewDir=normalize(cameraPosition-wp);
+ vec3 h=normalize(normalize(vec3(-155.,250.,160.))+viewDir);
+ float sheen=pow(clamp(dot(n,h),0.,1.),34.);
+ outgoingLight+=weather*(1.-dusk)*(1.-storm)*vec3(.81,.89,1.)*(.06+.99*ray*sheen);
+ #endif
+ float falloff=smoothstep(fallRange,fallRange+550.,distance(cameraPosition,wp));
+ outgoingLight=mix(outgoingLight,mix(vec3(.68,.8,.84),vec3(.023,.061,.133),dusk),falloff);
  #include <opaque_fragment>`)
 }
-basic.onBeforeCompile=stones.onBeforeCompile=sunlight
+tilesMaterial.onBeforeCompile=home.onBeforeCompile=basic.onBeforeCompile=stones.onBeforeCompile=sunlight
 function atmosphere(dark){dusk.value=dark?1:0}
 // Sun through high cloud. Parallel shafts have finite depth and can be
 // hidden by both the mountain and the eaves when the observer descends.
@@ -922,17 +1201,42 @@ for(const [x,y,h,r] of [[-16,101,100,156],[110,31,62,47],[-26,195,163,103],[-100
  beamMesh.renderOrder=5;scene.add(beamMesh)
 }
 
+// Several thin curtains, anchored over the same group of streets in every view.
+const curtain=new T.ShaderMaterial({uniforms:{dusk,weather},transparent:true,depthWrite:false,side:T.DoubleSide,
+ vertexShader:`varying vec2 pos;void main(){pos=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:noiseGL+`
+ varying vec2 pos;uniform float dusk,weather;
+ void main(){
+  float v=pos.x+.034*pos.y;
+  float column=fb(vec2(v*16.,pos.y*.86));
+  float streak=val(vec2(v*130.,pos.y*1.3));
+  float taper=smoothstep(0.,.15,pos.x)*smoothstep(0.,.17,1.-pos.x);
+  float fade=smoothstep(0.,.1,pos.y)*smoothstep(.0,.58,1.-pos.y);
+  gl_FragColor=vec4(mix(vec3(.37,.49,.61),vec3(.06,.11,.2),dusk),weather*taper*fade*(.22+.46*column+.17*streak));
+ }`})
+const shower=new T.Group()
+for(let k=0;k<4;k++){
+ const m=new T.Mesh(new T.PlaneGeometry(580-k*73,370+k*14),curtain)
+ m.position.copy(point(-282-k*68,164+36*k,158))
+ m.rotation.y=1.44-.08*k
+ shower.add(m)
+}
+scene.add(shower)
 const glow=new T.PointLight(0xffa053,0,14)
 scene.add(glow)
 let dragging=false,current=-1,night=false,pins=false,frame=0
 const buttons=[],markers=[]
+// Outer streets follow terrain directly. The older streets use the stepped deck.
+function anchor(i,x,y){
+ return i>=21?[x,y,hillside(x,y)]:[x,y+bend(x,y),H(y)]
+}
 places.forEach(([name,area,txt,ref,x,y],i)=>{
  let b=document.createElement('button')
  b.innerHTML='<em>'+String(i+1).padStart(2,'0')+'</em>'+name
  b.onclick=()=>look(i);$('#list').append(b);buttons.push(b)
- if([1,2,4,6,8,9,10,12,13,15,19,20].includes(i)){
+ if([1,2,4,6,8,9,10,12,13,15,19,20,21,22,23,24,25,26,27,28].includes(i)){
   let pin=document.createElement('button');pin.className='pin';pin.textContent=name;pin.onclick=b.onclick
-  $('#markers').append(pin);markers.push([pin,point(x,y+bend(x,y),H(y)+(i===15?80:4))])
+  $('#markers').append(pin);const [px,py,z]=anchor(i,x,y);markers.push([pin,point(px,py,z+(i===15?105:4))])
  }
 })
 function draw(){
@@ -940,9 +1244,13 @@ function draw(){
  frame=requestAnimationFrame(()=>{
   frame=0
   const distance=cam.position.distanceTo(control.target)
-  const range=distance<13?133:1100
-  const nearFog=current>=0?Math.max(0,Math.min(1,(24-distance)/11)):0
-  scene.fog.density=T.MathUtils.lerp(night?.00116:.00084,.019,nearFog)
+  // Omit the river for inland views facing away from the bank.
+  water.visible=control.target.z>cam.position.z||cam.position.y>150||cam.position.z> -310
+  const range=distance<13&&current!==26?133:current===-2?2000:1140
+  const nearFog=current>=0&&current!==26?Math.max(0,Math.min(1,(24-distance)/11)):0
+  const overview=current===-2
+  scene.fog.density=overview?.00026:T.MathUtils.lerp(night?.00108:.00078,.019,nearFog)
+  fallRange.value=overview?1700:current===22?970:790
   for(const mesh of districts){
    const b=mesh.boundingSphere
    mesh.visible=cam.position.distanceTo(b.center)<(mesh.userData.fine?94:range)+b.radius
@@ -960,11 +1268,12 @@ function time(dark){
  night=dark;halos.visible=dark
  $('#time').textContent=night?'看白昼':'看夜色'
  atmosphere(dark)
- scene.fog=new T.FogExp2(dark?0x183361:0x94c6df,.00126)
+ scene.fog=new T.FogExp2(dark?0x293f68:0xbad8e3,.00126)
  sky.intensity=dark?.69:1.06;sun.intensity=dark?1.22:5.3
  sun.color.set(dark?0x98beff:0xffdfaa)
  water.material.uniforms.nightMix.value=dusk.value
  lit.color.set(dark?0xffbe55:0xe68539).multiplyScalar(dark?3.5:.4)
+ scene.userData.windowLight.intensity=dark?.3:22
  glow.intensity=dark?9:0;glow.position.copy(control.target).add(new V(0,1.65,1.5))
  draw()
 }
@@ -974,34 +1283,44 @@ function look(i,keep=false){
  let eye,aim,fov
  if(p){
   const [name,area,txt,ref,x,y,e,a,f]=p
-  const pt=([u,v,h])=>point(x+u,y+v+bend(x,y),H(y)+h)
+  const [X,Y,Z]=anchor(i,x,y)
+  const pt=([u,v,h])=>point(X+u,Y+v,Z+h)
   eye=pt(e);aim=pt(a);fov=f
   $('#name').textContent=name;$('#where').textContent=String(i+1).padStart(2,'0')+'   /   '+area
   $('#text').textContent=txt
   $('#ref').textContent='据 · '+ref+(['再高一点','晒席'].includes(ref)?'（候选）':'')
  }else{
-  eye=i===-2?point(0,39,624):point(147,-454,86)
-  aim=point(0,i===-2?48:58,i===-2?0:67);fov=i===-2?65:36
+  eye=i===-2?point(0,332,915):point(180,-474,102)
+  aim=point(0,i===-2?333:58,i===-2?0:58);fov=i===-2?69:37
  }
  $('#info').hidden=!p;$('#panel').hidden=true
  buttons.forEach((b,j)=>b.classList.toggle('on',j===i))
  $('#map').classList.toggle('on',i===-1);$('#top').classList.toggle('on',i===-2)
  $('#pins').hidden=!!p
  cam.position.copy(eye);control.target.copy(aim)
- cam.fov=fov+max(0,1.18-mobile)*(p?29:47)
+ cam.fov=i===-2?min(115,max(69,2*Math.atan(.88/mobile)*180/PI)):fov+max(0,1.18-mobile)*(p?29:47)
  cam.updateProjectionMatrix();control.update()
- const close=eye.distanceTo(aim)<24,r=close?10:324
+ const close=eye.distanceTo(aim)<24&&i!==26,r=close?10:324
  sun.shadow.bias=close?-.000036:-.00088;sun.shadow.normalBias=close?.014:.21
  sun.target.position.copy(aim);sun.position.copy(aim).add(new V(-155,250,160))
  Object.assign(sun.shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:740})
  sun.shadow.camera.updateProjectionMatrix()
  renderer.shadowMap.needsUpdate=true
+ if(!keep)rain(i===27)
  time(keep?night:!!p?.[9])
 }
 function resize(){
  cam.aspect=innerWidth/innerHeight;renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))
  renderer.setSize(innerWidth,innerHeight);look(current,true)
 }
+function rain(show){
+ weather.value=show?1:0
+ shower.visible=show
+ $('#rain').classList.toggle('on',show)
+ $('#rain').setAttribute('aria-pressed',String(show))
+ draw()
+}
+$('#rain').onclick=()=>rain(!weather.value)
 $('#time').onclick=()=>time(!night)
 $('#map').onclick=()=>look(-1);$('#top').onclick=()=>look(-2)
 $('#pins').onclick=()=>{pins=!pins;$('#pins').classList.toggle('on',pins);draw()}
