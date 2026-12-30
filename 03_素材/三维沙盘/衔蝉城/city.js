@@ -321,11 +321,7 @@ function hillside(x,y){
  const rough=roll(165,285,u)*roll(0,115,y)*(1-roll(540,730,y))
  const high=2+plain+hills+swell-(1-edge)*inside*max(0,swell-cap)
  const ground=max(1.35,high+ledges+terraces*roll(0,70,y)+rough*(2.7*uneven+2.2*sin(x*.033-y*.018)))
- // A buttress of exposed stone supports the houses and the stair.
- const shoulder=1-roll(3,16,abs(y-ridge.y))
- const flankHeight=14.64+.929*(x-244)
- const cut=1.14*(1-roll(9,17,abs(y-ridge.y)))
- return x>234&&x<=274?ground+shoulder*max(0,flankHeight-ground)-cut:ground
+ return ground
 }
 const strata=[],hues=[]
 const opposite=x=>shore(x)-171-13*sin(.015*x)-11*cos(.035*x+.7)
@@ -357,6 +353,151 @@ for(let i=-215;i<215;i++){
   triangle(pos(b,u),pos(a,v),pos(b,v),c)
  }
 }
+// East face. The outermost row matches the surrounding coarse triangles.
+// The underlying ridge and the small excavations use separate height fields.
+const east={west:234,south:126,east:284,north:178,scale:4}
+const across=(east.east-east.west)*east.scale+1,rows=(east.north-east.south)*east.scale+1
+const bare=new Float32Array(across*rows),settled=new Float32Array(bare.length)
+const mix=(a,b,t)=>a+(b-a)*t
+function spur(x,y){
+ const d=y-151, u=x-258
+ const ridgeLine=u+1.1*sin(.34*d+.7)+.53*cos(d*.61+.16*u)
+ const toe=roll(-23,-11,ridgeLine),summit=roll(10,21,ridgeLine)
+ const face=30+.96*ridgeLine
+ const broad=mix(mix(14.7+.08*(u+16),face,toe),45+.045*u,summit)
+ // Two uneven buttresses, a diagonal drainage crease and oblique bedding.
+ const bulge=(a,b,w,l)=>Math.exp(-((a*a)/(w*w)+(b*b)/(l*l)))
+ const knuckles=3.2*bulge(u+6,d-9+.32*u,9,4)+3.65*bulge(u-2,d+9-.18*u,11,4.9)
+ const channel=d+4-.35*u+1.2*sin(.41*u)
+ const joint=.75*ridgeLine+.21*d+.49*sin(.6*d+.31*u)
+ const ribs=.48*Math.tanh(2.4*sin(joint+.44*cos(.21*u)))-.73*bulge(u-8,d-5,4,3)+.27*sin(.74*d+joint*1.7)
+ const seams=.09*cos(x*2.57+y*.86)*sin(1.7*y)+.06*sin(1.61*x-.61*y)
+ return broad+knuckles-2.9*bulge(u,channel,16,1.94)+(ribs+seams)*(.28+.72*toe*(1-summit))
+}
+function rim(x,y){
+ return roll(0,7,min(x-east.west,east.east-x,y-east.south,east.north-y))
+}
+function sampleSlope(x,y,field){
+ const u=(x-east.west)*east.scale,v=(y-east.south)*east.scale
+ const i=min(across-2,Math.floor(u)),j=min(rows-2,Math.floor(v))
+ const k=j*across+i,s=u-i,t=v-j
+ const a=field[k],b=field[k+1],c=field[k+across],d=field[k+across+1]
+ return s+t<=1?a+(b-a)*s+(c-a)*t:d+(c-d)*(1-s)+(b-d)*(1-t)
+}
+function insideSlope(x,y){
+ return x>=east.west&&x<=east.east&&y>=east.south&&y<=east.north
+}
+function roadBed(x,y){
+ return insideSlope(x,y)?sampleSlope(x,y,settled):coarseBed(x,y)
+}
+for(let j=0;j<rows;j++)for(let i=0;i<across;i++){
+ const x=east.west+i/east.scale,y=east.south+j/east.scale,k=j*across+i
+ const w=rim(x,y)
+ bare[k]=w===1?spur(x,y):mix(coarseBed(x,y),spur(x,y),w)
+}
+function slopeMesh(field){
+ const pos=[],colors=[],index=[]
+ const moss=new T.Color(0x576e43),soil=new T.Color(0x797451),stone=new T.Color(0x666865)
+ for(let j=0;j<rows;j++)for(let i=0;i<across;i++){
+  const k=j*across+i,x=east.west+i/east.scale,y=east.south+j/east.scale,h=field[k]
+  pos.push(x,h,-y)
+  const sx=(field[k+(i<across-1?1:0)]-field[k-(i?1:0)])*east.scale*.5
+  const sy=(field[k+(j<rows-1?across:0)]-field[k-(j?across:0)])*east.scale*.5
+  const slope=hypot(sx,sy)
+  const ledge=sin(h*4.6+.52*x-.6*y+sin(.56*y))
+  const col=moss.clone().lerp(soil,roll(.52,1.06,slope)).lerp(stone,roll(.76,1.41,slope))
+  col.multiplyScalar(.91+.068*ledge*min(1,slope)+.09*sin(.63*y+.25*x)+.08*sin(13*x+23*y))
+  colors.push(col.r,col.g,col.b)
+  if(i<across-1&&j<rows-1)index.push(k,k+1,k+across,k+across,k+1,k+across+1)
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ g.setIndex(index);g.computeVertexNormals()
+ const mesh=new T.Mesh(g,stones)
+ mesh.castShadow=mesh.receiveShadow=true
+ scene.add(mesh)
+ return mesh
+}
+const rawSlope=slopeMesh(bare)
+// Site the lane and its doorways once. The mesh, porch sills and bridge
+// ends use these same coordinates. Only the immediate footprints get cut.
+const turns=[0,2.95,-2.65,2.45,0],flight=ridge.run*ridge.count
+function stairAxis(u){
+ const f=clampFlight(u)
+ return ridge.y+mix(turns[f],turns[f+1],roll(0,flight,u-ridge.x-f*(flight+ridge.landing)))
+}
+function clampFlight(u){
+ return max(0,min(3,Math.floor((u-ridge.x)/(flight+ridge.landing))))
+}
+const plots=[]
+for(let i=0;i<5;i++)for(const side of [1,-1]){
+ if(i===3&&side===-1)continue
+ const b=i?ridge.x+i*(flight+ridge.landing)-ridge.landing/2:ridge.x-.87
+ const edge=stairAxis(b)+side*ridge.width/2
+ const room=max(...[-3.18,0,3.18].map(d=>side*(stairAxis(b+d)-stairAxis(b))))
+ const reach=room+(room>.3?.94:.51)
+ const v=edge+side*(reach+3.04)
+ plots.push({b,v,h:ridge.z+i*ridge.lift*ridge.count,i,side,reach,edge,w:6.04,d:6.08})
+}
+const courts=[[244,165.7,2],[254,167.7,2],[263,167.3,1],[272,166,2],
+ [245,139,2],[253,137,1],[265,137,2],[275,137,1]].map(([b,v,n])=>
+ ({b,v,n,w:6.5,d:5.1,h:sampleSlope(b,v,bare)+.24}))
+function gapToPlot(x,y,p){
+ return hypot(max(0,abs(x-p.b)-p.w/2),max(0,abs(y-p.v)-p.d/2))
+}
+const occupied=plots.concat(courts)
+function cutFace(x,y,h){
+ let weight=0,sum=0
+ for(const p of occupied){
+  if(abs(x-p.b)>7||abs(y-p.v)>7)continue
+  const r=gapToPlot(x,y,p)
+  const influence=1-roll(.12,3.23+.39*sin(x+.61*y),r)
+  const w=influence/(.003+r*r)
+  // A thin sill sits on the uphill side. A little more of the local
+  // footing shows on the valley side; weathered rock continues below.
+  const top=p.h-.34+.061*(x-p.b)+.035*sin(x*1.84+y*1.14)
+  sum+=w*top
+  weight+=w
+ }
+ let z=(sum+h*.17)/(.17+weight)
+ const dist=abs(y-stairAxis(x))-ridge.width/2
+ const f=clampFlight(x),t=clamp((x-ridge.x-f*(flight+ridge.landing))/flight)
+ const ramp=ridge.z+(f+t)*ridge.lift*ridge.count
+ const beside=roll(ridge.x-6,ridge.x-1.7,x)*(1-roll(277,282,x))
+ // Soil follows the risers. A slit of exposed rock remains at the curb.
+ const verge=1-roll(.18,1.48+.22*sin(x*1.32),dist)
+ z=mix(z,ramp-.25+.08*sin(y*2.2),verge*beside)
+ // Keep the ground beneath every outer sill within the footing depth.
+ for(const p of occupied){
+  const r=gapToPlot(x,y,p)
+  if(r<.63){
+   const bed=p.h-.31+.048*(x-p.b)+.04*sin(1.84*x+1.14*y)
+   z=mix(bed,z,roll(.26,.63,r))
+  }
+ }
+ for(const p of plots){
+  if(abs(x-p.b)>.99||abs(y-p.edge)>p.reach+.38)continue
+  const along=(y-p.edge)*p.side
+  if(along>=-.25&&along<=p.reach+.3)
+   z=min(z,p.h-.24+.045*cos(y*2))
+ }
+ return mix(h,z,roll(0,2.65,min(x-east.west,east.east-x,y-east.south,east.north-y)))
+}
+for(let j=0;j<rows;j++)for(let i=0;i<across;i++){
+ const k=j*across+i
+ settled[k]=cutFace(east.west+i/east.scale,east.south+j/east.scale,bare[k])
+}
+const builtSlope=slopeMesh(settled)
+// Fail visibly if a future change puts bare earth through a sill or
+// brings back a tall plinth under a house. Check the stair edges too.
+for(const {b,v,w,d,h} of occupied){
+ for(let i=0;i<=20;i++)for(let j=0;j<=20;j++){
+  const u=b+w*(i/20-.5),q=v+d*(j/20-.5),depth=h-roadBed(u,q)
+  if(!(depth>.06&&depth<.8))throw Error('East slope footing '+[u,q,depth])
+ }
+}
+
 for(let i=-129;i<129;i++){
  const at=k=>Math.sign(k)*(4*min(abs(k),56)+10*max(0,abs(k)-56)+max(0,abs(k)-118)**2*6)
  const x=at(i),u=at(i+1)
@@ -367,6 +508,7 @@ for(let i=-129;i<129;i++){
   const col=clay.clone().lerp(forest,clamp(.21+roll(115,385,abs(x))+.23*cos(x*.031+y*.063)+.29*roll(12,95,y))).multiplyScalar(.89+rand()*.11)
   if(abs(a[1]-b[1])>6||abs(a[1]-c[1])>6)col.lerp(new T.Color(0x776e60),.81)
   if(y>650)col.lerp(new T.Color(0x577454),roll(650,904,y)*(.55+.27*cos(.015*x-.022*y)))
+  if(x>=east.west&&u<=east.east&&y>=east.south&&v<=east.north)continue
   triangle(a,b,c,col);triangle(c,b,d,col)
   if(!j){
    const l=[x,tide-1,a[2]],r=[u,tide-1,b[2]]
@@ -871,7 +1013,7 @@ avenue(northStreet,-554,502,11,true)
 avenue(lane,432,780,8)
 // A road is meshed across its width. Trace the actual two ground triangles
 // below each sample, particularly where a lane wraps a steep outcrop.
-function roadBed(x,y){
+function coarseBed(x,y){
  const bracket=(u,c,s)=>{const a=u<=c?4:s;return u<=c?4*Math.floor(u/4):c+s*Math.floor((u-c)/s)}
  const sign=x<0?-1:1
  const l=sign*bracket(abs(x),224,10),r=l+sign*(abs(l)<224?4:10)
@@ -1538,6 +1680,8 @@ for(const side of [-1,1])for(let j=0;j<190;j++){
  pine(x,y,z-.7,2.3+rand()*3)
 }
 straight=false
+const slopeObjects=new Set()
+const beforeSlope=new Map([...groups].map(([k,list])=>[k,list.length]))
 straight=true
 // A short way to the ridge. Local x runs uphill towards the east.
 // Horizontal stone beds and vertical risers are shared by both views.
@@ -1548,13 +1692,7 @@ straight=true
  const half=width/2
  // Each landing stays level and straight at its doors. Smooth lateral
  // offsets make the path bend between them without twisting any tread.
- const turns=[0,2.95,-2.65,2.45,0]
- function centre(u){
-  const span=run*count
-  const f=max(0,min(3,Math.floor((u-x)/(span+landing))))
-  const t=roll(0,span,u-x-f*(span+landing))
-  return y+turns[f]+(turns[f+1]-turns[f])*t
- }
+ const centre=stairAxis
  function slab(a,b,h,e,depth,tint,offset=0){
   const l=centre(a),r=centre(b)
   box((a+b)/2,(l+r)/2+offset,h,b-a+.002,e,depth,tint)
@@ -1603,39 +1741,14 @@ straight=true
  approach(219.2,x-1.7,stepHeight(lanes[0],219.2,y)+.008,z)
  bed(x-1.7,x,z,tread[1])
  let a=x,h=z
- // The exposed ends of the terraces follow the rock below the houses.
- function masonry(cx,cy,level,depth,w,d){
-  // The downhill end of each terrace exposes the courses and timber braces.
-  const stone=[0x6e7878,0x777f7b,0x687375,0x757e7a,0x797f7b]
-  const u=cx-w/2,v=cy-d/2
-  for(let row=0;row<Math.floor(min(depth-.3,10)/.42);row++){
-   const h=level-.48-row*.42
-   for(const front of [true,false]){
-    const len=front?w:d
-    for(let j=0;j<6;j++){
-     const l=max(0,(j-row%2*.5)*len/5),r=min(len,(j+1-row%2*.5)*len/5)
-     if(r<=l)continue
-     const k=(l+r)/2,size=r-l-.018,c=stone[(3*row+j*2+Math.floor(row/2))%5]
-     box(u+(front?k:0),v+(front?0:k),h,front?size:.086,.404,front?.086:size,c)
-    }
-   }
-  }
-  box(cx,cy,level-.179,w+.36,.16,d+.35,0x87918c)
-  for(const t of [.54,d*.51,d-.54]){
-   beam([u-.045,v+t,level-1.01],[u-.51,v+t,level-.206],.116,wood)
-   box(u-.27,v+t,level-.17,.63,.127,.158,wood)
-  }
-  box(u-.474,cy,level-.092,.21,.16,d+.065,wood)
- }
- // Keep the plots square to the contour. On an inside bend a short
- // forecourt fills the setback between the door and the straight landing.
+ // Shallow courses of local stone, embedded in the prepared ground.
  function lot(b,v,h,w,d){
-  let base=h-1.4
-  for(const u of [-w/2,0,w/2])for(const q of [-d/2,0,d/2])
-   base=min(base,roadBed(b+u,v+q)-1.3)
-  box(b,v,(base+h)/2-.04,w,h-base-.08,d,0x595e59)
-  box(b,v,h-.08,w+.08,.16,d+.07,0x979f98)
-  masonry(b,v,h,h-base,w,d)
+  box(b,v,h-.433,w,.74,d,0x696a5d)
+  box(b,v,h-.068,w+.1,.136,d+.1,0x959681)
+  for(const sign of [-1,1]){
+   box(b,v+sign*d/2,h-.29,w+.016,.045,.02,0x474c46)
+   box(b+sign*w/2,v,h-.29,.02,.045,d+.016,0x474c46)
+  }
  }
  function fence(u,v,z,l){
   for(let i=0;i<=4;i++)post(u+l*i/4,v,z,.064,.68,red)
@@ -1722,12 +1835,8 @@ straight=true
   cup(b-.53,v+1.65,h+.38)
   sleeper(b+1.18,v+1.45,h+.067)
  }
- function terrace(b,level,i,side){
-  const edge=centre(b)+side*half
-  const span=3.18
-  const reach=max(...[-span,0,span].map(d=>side*(centre(b+d)-edge)+half))+.18
-  const v=edge+side*(reach+3.04)
-  lot(b,v,level,6.04,6.08)
+ function terrace({b,v,h:level,side,reach,edge,i,w,d}){
+  lot(b,v,level,w,d)
   const depth=reach+.25,mid=edge+side*(reach-.13)/2
   lotBridge(b,mid,level,depth)
   if(i===2&&side<0)teaHouse(b,v,level)
@@ -1757,13 +1866,16 @@ straight=true
    box(u,mid,h+.64,.074,.084,d,wood)
   }
  }
- terrace(x-.87,z,0,1)
- terrace(x-.87,z,0,-1)
+ for(const p of plots)if(p.i===0)terrace(p)
  for(let f=0;f<4;f++){
   const start=a,low=h
   for(let k=1;k<=count;k++){
    h=low+lift*k
    const b=start+run*k
+   for(const u of [a,(a+b)/2,b])for(const d of [-half,0,half]){
+    const gap=h-roadBed(u,centre(u)+d)
+    if(!(gap>0&&gap<.8))throw Error('East slope tread '+[f,k,gap])
+   }
    bed(a,b,h,tread[(k*7+f)%5])
    for(const side of [-1,1])stones(a,b,h,side)
    box(a-.001,centre(a),h-.084,.009,.137,width-.28,0x6b818b)
@@ -1784,10 +1896,8 @@ straight=true
   }
   const end=a+(f===3?3.3:landing)
   bed(a,end,h,tread[2])
-  const b=a+.5*landing
-  terrace(b,h,f+1,1)
+  for(const p of plots)if(p.i===f+1)terrace(p)
   if(f===2)stones(a,end,h,-1)
-  else terrace(b,h,f+1,-1)
   if(f!==1)lampPost(a+.18,h,-1)
   a=end
  }
@@ -1800,21 +1910,76 @@ straight=true
   house(b,v,level,7.68,5.95,1+j%2)
  }
  // Behind the first row of eaves, smaller courts step across the shoulder.
- for(const [u,v,n] of [[244,164,2],[255,166,2],[263,165,1],[272,165,2],
-                          [245,139,2],[253,137,1],[265,137,2],[275,137,1]]){
-  const w=6.5,d=5.1
-  let level=-Infinity,base=Infinity
-  for(const a of [-w/2,0,w/2])for(const b of [-d/2,0,d/2]){
-   const ground=roadBed(u+a,v+b)
-   level=max(level,ground+.16);base=min(base,ground-.92)
-  }
-  box(u,v,(base+level)/2,w,level-base,d,0x797a72)
-  house(u,v,level,w-.64,d-.54,n)
+ for(const {b,v,h,w,d,n} of courts){
+  lot(b,v,h,w,d)
+  house(b,v,h,w-.64,d-.54,n)
  }
- for(const [a,b,r] of [[238,142,2.73],[263,144.8,1.28],[278,142,1.48],[281,158,3.26]]){
-  crown(a,b,roadBed(a,b)-.28,r,false)
- }
+
 }
+
+for(const [k,items] of groups)for(let j=beforeSlope.get(k)||0;j<items.length;j++){
+ const u=items[j][0].elements[12]
+ if(u<281)slopeObjects.add(items[j])
+}
+// Outcrops and vegetation have their own seed. Re-use their roots in the
+// unbuilt view; re-sample the height after the shallow cuts are made.
+const rawObjects=new Set()
+function growSlope(field,wild){
+ const offset=new Map([...groups].map(([k,list])=>[k,list.length]))
+ let seed=36187
+ const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ function room(x,y){
+  let r=(abs(y-stairAxis(x))-ridge.width/2)/1.63
+  for(const p of occupied)r=min(r,gapToPlot(x,y,p))
+  for(const p of plots)if((y-p.edge)*p.side>0&&(y-p.edge)*p.side<p.reach)r=min(r,abs(x-p.b)-.84)
+  return wild?3:r
+ }
+ const at=(x,y)=>sampleSlope(x,y,field)
+ // Expose the bedding in irregular groups where thin soil breaks away.
+ for(let j=0;j<540;j++){
+  const x=235+48*noise(),y=128+48*noise()
+  const z=at(x,y),space=room(x,y)
+  const gradient=hypot(at(x+.48,y)-at(x-.48,y),at(x,y+.48)-at(x,y-.48))
+  const size=min(1.75,.46+.49*gradient,space*.75)
+  if(size<.19||gradient<.83||cos(y*.72+.17*x)+sin(1.3*x-.3*y)<-.4)continue
+  for(let i=0;i<3;i++){
+   const r=size*(1-.21*i)
+   put('leaf',x-.12*i*r,y+.08*i*r,z+(.2-.39*i)*size,.84*r,r*(.51+.26*noise()),1.03*r,
+    [0x626964,0x737568,0x525957][(i+j)%3],.24*noise(),-.17,.34+.42*noise())
+  }
+ }
+ // Broken moss, clumps of grass and low bushes at fissures.
+ for(let i=0;i<1200;i++){
+  const x=235+48*noise(),y=127+50*noise()
+  if(cos(y*1.13-x*.32)+sin(.71*x+.85*y)<-.3)continue
+  const r=min(.19+noise()**2*.69,room(x,y)*.63)
+  if(r<.12)continue
+  const z=at(x,y),a=2*PI*noise()
+  for(let j=0;j<3;j++){
+   const d=a+j*2.12
+   put('leaf',x+.34*r*cos(d),y+.37*r*sin(d),z+(.19+j*.16)*r,
+    r*.68,r*.58,r*.59,[0x295444,0x507039,i%3?0x73903d:0xb1ac50][j],a)
+  }
+ }
+ for(const [x,y,r] of [[237,144,2.3],[238,158,1.6],[245.7,161.2,1.08],
+  [247,143.0,1.06],[249,169,2.4],[249.5,132,1.67],[254.8,159,1.21],
+  [255.1,144.5,1.04],[258.4,166.3,1.72],[261,137,1.63],[264.8,145.8,1.98],
+  [266.5,147.6,1.52],[269.1,143.5,1.21],[270.2,159.6,1.05],
+  [269.7,171,2.26],[281,146,1.5],[279.6,163,2.29],[278,132.3,2.44]]){
+  const z=at(x,y)-.33
+  beam([x,y,z],[x-r*.46,y,z+2.49*r],.16*r,0x504135)
+  for(let j=0;j<6;j++){
+   const t=j*2.4,u=x+r*(.64*cos(t)-.42),v=y+r*.71*sin(t),h=z+r*(1.53+.23*j)
+   beam([x-.23*r,y,z+r*1.18],[u,v,h],r*.079,0x44332a)
+   put('leaf',u,v,h,r*(.81+.15*noise()),r*.58,r*.85,
+    [0x183d38,0x275449,0x37634a,0x487544,0x678840,0x9ca553][j],t)
+  }
+ }
+ const items=wild?rawObjects:slopeObjects
+ for(const [k,list] of groups)for(let j=offset.get(k)||0;j<list.length;j++)items.add(list[j])
+}
+growSlope(bare,true)
+growSlope(settled,false)
 
 straight=false
 const spark=[]
@@ -1847,7 +2012,7 @@ for(const [key,items] of groups){
   const scale=entry[0].getMaxScaleOnAxis()
   const thin=key==='box'&&Math.abs(entry[0].determinant())<.22&&scale<5
   const small=thin||['ball','ear','ring','round'].includes(key)||key==='box'&&scale<1.52
-  const k=(small?'fine':'main')+Math.floor(e[12]/116)+','+Math.floor(e[14]/116)
+  const k=(small?'fine':'main')+Math.floor(e[12]/116)+','+Math.floor(e[14]/116)+(slopeObjects.has(entry)?'/slope':rawObjects.has(entry)?'/raw':'')
   if(!tiles.has(k))tiles.set(k,[])
   tiles.get(k).push(entry)
  }
@@ -1859,6 +2024,7 @@ for(const [key,items] of groups){
   mesh.receiveShadow=true
   mesh.computeBoundingSphere()
   mesh.boundingSphere.radius+=1
+  mesh.userData.east=k.endsWith('/slope');mesh.userData.raw=k.endsWith('/raw')
   mesh.userData.fine=k.startsWith('fine');districts.push(mesh)
   scene.add(mesh)
  }
@@ -2053,9 +2219,11 @@ function draw(){
   water.material.uniforms.plan.value=overview?1:0
   scene.fog.density=overview?.00026:T.MathUtils.lerp(night?.00108:.00078,.019,nearFog)
   fallRange.value=overview?1700:current===22?970:790
+  rawSlope.visible=current===44
+  builtSlope.visible=!rawSlope.visible
   for(const mesh of districts){
    const b=mesh.boundingSphere
-   mesh.visible=cam.position.distanceTo(b.center)<(mesh.userData.fine?94:range)+b.radius
+   mesh.visible=!(rawSlope.visible?mesh.userData.east:mesh.userData.raw)&&cam.position.distanceTo(b.center)<(mesh.userData.fine?94:range)+b.radius
   }
   renderer.render(scene,cam)
   const used=[]
@@ -2067,7 +2235,7 @@ function draw(){
  })
 }
 function time(dark){
- night=dark;halos.visible=dark
+ night=dark;halos.visible=dark&&current!==44
  $('#time').textContent=night?'看白昼':'看夜色'
  atmosphere(dark)
  scene.fog=new T.FogExp2(dark?0x293f68:0xbad8e3,.00126)
@@ -2084,7 +2252,11 @@ function time(dark){
  }else glow.color.set(0xffa053)
  draw()
 }
-function look(i,keep=false){
+function look(i,keep=false,match=false){
+ const compare=$('#compare')
+ compare.hidden=i!==39&&i!==44
+ compare.textContent=i===39?'看原坡':'看石巷'
+ compare.onclick=()=>look(i===39?44:39,true,true)
  current=i
  const p=places[i],mobile=innerWidth/innerHeight
  let eye,aim,fov
@@ -2104,11 +2276,12 @@ function look(i,keep=false){
  buttons.forEach((b,j)=>b.classList.toggle('on',j===i))
  $('#map').classList.toggle('on',i===-1);$('#top').classList.toggle('on',i===-2)
  $('#pins').hidden=!!p
+ if(match){eye.copy(cam.position);aim.copy(control.target)}
  cam.position.copy(eye);control.target.copy(aim)
  cam.fov=i===-2?min(115,max(69,2*Math.atan(.88/mobile)*180/PI)):fov+max(0,1.18-mobile)*(p?29:47)
  cam.updateProjectionMatrix();control.update()
- const close=eye.distanceTo(aim)<24&&i!==26,r=close?(i===30||i>=37?29:10):324
- sun.shadow.bias=close?-.000036:-.00088;sun.shadow.normalBias=close?.014:.21
+ const close=(eye.distanceTo(aim)<24&&i!==26)||i===39||i===44,r=close?(i===39||i===44?52:i===30||i>=37?29:10):324
+ sun.shadow.bias=r===52?-.00016:close?-.000036:-.00088;sun.shadow.normalBias=r===52?.065:close?.014:.21
  sun.target.position.copy(aim);sun.position.copy(aim).add(new V(-155,250,160))
  Object.assign(sun.shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:740})
  sun.shadow.camera.updateProjectionMatrix()
