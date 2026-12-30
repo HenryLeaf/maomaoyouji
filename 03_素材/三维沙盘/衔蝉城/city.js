@@ -289,7 +289,7 @@ straight=true
 // apron runs almost level to the river, then stops at a low stone quay.
 
 const roll=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
-const ridge={x:243.9,y:151.5,z:16.2,run:.157,lift:.18,count:40,landing:1.55,width:2.61}
+const ridge={x:239.5,y:151.5,z:16.2,lift:.18,width:2.32}
 function hillside(x,y){
  const u=abs(x), foot=apron(y)
  if(y<0)return foot
@@ -355,7 +355,7 @@ for(let i=-215;i<215;i++){
 }
 // East face. The outermost row matches the surrounding coarse triangles.
 // The underlying ridge and the small excavations use separate height fields.
-const east={west:234,south:126,east:284,north:178,scale:4}
+const east={west:234,south:122,east:284,north:182,scale:4}
 const across=(east.east-east.west)*east.scale+1,rows=(east.north-east.south)*east.scale+1
 const bare=new Float32Array(across*rows),settled=new Float32Array(bare.length)
 const mix=(a,b,t)=>a+(b-a)*t
@@ -422,27 +422,135 @@ function slopeMesh(field){
 const rawSlope=slopeMesh(bare)
 // Site the lane and its doorways once. The mesh, porch sills and bridge
 // ends use these same coordinates. Only the immediate footprints get cut.
-const turns=[0,2.95,-2.65,2.45,0],flight=ridge.run*ridge.count
-function stairAxis(u){
- const f=clampFlight(u)
- return ridge.y+mix(turns[f],turns[f+1],roll(0,flight,u-ridge.x-f*(flight+ridge.landing)))
+// Switchbacks follow the hillside in plan. Each knot gives east, north,
+// tangent and cumulative riser count. A straight landing sits at each apex.
+const knots=[
+ [239.5,151.5,4.5,0,0],[242.85,155.1,-.36,5,12],[241.22,161.1,.5,7,16],
+ [247.55,167.4,8,0,36],[249.65,167.4,8,0,36],
+ [254.1,161,-.45,-8,55],[253.25,151.8,0,-9,58],[253.68,141.6,.86,-8,61],
+ [258,135.6,7,0,80],[260.1,135.6,7,0,80],
+ [264.5,141.45,-.48,8,100],[263.77,151.2,.24,9,104],[263.7,159.6,.25,7,107],
+ [269.23,165.45,7,0,128],[271.33,165.45,7,0,128],
+ [275.68,160.16,-.7,-7,146],[275.13,155.4,.14,-6,149],[278.8,151.5,5,0,160]
+]
+const trail=[]
+function trace(k,l){
+ const [x,y,u,v,n]=k,[X,Y,U,V,N]=l
+ const flat=N===n,du=flat?X-x:u,dv=flat?Y-y:v,eu=flat?X-x:U,ev=flat?Y-y:V
+ function at(t){
+  const s=1-t,f=t*t*(3-2*t)
+  return [mix(x,X,f)+s*t*(du*s-eu*t),mix(y,Y,f)+s*t*(dv*s-ev*t)]
+ }
+ // Use arc length so the turns retain a usable inside tread.
+ const path=[{p:at(0),len:0}]
+ for(let j=1;j<=100;j++){
+  const p=at(j/100),a=path[j-1]
+  path.push({p,len:a.len+hypot(p[0]-a.p[0],p[1]-a.p[1])})
+ }
+ const length=path[100].len,count=N-n
+ const cuts=[0]
+ for(let j=1;j<=count;j++){
+  const t=j/count
+  cuts.push(length*(t-(count>8?.051:0)*sin(2*PI*t)))
+ }
+ if(flat)cuts.push(length)
+ let p=1
+ for(let i=0;i<cuts.length-1;i++){
+  const seg=cuts[i+1]-cuts[i],pieces=Math.ceil(seg/.54)
+  for(let j=0;j<pieces;j++){
+   const s=cuts[i]+seg*j/pieces
+   while(path[p].len<s)p++
+   const a=path[p-1],b=path[p],t=(p-1+(s-a.len)/(b.len-a.len))/100
+   const [x,y]=at(t),A=at(t-.001),B=at(t+.001)
+   const dx=B[0]-A[0],dy=B[1]-A[1],d=hypot(dx,dy)
+   const step=flat?n:n+i+1
+   trail.push({x,y,nx:-dy/d,ny:dx/d,h:ridge.z+step*ridge.lift,step})
+  }
+ }
 }
-function clampFlight(u){
- return max(0,min(3,Math.floor((u-ridge.x)/(flight+ridge.landing))))
+for(let i=1;i<knots.length;i++)trace(knots[i-1],knots[i])
+const summit=ridge.z+160*ridge.lift
+trail.push({x:278.8,y:151.5,nx:0,ny:1,h:summit,step:160})
+// Bucket by position, since a single north-south line may meet this
+// street more than once. The returns are separated by whole courtyards.
+const trackGrid=new Map()
+for(let i=0;i<trail.length-1;i++){
+ const a=trail[i],b=trail[i+1],dx=b.x-a.x,dy=b.y-a.y
+ const seg={a,dx,dy,len2:dx*dx+dy*dy}
+ for(let u=Math.floor(a.x/4)-1;u<=Math.floor(a.x/4)+1;u++)
+  for(let v=Math.floor(a.y/4)-1;v<=Math.floor(a.y/4)+1;v++){
+   const k=u*100+v
+   if(!trackGrid.has(k))trackGrid.set(k,[])
+   trackGrid.get(k).push(seg)
+  }
 }
-const plots=[]
-for(let i=0;i<5;i++)for(const side of [1,-1]){
- if(i===3&&side===-1)continue
- const b=i?ridge.x+i*(flight+ridge.landing)-ridge.landing/2:ridge.x-.87
- const edge=stairAxis(b)+side*ridge.width/2
- const room=max(...[-3.18,0,3.18].map(d=>side*(stairAxis(b+d)-stairAxis(b))))
- const reach=room+(room>.3?.94:.51)
- const v=edge+side*(reach+3.04)
- plots.push({b,v,h:ridge.z+i*ridge.lift*ridge.count,i,side,reach,edge,w:6.04,d:6.08})
+function nearestStreet(x,y){
+ let dist=Infinity,h=0
+ for(const {a,dx,dy,len2} of trackGrid.get(Math.floor(x/4)*100+Math.floor(y/4))||[]){
+  const t=clamp(((x-a.x)*dx+(y-a.y)*dy)/len2)
+  const d=(x-a.x-t*dx)**2+(y-a.y-t*dy)**2
+  if(d<dist){dist=d;h=a.h}
+ }
+ return {dist:Math.sqrt(dist)-ridge.width/2,h}
 }
-const courts=[[244,165.7,2],[254,167.7,2],[263,167.3,1],[272,166,2],
- [245,139,2],[253,137,1],[265,137,2],[275,137,1]].map(([b,v,n])=>
- ({b,v,n,w:6.5,d:5.1,h:sampleSlope(b,v,bare)+.24}))
+// In each return, the houses between the two arms face small side lanes.
+// The tea room opens north, directly onto the lowest southern turn.
+const plots=[[248.6,167.4,36,1,1],[259.05,135.6,80,2,-1],
+ [270.28,165.45,128,3,1],[279,151.5,160,4,-1]].map(([b,q,n,i,side])=>{
+ const edge=q+side*ridge.width/2,reach=.58
+ return {b,v:edge+side*(reach+3.04),h:ridge.z+n*ridge.lift,i,side,reach,edge,w:6.04,d:6.08}
+})
+const courts=[
+ [238.9,145.8,1],[239,171.2,2],[243.6,139.6,2],
+ [248.15,146,1],[248.22,153.18,2],[247.36,161.1,1],
+ [258.85,142.22,1],[258.81,150.25,2],[258.83,157.48,1],[257.69,168.52,2],
+ [269.57,143.2,2],[269.23,150.6,1],[270.23,158.5,1],
+ [280.46,157.6,1],[279.5,166.2,2]
+].map(([b,v,n])=>({b,v,n,w:v===157.48?4.92:5.62,d:5.18,h:sampleSlope(b,v,bare)+.26}))
+// The landings of three narrow cross lanes also form the thresholds of
+// pairs of neighbours. Intersect the actual inside curb at each end.
+function crossing(v,near,sign){
+ for(let i=0;i<trail.length-1;i++){
+  const a=trail[i],b=trail[i+1]
+  if(abs(a.x-near)>3)continue
+  const d=ridge.width/2*sign
+  const ya=a.y+d*a.ny,yb=b.y+d*b.ny
+  if((v-ya)*(v-yb)>0||ya===yb)continue
+  return {x:mix(a.x+d*a.nx,b.x+d*b.nx,(v-ya)/(yb-ya)),step:a.step}
+ }
+ throw Error('Missing stair junction '+v)
+}
+const alleys=[[157.1,242,254,-1,4,5],[146.22,253,264,1,6,7],[154.55,264,275,-1,11,12]]
+ .map(([v,u,w,sign,left,right])=>{
+  const a=crossing(v,u,sign),b=crossing(v,w,sign)
+  const mid=(a.x+b.x)/2,c=Math.round((a.step+b.step)/2)
+  const h=ridge.z+c*ridge.lift
+  courts[left].h=h;courts[right].h=h
+  const steps=[]
+  function run(x0,x1,n0,n1){
+   for(let k=0;k<n1-n0;k++)steps.push({
+    x:mix(x0,x1,k/(n1-n0)),end:mix(x0,x1,(k+1)/(n1-n0)),h:ridge.z+(n0+k+1)*ridge.lift
+   })
+  }
+  const start=a.x+.24,end=b.x-.24
+  steps.push({x:a.x-.22,end:start,h:ridge.z+a.step*ridge.lift})
+  run(start,mid-.65,a.step,c)
+  steps.push({x:mid-.65,end:mid+.65,h,landing:true})
+  run(mid+.65,end,c,b.step)
+  steps.push({x:end,end:b.x+.22,h:ridge.z+b.step*ridge.lift})
+  const halfWidth=.63
+  const south=courts[left],north=courts[right]
+  return {v,a,b,steps,mid,h,halfWidth,y0:south.v+south.d/2,y1:north.v-north.d/2}
+ })
+function alleyBed(x,y,z){
+ for(const l of alleys){
+  if(abs(y-l.v)>2.15||x<l.a.x||x>l.b.x)continue
+  if(abs(x-l.mid)<.91&&y>=l.y0&&y<=l.y1)z=l.h-.33
+  const t=l.steps.find(p=>p.end>=x)
+  z=mix(z,t.h-.36,1-roll(l.halfWidth+.21,1.19,abs(y-l.v)))
+ }
+ return z
+}
 function gapToPlot(x,y,p){
  return hypot(max(0,abs(x-p.b)-p.w/2),max(0,abs(y-p.v)-p.d/2))
 }
@@ -461,13 +569,10 @@ function cutFace(x,y,h){
   weight+=w
  }
  let z=(sum+h*.17)/(.17+weight)
- const dist=abs(y-stairAxis(x))-ridge.width/2
- const f=clampFlight(x),t=clamp((x-ridge.x-f*(flight+ridge.landing))/flight)
- const ramp=ridge.z+(f+t)*ridge.lift*ridge.count
- const beside=roll(ridge.x-6,ridge.x-1.7,x)*(1-roll(277,282,x))
- // Soil follows the risers. A slit of exposed rock remains at the curb.
- const verge=1-roll(.18,1.48+.22*sin(x*1.32),dist)
- z=mix(z,ramp-.25+.08*sin(y*2.2),verge*beside)
+ const near=nearestStreet(x,y)
+ const verge=1-roll(.22,1.58,near.dist)
+ if(verge>0)z=mix(z,near.h-.37,verge)
+ z=alleyBed(x,y,z)
  // Keep the ground beneath every outer sill within the footing depth.
  for(const p of occupied){
   const r=gapToPlot(x,y,p)
@@ -482,7 +587,7 @@ function cutFace(x,y,h){
   if(along>=-.25&&along<=p.reach+.3)
    z=min(z,p.h-.24+.045*cos(y*2))
  }
- return mix(h,z,roll(0,2.65,min(x-east.west,east.east-x,y-east.south,east.north-y)))
+ return mix(h,z,roll(0,.54,min(x-east.west,east.east-x,y-east.south,east.north-y)))
 }
 for(let j=0;j<rows;j++)for(let i=0;i<across;i++){
  const k=j*across+i
@@ -1683,35 +1788,19 @@ straight=false
 const slopeObjects=new Set()
 const beforeSlope=new Map([...groups].map(([k,list])=>[k,list.length]))
 straight=true
-// A short way to the ridge. Local x runs uphill towards the east.
-// Horizontal stone beds and vertical risers are shared by both views.
+let stairSurface
 {
- const {x,y,z,run,lift,count,landing,width}=ridge
+ const {x,y,z,width}=ridge
  const cornice=0xa2aca7,granite=0x647379
  const tread=[0x8198a2,0x7c949b,0x7d909a,0x879fa4,0x74878e]
  const half=width/2
- // Each landing stays level and straight at its doors. Smooth lateral
- // offsets make the path bend between them without twisting any tread.
- const centre=stairAxis
- function slab(a,b,h,e,depth,tint,offset=0){
-  const l=centre(a),r=centre(b)
-  box((a+b)/2,(l+r)/2+offset,h,b-a+.002,e,depth,tint)
-  // In Three coordinates, the north component is -Z. Matching edges
-  // share the exact same cross-section even at the sharpest turn.
-  groups.get('box').at(-1)[0].elements[2]=l-r
- }
  function bed(a,b,h,tint){
-  const foot=min(h,...[a,b].flatMap(u=>[-half,0,half].map(d=>roadBed(u,centre(u)+d))))-1.1
-  slab(a,b,(foot+h)/2-.045,h-foot-.09,width,granite)
-  slab(a,b,h-.046,.092,width+.046,tint)
+  const foot=min(h,...[a,b].flatMap(u=>[-half,0,half].map(d=>roadBed(u,y+d))))-1.1
+  box((a+b)/2,y,(foot+h)/2-.045,b-a+.003,h-foot-.09,width,granite)
+  box((a+b)/2,y,h-.046,b-a+.004,.092,width+.046,tint)
  }
- function stones(a,b,h,side){
-  const d=side*(half-.075)
-  slab(a,b,h+.078,.156,.19,0x647278,d)
-  slab(a,b,h+.165,.04,.205,cornice,d)
- }
- function lampPost(a,h,side){
-  const v=centre(a)+side*(half+.17)
+ function lampPost(a,h,side,edge){
+  const v=edge+side*.17
   box(a,v,h-.37,.36,1.46,.44,granite)
   post(a,v,h+.22,.064,1.68,wood)
   beam([a,v,h+1.83],[a,v-side*.58,h+1.83],.076,wood)
@@ -1740,7 +1829,6 @@ straight=true
  }
  approach(219.2,x-1.7,stepHeight(lanes[0],219.2,y)+.008,z)
  bed(x-1.7,x,z,tread[1])
- let a=x,h=z
  // Shallow courses of local stone, embedded in the prepared ground.
  function lot(b,v,h,w,d){
   box(b,v,h-.433,w,.74,d,0x696a5d)
@@ -1866,44 +1954,85 @@ straight=true
    box(u,mid,h+.64,.074,.084,d,wood)
   }
  }
- for(const p of plots)if(p.i===0)terrace(p)
- for(let f=0;f<4;f++){
-  const start=a,low=h
-  for(let k=1;k<=count;k++){
-   h=low+lift*k
-   const b=start+run*k
-   for(const u of [a,(a+b)/2,b])for(const d of [-half,0,half]){
-    const gap=h-roadBed(u,centre(u)+d)
-    if(!(gap>0&&gap<.8))throw Error('East slope tread '+[f,k,gap])
-   }
-   bed(a,b,h,tread[(k*7+f)%5])
-   for(const side of [-1,1])stones(a,b,h,side)
-   box(a-.001,centre(a),h-.084,.009,.137,width-.28,0x6b818b)
-   slab(a,b,h+.001,.003,.011,0x535f64,((k%3)-1)*.42)
-   a=b
+ // Build horizontal trapezoids between consecutive road normals.
+ // The same cross-section terminates a tread and starts the next riser.
+ const pts=[],tones=[]
+ function pane(a,b,c,d,tint){
+  const col=new T.Color(tint)
+  for(const v of [a,b,c,a,c,d]){
+   pts.push(v[0],v[2],-v[1]);tones.push(col.r,col.g,col.b)
   }
-  for(const side of [-1,1]){
-   const d=side*(half-.075)
-   const rail=k=>{
-    const u=start+k*run
-    return [u,centre(u)+d,low+k*lift+.748]
-   }
-   for(let k=0;k<=count;k+=4){
-    const [u,v,t]=rail(k)
-    if(k%8===0)box(u,v,t-.296,.108,.652,.115,0x51443a)
-    if(k)beam(rail(k-4),rail(k),.093,0x735035)
-   }
-  }
-  const end=a+(f===3?3.3:landing)
-  bed(a,end,h,tread[2])
-  for(const p of plots)if(p.i===f+1)terrace(p)
-  if(f===2)stones(a,end,h,-1)
-  if(f!==1)lampPost(a+.18,h,-1)
-  a=end
  }
- approach(a,357.6,h,stepHeight(lanes[3],357.6,y)+.008)
+ const xyz=(a,q,z)=>[a.x+a.nx*q,a.y+a.ny*q,z]
+ function curb(a,b,l,r,z,base,cap,side){
+  const A=xyz(a,l,z),B=xyz(b,l,z),C=xyz(b,r,z),D=xyz(a,r,z)
+  const E=xyz(a,l,base),F=xyz(b,l,base),G=xyz(b,r,base),H=xyz(a,r,base)
+  pane(A,B,C,D,cap)
+  pane(E,F,B,A,side);pane(F,G,C,B,side);pane(G,H,D,C,side);pane(H,E,A,D,side)
+ }
+ let lastPost=-3,distance=0
+ for(let j=0;j<trail.length-1;j++){
+  const a=trail[j],b=trail[j+1],z=a.h,len=hypot(a.x-b.x,a.y-b.y)
+  const step=j===0||a.step!==trail[j-1].step
+  for(const d of [-half,0,half]){
+   const A=xyz(a,d,z),B=xyz(b,d,z)
+   if((B[0]-A[0])*(b.x-a.x)+(B[1]-A[1])*(b.y-a.y)<=0)throw Error('Folded tread '+j)
+   for(const t of [0,.5,1]){
+    const gap=z-roadBed(mix(A[0],B[0],t),mix(A[1],B[1],t))
+    if(!(gap>.01&&gap<.85))throw Error('Turn clearance '+[j,d,t,gap])
+   }
+  }
+  const split=((a.step%3)-1)*.32
+  curb(a,b,-half,split,z,z-.88,tread[(a.step*3)%5],granite)
+  curb(a,b,split,half,z,z-.88,tread[(a.step*3+1)%5],granite)
+  const postHere=distance-lastPost>1.38||j===0
+  for(const s of [-1,1]){
+   const q=s*(half-.085),mid=(a.x+b.x)/2
+   const door=plots.some(p=>p.side===s&&abs(mid-p.b)<1.02&&abs(a.y-p.edge)<1.65)
+   const sideX=a.x+q*a.nx,sideY=a.y+q*a.ny
+   const junction=alleys.some(l=>abs(sideY-l.v)<l.halfWidth+.28&&min(abs(sideX-l.a.x),abs(sideX-l.b.x))<.52)
+   if(door||junction)continue
+   curb(a,b,q-.093,q+.093,z+.145,z-.07,cornice,granite)
+   const rail=(p,k)=>xyz(p,q,k+.696)
+   const base=step&&j?trail[j-1].h:z
+   beam(rail(a,base),rail(b,z),.084,0x70472c)
+   if(postHere||j===trail.length-2){
+    const [u,v]=xyz(a,q,z)
+    box(u,v,(z+base)/2+.374,.119,.67,.119,wood)
+   }
+  }
+  if(postHere)lastPost=distance
+  distance+=len
+ }
+ const g=geo(pts)
+ g.setAttribute('color',new T.Float32BufferAttribute(tones,3))
+ stairSurface=new T.Mesh(g,stones)
+ stairSurface.castShadow=stairSurface.receiveShadow=true
+ scene.add(stairSurface)
+ for(const p of plots){
+  terrace(p)
+  if(p.i!==2)lampPost(p.b-1.36,p.h,p.side,p.edge)
+ }
+ for(const l of alleys){
+  for(const t of l.steps){
+   const w=t.end-t.x,u=(t.x+t.end)/2
+   for(const x of [t.x,u,t.end]){
+    for(const y of t.landing?[l.y0,l.v,l.y1]:[l.v-l.halfWidth,l.v,l.v+l.halfWidth]){
+     const gap=t.h-roadBed(x,y)
+     if(!(gap>.01&&gap<.85))throw Error('Side stair clearance '+[x,y,gap])
+    }
+   }
+   const v=t.landing?(l.y0+l.y1)/2:l.v,d=t.landing?l.y1-l.y0:2*l.halfWidth
+   box(u,v,t.h-.46,w+.003,.78,d,granite)
+   box(u,v,t.h-.054,w+.005,.108,d,tread[2])
+   if(!t.landing)for(const sign of [-1,1])
+    box(u,l.v+sign*(l.halfWidth-.045),t.h+.05,w+.001,.11,.095,cornice)
+  }
+ }
+ bed(278.8,280.4,summit,tread[0])
+ approach(280.4,357.6,summit,stepHeight(lanes[3],357.6,y)+.008)
  for(let j=0;j<6;j++){
-  const b=286+j*11.2,v=y+(j%3===1?-1:1)*5.62
+  const b=289+j*11.2,v=y+(j%3===1?-1:1)*5.62
   const level=roadBed(b,v)+.59
   const base=min(level,roadBed(b-4,v),roadBed(b+4,v))-2
   box(b,v,(level+base)/2,8.18,level-base,8.44,0x696658)
@@ -1919,7 +2048,7 @@ straight=true
 
 for(const [k,items] of groups)for(let j=beforeSlope.get(k)||0;j<items.length;j++){
  const u=items[j][0].elements[12]
- if(u<281)slopeObjects.add(items[j])
+ if(u<284.4)slopeObjects.add(items[j])
 }
 // Outcrops and vegetation have their own seed. Re-use their roots in the
 // unbuilt view; re-sample the height after the shallow cuts are made.
@@ -1929,9 +2058,10 @@ function growSlope(field,wild){
  let seed=36187
  const noise=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  function room(x,y){
-  let r=(abs(y-stairAxis(x))-ridge.width/2)/1.63
+  let r=nearestStreet(x,y).dist
   for(const p of occupied)r=min(r,gapToPlot(x,y,p))
   for(const p of plots)if((y-p.edge)*p.side>0&&(y-p.edge)*p.side<p.reach)r=min(r,abs(x-p.b)-.84)
+  for(const l of alleys)if(x>l.a.x-1&&x<l.b.x+1)r=min(r,abs(y-l.v)-(abs(x-l.mid)<1.24?2:l.halfWidth))
   return wild?3:r
  }
  const at=(x,y)=>sampleSlope(x,y,field)
@@ -1961,11 +2091,9 @@ function growSlope(field,wild){
     r*.68,r*.58,r*.59,[0x295444,0x507039,i%3?0x73903d:0xb1ac50][j],a)
   }
  }
- for(const [x,y,r] of [[237,144,2.3],[238,158,1.6],[245.7,161.2,1.08],
-  [247,143.0,1.06],[249,169,2.4],[249.5,132,1.67],[254.8,159,1.21],
-  [255.1,144.5,1.04],[258.4,166.3,1.72],[261,137,1.63],[264.8,145.8,1.98],
-  [266.5,147.6,1.52],[269.1,143.5,1.21],[270.2,159.6,1.05],
-  [269.7,171,2.26],[281,146,1.5],[279.6,163,2.29],[278,132.3,2.44]]){
+ for(const [x,y,r] of [[236.68,155.9,1.35],[243,171,1.38],[252.76,172,1.72],
+  [248,136,1.86],[243,132.5,2.54],[265,131.5,1.86],[268,136.2,1.92],
+  [265,169,2.1],[279,139.2,2.28],[274.6,174.3,2.62]]){
   const z=at(x,y)-.33
   beam([x,y,z],[x-r*.46,y,z+2.49*r],.16*r,0x504135)
   for(let j=0;j<6;j++){
@@ -2099,7 +2227,7 @@ function sunlight(shader){
  // A break in the clouds reaches the eastern slope. Project it along
  // the same sunlight vector onto walls, trees and the steps below.
  vec2 gap=wp.xz+vec2(.62,-.64)*(wp.y-31.)-vec2(260.,-151.);
- float opening=.52+.16*sin(gap.x*.48+gap.y*.35)-2.*smoothstep(.68,1.3,length(gap*vec2(.034,.055)));
+ float opening=.52+.16*sin(gap.x*.48+gap.y*.35)-2.*smoothstep(.68,1.3,length(gap*vec2(.032,.037)));
  float ray=smoothstep(-.32,.58,max(field,opening));
  #ifdef USE_INSTANCING
  // Vary the broad courses of grey masonry, leaving wood and cloth alone.
@@ -2220,7 +2348,7 @@ function draw(){
   scene.fog.density=overview?.00026:T.MathUtils.lerp(night?.00108:.00078,.019,nearFog)
   fallRange.value=overview?1700:current===22?970:790
   rawSlope.visible=current===44
-  builtSlope.visible=!rawSlope.visible
+  stairSurface.visible=builtSlope.visible=!rawSlope.visible
   for(const mesh of districts){
    const b=mesh.boundingSphere
    mesh.visible=!(rawSlope.visible?mesh.userData.east:mesh.userData.raw)&&cam.position.distanceTo(b.center)<(mesh.userData.fine?94:range)+b.radius
@@ -2247,8 +2375,8 @@ function time(dark){
  glow.intensity=dark?9:0;glow.position.copy(control.target).add(new V(0,1.65,1.5))
  if(current===40){
   glow.color.set(dark?0xffad5e:0xffebc8)
-  glow.position.copy(point(258.5,148.09,32.14))
-  glow.intensity=dark?11:5
+  glow.position.copy(point(258.75,134.13,32.14))
+  glow.intensity=dark?11:12
  }else glow.color.set(0xffa053)
  draw()
 }
@@ -2280,7 +2408,7 @@ function look(i,keep=false,match=false){
  cam.position.copy(eye);control.target.copy(aim)
  cam.fov=i===-2?min(115,max(69,2*Math.atan(.88/mobile)*180/PI)):fov+max(0,1.18-mobile)*(p?29:47)
  cam.updateProjectionMatrix();control.update()
- const close=(eye.distanceTo(aim)<24&&i!==26)||i===39||i===44,r=close?(i===39||i===44?52:i===30||i>=37?29:10):324
+ const close=(eye.distanceTo(aim)<24&&i!==26)||i===39||i===44||i===45,r=close?(i===39||i===44||i===45?52:i===30||i>=37?29:10):324
  sun.shadow.bias=r===52?-.00016:close?-.000036:-.00088;sun.shadow.normalBias=r===52?.065:close?.014:.21
  sun.target.position.copy(aim);sun.position.copy(aim).add(new V(-155,250,160))
  Object.assign(sun.shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:740})
