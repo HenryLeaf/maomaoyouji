@@ -18,10 +18,29 @@ body{font-size:13px}button,footer button{padding:9px 8px}nav{top:12px;right:9px}
 #clear{top:59px;right:9px;bottom:auto}aside{max-height:61%}}
 @media(max-width:385px){nav button{font-size:11px;padding:9px 6px}header small{display:none}}
 @media(max-height:480px){article{max-width:212px;padding:8px 13px;bottom:58px}footer{bottom:6px}aside{bottom:54px;max-height:55%}article p{font-size:11px}h2{font-size:16px}header small{display:none}}
+body:not(.clean):after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;background:linear-gradient(#0b112843,transparent 20%,transparent 65%,#10162a78)}
+header,article,nav,aside,footer,#clear{z-index:2}
+aside{z-index:3;scrollbar-width:thin;scrollbar-color:#e4c79c66 #12202c}
+article{background:none;border:0;box-shadow:none;pointer-events:none;text-shadow:0 2px 9px #081326,0 1px 4px #0a152c;bottom:24px;left:30px;padding:0;max-width:min(30%,331px)}
+article small{color:#ffdfa9;font-size:12px}
+header small{border-left:3px solid #e8ba83;padding-left:9px} header{left:30px}
+h1{font-size:35px}h2{font-size:27px;letter-spacing:.17em}
+nav,aside,footer,#clear{border-color:#e8d5ad66;background:#15202ed9;backdrop-filter:blur(10px)}
+button:focus-visible{outline:2px solid #deb479;outline-offset:-3px}
+button:hover,button.on,button[aria-pressed=true]{background:#9a643d96;color:#ffe7bb}
+footer,#clear{bottom:24px}nav{right:26px}#clear{right:26px}
+#back,#next{font-size:24px;line-height:20px;vertical-align:middle}
+#menu{letter-spacing:.08em;color:#ffe0ac}
+@media(max-width:1070px){article{left:22px;bottom:86px;max-width:310px}header{left:22px}}
+@media(max-width:710px){article{bottom:73px;left:17px;max-width:82%}article small{font-size:11px}h2{font-size:21px}header{left:15px}h1{font-size:23px}#clear{top:59px;bottom:auto}#clear,nav{right:12px}footer{bottom:16px}#menu{letter-spacing:0}}
+@media(max-height:480px){article{bottom:60px;left:16px}footer{bottom:7px}#clear{top:57px;right:12px;bottom:auto}h2{font-size:17px}}
+@media(max-width:340px){h1{font-size:18px}footer button{padding:9px 6px}}
+
+
 </style>
-<header><small>猫猫游记　北疆</small><h1>猫冬城</h1></header>
+<header><small>猫猫游记　／　北疆</small><h1>猫冬城</h1></header>
 <nav><span id="light"><button>晴昼</button><button>斜阳</button><button>月夜</button></span><button id="season">看雪化后</button></nav>
 <article><small id="where"></small><h2 id="title"></h2><p id="desc"></p></article>
-<footer><button id="all">全城</button><button id="back" aria-label="上一景">‹</button><button id="menu">风物录 · 十五景</button><button id="next" aria-label="下一景">›</button><button id="reset">复位</button></footer>
+<footer><button id="all">全城</button><button id="back" aria-label="上一景">‹</button><button id="menu">风物录 · 十八景</button><button id="next" aria-label="下一景">›</button><button id="reset">复位</button></footer>
 <button id="clear" title="轻触画面恢复">净览</button><aside id="list" hidden></aside>
 <script>/*CITY*/</script></html>
