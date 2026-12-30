@@ -773,6 +773,27 @@ for(let j=0;j<22;j++){
  for(let k=0;k<5;k++)box(x,bank-.38-k*.34,tide+2.18-.05*k,4.53,.105,.4,0xb59974)
  boat(x+5,bank-17-rand()*5,.72+rand()*.68)
 }
+// Boat steps down the west side of the landing. The last board stays
+// above the waterline, shaded by the pier until the sun comes round.
+{
+ const x=10,y=bank-12.5
+ const timber=0x72503a,salt=0xb08b61
+ for(let k=0;k<9;k++){
+  const q=y+5.97-.413*k,h=tide+1.995-.18*(k+1)
+  box(x-3.01,q,h-.11,1.32,.22,.412,k%2?timber:salt)
+  if(k%4===0)post(x-3.49,q,tide-.25,.116,h-tide+.25,timber)
+ }
+ for(const s of [-1,1]){
+  const a=x-3.02+s*.53
+  beam([a,y+6.02,tide+1.63],[a,y+2.24,tide-.01],.143,timber,.16)
+  box(a,y+.63,tide+.168,.16,.21,3.36,timber)
+  for(const q of [-.84,1.92])post(a,y+q,tide-.54,.108,.81,timber)
+ }
+ for(let k=0;k<10;k++)box(x-3.02,y-1+.341*k,tide+.32,1.45,.116,.332,[timber,0x846042,0x906f50][k%3])
+ for(let k=0;k<9;k++)ring(x-2.27,y+.3,tide+.67+.045*k,.192,salt)
+ for(let k=0;k<3;k++)post(x-2.8-k*.23,y-.45,tide+.378,.028,.009,0x49382c)
+ for(let k=0;k<9;k++)ring(x-2.97,y+1.58,tide+.389+k*.043,.26-.033*sin(k*.39),salt)
+}
 // Sail battens follow the same billow as the linen.
 const canvas=[]
 for(let j=0;j<8;j++)for(let i=0;i<6;i++){
@@ -1888,6 +1909,105 @@ let stairSurface
   for(let j=0;j<10;j++)ring(u,v,z+.053+j*.013,.119+.113*Math.sqrt(j/9),j===9?cream:0x48847d)
   post(u,v,z+.143,.207,.013,0xab6933)
  }
+ // A room reached from inside the shop. The shade over the lower window
+ // doubles as the patch of grey tile just below the upstairs sill.
+ function loft(b,v,z){
+  const f=v-2.71,oak=0x73422e,rim=0xaa6641,ink=0x42271f
+  const sill=z+.64
+  for(let j=0;j<20;j++){
+   // Leave an opening above the east stair.
+   const cut=j>=7&&j<=11
+   box(b-(cut?.47:0),v-2.85+.30*j,z-.083,cut?5.05:5.99,.164,.297,j%3?oak:0x804c38)
+  }
+  for(let j=0;j<15;j++){
+   const t=(j+.5)/15
+   box(b+2.48,v+2.4-3.3*t,z-3.04+3.04*(j+1)/15-.102,.77,.204,.22,j%2?oak:rim)
+  }
+  box(b,v+2.71,z+1.61,5.5,3.22,.16,oak)
+  for(const s of [-1,1]){
+   const x=b+2.68*s
+   for(const q of [f,v,v+2.7])post(x,q,z,.125,3.31,ink)
+   box(x,v+1.28,z+1.62,.14,3.25,2.74,0xb28051)
+   box(x,v-1.34,z+.29,.16,.58,2.76,oak)
+   for(const q of [sill,z+3.11]){
+    box(x,v,q,.24,.17,5.78,oak)
+    box(b,v+2.7*s,q,5.76,.16,.235,oak)
+   }
+   // Folded lattice screens leave the corner open.
+   for(let j=0;j<2;j++){
+    const u=b+s*(2.53-.144*j),q=f+.45
+    box(u,q,z+1.88,.052,2.22,.88,j?0xd7b484:ink)
+    for(let k=-3;k<=3;k++)box(u-s*.046,q+k*.14,z+1.88,.053,2.29,.026,oak)
+    for(let k=-4;k<=4;k++)box(u-s*.046,q,z+1.88+k*.28,.054,.036,.88,oak)
+   }
+   for(const q of [f,v+2.71])box(x,q,z+3.18,.38,.26,.78,ink)
+  }
+  box(b,f,z+.29,5.36,.58,.16,oak)
+  for(let j=0;j<6;j++)box(b,f+.025+.244*j,sill,5.35,.137,.242,[0xb57448,0xb67d50,0xaa7048][j%3])
+  for(const dx of [-2.2,0,2.2])beam([b+dx,f+.11,z+.04],[b+dx,f+1.18,sill-.07],.12,ink)
+  box(b,f+1.39,sill-.045,5.42,.197,.11,oak)
+  for(let j=-7;j<=7;j++)box(b+j*.43,v,z+3.25,.106,.13,6.39,oak)
+  tiles(b,v,z+3.32,3.93,3.25,1.86)
+  // Half-round ridge caps with overlapping ends and a rising lip.
+  for(let j=-17;j<=17;j++){
+   const x=b+j*.177,rise=.105*(j/17)**6
+   for(let k=0;k<4;k++){
+    const q=f-.22-.37*k,h=z+.314+rise-.092*k
+    box(x,q,h,.179,.048,.404,[0x536675,0x415e68,0x4e646d][(j+18+k*5)%3],0,.24)
+    beam([x+.078,q+.20,h+.092],[x+.078,q-.20,h+.003],.069,0x78868a)
+   }
+   put('round',x,f-1.544,z+.024+rise,.077,.079,.077,0x475765,0,PI/2)
+  }
+  // The shaded channel between two tiles holds a few blades of grass.
+  for(let j=0;j<7;j++){
+   const a=j*2.4,u=b-.89,q=f-.884
+   const end=[u+.092*cos(a),q+.088*sin(a),z+.384+.087*sin(4*a)]
+   beam([u,q,z+.157],end,.013,j%2?0x7b992e:0x5d8238)
+   beam(end,[end[0]+.087*cos(a),end[1]+.10*sin(a),end[2]-.024],.011,0xb1bd4d)
+  }
+  const floor=sill+.069
+  cup(b-1.62,f+.79,floor)
+  // A rolled bamboo blind with two hanging cords.
+  put('round',b,f,z+2.99,.106,5.14,.126,0xb48550,0,0,PI/2)
+  for(const s of [-1,1]){
+   for(const dx of [0,.034,.068])put("ring",b+s*(1.73+dx),f,z+2.99,.11,.11,.11,ink,PI/2)
+   const u=b+s*1.77
+   post(u,f+.107,z+2.14,.012,.85,ink)
+   ball(u,f+.107,z+2.12,.04,.069,.04,rim)
+  }
+  // An ink stone, a brush and a little stack of loose studies at the dry end.
+  for(let j=0;j<4;j++)box(b+1.71,f+1.005,floor+.009+.016*j,.82,.016,.55,0xd4bd91,.02*j*j)
+  box(b+2.22,f+.52,floor+.039,.28,.078,.37,0x323435)
+  beam([b+1.73,f+.49,floor+.03],[b+2.35,f+.61,floor+.105],.029,0x8c542a)
+  ball(b+1.68,f+.48,floor+.026,.079,.024,.024,ink,.19)
+  // A local cat resting on its haunches, looking out of the south opening.
+  const x=b+.37,y=f+.42,fur=0x948e84,tip=0x4a4141,milk=0xffebcd
+  const o=(u,q,h,w,a,d,c,r=0)=>ball(x+u,y+q,floor+h,w,a,d,c,r)
+  o(0,.065,.276,.249,.282,.32,fur)
+  o(0,-.055,.446,.194,.314,.204,fur)
+  o(0,-.202,.49,.156,.224,.089,milk)
+  for(const s of [-1,1]){
+   o(.13*s,.026,.193,.137,.191,.221,fur)
+   o(.113*s,-.19,.195,.059,.184,.067,fur)
+   o(.113*s,-.215,.047,.065,.046,.097,milk)
+   o(.19*s,-.092,.057,.079,.055,.129,milk)
+  }
+  o(-.047,-.142,.718,.207,.18,.173,fur)
+  o(-.127,-.245,.661,.159,.087,.114,milk,.55)
+  o(-.189,-.324,.685,.024,.018,.018,0xbc7875)
+  for(const s of [-1,1]){
+   const a=-.129+.079*s,d=-.288-.042*s
+   o(a,d,.749,.034,.035,.033,0xcda550)
+   o(a-.01,d-.018,.749,.017,.031,.018,0x242127)
+   o(a-.023,d-.029,.763,.006,.006,.006,milk)
+   put('ear',x-.05+.122*s,y-.12-.063*s,floor+.896,.091,.21,.063,tip,-.46,-.15,-.24*s)
+   for(let j=0;j<3;j++)beam([x-.132+.064*s,y-.302-.036*s,floor+.65],[x-.20+.243*s,y-.44-.121*s+j*.021,floor+.64+j*.027],.003,milk)
+  }
+  for(let j=0;j<33;j++){
+   const a=j/32
+   o(.04+.85*a,.26+.33*sin(a*3.54),.073,.078,.072,.076,j>28?milk:j%9<4?tip:fur)
+  }
+ }
  function teaHouse(b,v,h){
   // A low table and shallow cups sit under the open eaves.
   for(let j=0;j<21;j++)box(b,v-2.88+j*.287,h+.032,5.99,.066,.283,j%2?0x966444:0x8b593d)
@@ -1901,7 +2021,7 @@ let stairSurface
    lamp(b+s*2.32,v+2.38,h+2.27,.287)
   }
   box(b,v+2.47,h+2.85,6.37,.32,.25,wood)
-  tiles(b,v-.12,h+3.04,3.93,3.77,1.92)
+  loft(b,v,h+3.04)
   for(let j=-2;j<=2;j++){
    const u=b+j*.89
    box(u,v+2.51,h+2.33,.84,.8,.044,0x1d666a)
@@ -2139,8 +2259,9 @@ for(const [key,items] of groups){
   const e=entry[0].elements
   const scale=entry[0].getMaxScaleOnAxis()
   const thin=key==='box'&&Math.abs(entry[0].determinant())<.22&&scale<5
+  const loftPart=abs(e[12]-259.05)<4&&abs(e[14]+130.82)<4.55&&e[13]>33.49
   const small=thin||['ball','ear','ring','round'].includes(key)||key==='box'&&scale<1.52
-  const k=(small?'fine':'main')+Math.floor(e[12]/116)+','+Math.floor(e[14]/116)+(slopeObjects.has(entry)?'/slope':rawObjects.has(entry)?'/raw':'')
+  const k=(loftPart?'loft':small?'fine':'main')+Math.floor(e[12]/116)+','+Math.floor(e[14]/116)+(slopeObjects.has(entry)?'/slope':rawObjects.has(entry)?'/raw':'')
   if(!tiles.has(k))tiles.set(k,[])
   tiles.get(k).push(entry)
  }
@@ -2148,7 +2269,7 @@ for(const [key,items] of groups){
   const mesh=new T.InstancedMesh(shapes[key],key==='lamp'?lit:key==='home'?home:key==='roof'||key==='hip'?tilesMaterial:basic,chunk.length)
   chunk.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
   mesh.customDepthMaterial=depth
-  mesh.castShadow=!k.startsWith('fine')&&!['lamp','ring','ball','ear'].includes(key)
+  mesh.castShadow=k.startsWith('loft')||!k.startsWith('fine')&&!['lamp','ring','ball','ear'].includes(key)
   mesh.receiveShadow=true
   mesh.computeBoundingSphere()
   mesh.boundingSphere.radius+=1
@@ -2184,6 +2305,23 @@ const dome=new T.Mesh(new T.SphereGeometry(2200,36,18),new T.ShaderMaterial({
  color=mix(vec3(.84,.905,.92),color,smoothstep(.0,.085,t));
  vec3 midnight=mix(vec3(.195,.30,.46),vec3(.013,.039,.126),t*1.8)-c*.036;
  midnight+=smoothstep(.9982,1.,hash(floor(v.xy*482.)))*.68*(1.-c);
+ // A sunlit bank swelling above the far shore. Model the scalloped edge
+ // in angular coordinates so that it stays put in the river reflection.
+ if(v.z>.0&&t<.68){
+  vec2 q=vec2(atan(v.x,v.z),t);
+  float crag=fb(q*18.+4.);
+  float lobes=fb(q*6.8+2.);
+  float cloud=length((q-vec2(-.45,.194))*vec2(.81,1.))-.21;
+  cloud=min(cloud,length(q-vec2(-.24,.138))-.127);
+  cloud=min(cloud,length(q-vec2(-.71,.119))-.13);
+  cloud=min(cloud,length((q-vec2(.14,.066))*vec2(.39,1.))-.104);
+  cloud+=.119*(lobes-.5)+.047*(crag-.51);
+  float rim=1.-smoothstep(.0,.012,-cloud);
+  float roll=smoothstep(.15,.87,.53+.72*cloud+1.1*(t-.18)+.74*(crag-.5)+.51*(lobes-.45));
+  vec3 bank=mix(vec3(.37,.52,.71),vec3(1.,.987,.92),roll);
+  bank+=vec3(.26,.22,.18)*rim;
+  color=mix(color,bank,(1.-smoothstep(-.004,.006,cloud))*smoothstep(.0,.07,t));
+ }
  float west=weather*smoothstep(.42,.94,-v.x);
  float rain=west*(1.-smoothstep(.05,.44,t));
  color=mix(color,mix(vec3(.39,.52,.64),vec3(.19,.26,.38),c),rain*.89*smoothstep(.0,.1,t));
@@ -2316,10 +2454,12 @@ for(let k=0;k<4;k++){
 scene.add(shower)
 const glow=new T.PointLight(0xffa053,0,14)
 scene.add(glow)
-let dragging=false,current=39,night=false,pins=false,frame=0
+let dragging=false,current=46,night=false,pins=false,frame=0
 const buttons=[],markers=[]
 // Outer streets follow terrain directly. The older streets use the stepped deck.
 function anchor(i,x,y){
+ if(i>=52)return [x,y+bend(x,y),H(y)]
+ if(i===49||i===50)return [x,y,tide]
  if(i>=37)return [x,y,ridge.z]
  if(i===35)return [x,y,roadBed(x,y)]
  if(i===0||i===17||i===29)return [x,y,tide]
@@ -2393,6 +2533,12 @@ function look(i,keep=false,match=false){
   const [X,Y,Z]=anchor(i,x,y)
   const pt=([u,v,h])=>point(X+u,Y+v,Z+h)
   eye=pt(e);aim=pt(a);fov=f
+  // Keep the seated cat and the patch of river together on narrow screens.
+  if(i===46&&mobile<1){
+   const narrow=clamp((1-mobile)/.5)
+   eye.lerp(pt([-.32,1.42,19.87]),narrow)
+   aim.lerp(pt([.56,-5,18.43]),narrow)
+  }
   $('#name').textContent=name;$('#where').textContent=String(i+1).padStart(2,'0')+'   /   '+area
   $('#text').textContent=txt
   $('#ref').textContent='据 · '+ref+(['再高一点','晒席'].includes(ref)?'（候选）':'')
@@ -2408,7 +2554,7 @@ function look(i,keep=false,match=false){
  cam.position.copy(eye);control.target.copy(aim)
  cam.fov=i===-2?min(115,max(69,2*Math.atan(.88/mobile)*180/PI)):fov+max(0,1.18-mobile)*(p?29:47)
  cam.updateProjectionMatrix();control.update()
- const close=(eye.distanceTo(aim)<24&&i!==26)||i===39||i===44||i===45,r=close?(i===39||i===44||i===45?52:i===30||i>=37?29:10):324
+ const close=(eye.distanceTo(aim)<24&&i!==26)||i===39||i===44||i===45,r=close?(i===39||i===44||i===45?52:i>=46?8:i===30||i>=37?29:10):324
  sun.shadow.bias=r===52?-.00016:close?-.000036:-.00088;sun.shadow.normalBias=r===52?.065:close?.014:.21
  sun.target.position.copy(aim);sun.position.copy(aim).add(new V(-155,250,160))
  Object.assign(sun.shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:740})
