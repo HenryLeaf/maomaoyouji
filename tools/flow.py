@@ -59,6 +59,23 @@ def rows(page, files, text=None):
         yield fields
 
 
+def check_story(p, state):
+    if p.parts[0] != "02_作品":
+        return
+    if p.parts[1] != "风物志":
+        if state not in {"封存", "资料"} or (p.parts[1] == "旧稿对照" and state != "封存"):
+            raise ValueError(f"{p} 只在风物志接续，旧稿只能封存")
+        return
+    if state == "封存" or p.name in {"04_选题与轻剧情库.md", "09_片段卡索引.md"}:
+        return
+    for n, line in enumerate(p.read_text().splitlines(), 1):
+        if line.startswith("- **不出现**："):
+            continue
+        hit = re.search(r"剑|兵器|刀鞘|江湖|皇帝|朝廷|朝堂|政治|战争|厮杀|打斗|暴力", line)
+        if hit:
+            raise ValueError(f"{p}:{n} 风物志红线，请核对「{hit[0]}」，背景只入世界书")
+
+
 def inventory(files, text=None):
     owners, items = {}, {}
     for key, state, sources, proof, note in rows(BOARD, files, text):
@@ -70,6 +87,7 @@ def inventory(files, text=None):
         for p in docs:
             if not controlled(p) or p in owners:
                 raise ValueError(f"{key} 非作品或重复归属 {p} {owners.get(p, '')}")
+            check_story(p, state)
             owners[p] = key
         evidence = list(paths(proof, files))
         if state in APPROVED and not any(

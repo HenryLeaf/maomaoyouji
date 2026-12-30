@@ -20,11 +20,19 @@ class Production(unittest.TestCase):
         self.files = set()
         self.board = self.put(str(flow.BOARD))
         self.deps = self.put(str(flow.DEPS))
-        self.a = self.put("02_作品/故事主线/第一集/山 路(一).md", "旧")
+        self.a = self.put("02_作品/风物志/第一集/山 路(一).md", "旧")
         self.b = self.put("05_寻道/实践/出山/声.md", "纸稿")
         self.world = self.put("01_世界/角色/猫.md", "原设")
         self.entry("A", self.a)
         self.entry("B", self.b)
+
+    def test_only_travel_is_active(self):
+        self.a.write_text("三更把一尺剑放进背篓。")
+        with self.assertRaisesRegex(ValueError, "风物志红线"):
+            flow.inventory(self.files)
+        with self.assertRaisesRegex(ValueError, "只在风物志"):
+            flow.check_story(Path("02_作品/其他/第一集.md"), "候选")
+        flow.check_story(Path("02_作品/旧稿对照/第一集.md"), "封存")
 
     def put(self, name, body=""):
         p = Path(name)
@@ -53,7 +61,7 @@ class Production(unittest.TestCase):
         self.assertEqual(flow.audit(self.files)[1], {"A", "B"})
 
     def test_missing_and_duplicate(self):
-        new = self.put("02_作品/番外/试稿.md")
+        new = self.put("02_作品/风物志/试稿.md")
         with self.assertRaisesRegex(ValueError, "缺归属"):
             flow.audit(self.files)
         self.entry("C", new)

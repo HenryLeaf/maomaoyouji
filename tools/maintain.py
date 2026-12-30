@@ -88,8 +88,8 @@ def category(path):
         return "目录"
     if path.parts[0] != "02_作品":
         return path.parts[0]
-    if path.parts[1] == "故事主线" and "候选" in path.parts:
-        return "主线候选"
+    if path.parts[1] == "旧稿对照":
+        return "历史封存"
     if path.parts[1] != "风物志":
         return path.parts[1]
     if path.name == "山下镇手记.md":
@@ -141,7 +141,7 @@ def catalogue(files):
     if index.exists() and not index.read_text().startswith(marker):
         raise ValueError("作品索引含人工正文，拒绝覆盖")
     output = [marker, "# 作品总览", "",
-              "从[山下镇手记](风物志/山下镇手记.md)连读。下表按目录生成，分类不代表作者批准。"
+              "《风物志》是唯一故事主线。下表按目录生成，分类不代表作者批准。"
               + ("接续先看[版本与状态](../00_导航/作品接续.md)，另查" if Path("00_导航/作品接续.md").is_file() else "试读结论见")
               + "[创作进度](../00_导航/创作进度.md)。", ""]
     previous = None
@@ -150,7 +150,7 @@ def catalogue(files):
             continue
         group = path.parts[1]
         if group != previous:
-            output.extend([f"## {group}", ""])
+            output.extend([f"## {group}" + ("" if group == "风物志" else "（仅存档与研究）"), ""])
             previous = group
         ref = path.relative_to(root).as_posix()
         label = ref.split("/", 1)[-1][:-3].replace("[", "［").replace("]", "］")

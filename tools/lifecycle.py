@@ -38,10 +38,22 @@ def plan(files, base, candidate):
     old_board, old_deps = (previous(base, p).decode() for p in (flow.BOARD, flow.DEPS))
     old_items = {r[0]: r for r in flow.rows(flow.BOARD, files, old_board)}
     old_links = {}
+    # Archiving a retired series preserves the entire tree, including locked originals.
+    archive = Path("02_作品/旧稿对照")
+    retired = Path("02_作品/故事主线")
+    names = subprocess.check_output(["git", "ls-tree", "-rz", "--name-only", base, "--", retired])
+    moves = {}
+    for name in filter(None, names.decode().split("\0")):
+        src = Path(name)
+        dst = archive / src.relative_to(retired)
+        if src in files or dst not in files or previous(base, src) != dst.read_bytes():
+            raise ValueError(f"封存须完整保留原件 {src}")
+        moves[src] = dst
     protected = set()
     for key, source, digest, mode, _ in flow.rows(flow.DEPS, files, old_deps):
         if mode == "留版":
-            for p in flow.paths(source, files):
+            for p in flow.paths(source, files | moves.keys()):
+                p = moves.get(p, p)
                 protected.add(p)
                 if flow.fingerprint(p) != digest:
                     raise ValueError(f"{p} 已留版，请另开新稿，不允许覆盖后刷新指纹")
@@ -54,6 +66,7 @@ def plan(files, base, candidate):
         added = set(subprocess.check_output(
             ["git", "diff", "--name-only", "-z", "--no-renames", "--diff-filter=A", base, "HEAD"]
         ).decode().split("\0"))
+    added.difference_update(map(str, moves.values()))
     extra = []
     for p in sorted(files):
         if not flow.controlled(p) or p in owners or str(p) not in added:
