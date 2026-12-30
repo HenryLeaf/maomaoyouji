@@ -560,7 +560,7 @@ for(let s of [-1,1])for(let i=0;i<12;i++){
   if(i%3===1)house(x,y,88,7,6,2,true)
   else pine(x,y,88,3.5)
  }
- crown(s*(5+i*7.3),149,60,1.95+rand()*2.35,s===-1&&i>5)
+ if(s>0||i>2||i===0)crown(s*(5+i*7.3),149,60,1.95+rand()*2.35,s===-1&&i>5)
 }
 for(const [x,y,h,r] of [[-47,21,4,4],[23,22,4,4],[30,19,4,3],[-84,68,18,5],[83,68,18,3.5],[-36,85,27,3],[-22,108,37,2.1],[-146,1,2,2.8]])crown(x,y,h,r,true)
 // A flag above the stair at the end of the narrow lane.
@@ -577,11 +577,11 @@ clothShape.computeVertexNormals()
 shapes.cloth=clothShape
 put('cloth',-5.09,110.6,40.59,1,1,1,0x218383)
 for(let side of [-1,1]){
- const x=3.88*side
+ const x=side<0?-7.42:3.88
  post(x,115.64,37,.135,5.3,red)
  post(x,111.69,37,.135,5.3,red)
  box(x,113.6,42.3,.55,.38,5.82,wood)
- box(x+side*.38,113.6,42.72,1.96,.19,6.4,slate)
+ box(x+side*.27,113.6,42.72,1.96,.19,6.4,slate)
  for(let j=0;j<12;j++)box(x,110.74+j*.52,42.53,2.14,.141,.135,wood)
  lamp(x,111.06,41.8,.29)
  box(x,111.06,42.16,.048,.26,.048,red)
@@ -792,8 +792,8 @@ function look(i,keep=false){
   $('#text').textContent=txt
   $('#ref').textContent='据 · '+ref+(['再高一点','晒席'].includes(ref)?'（候选）':'')
  }else{
-  eye=i===-2?point(0,80,490):point(94,-296,91)
-  aim=point(0,93,i===-2?0:73);fov=i===-2?49:41
+  eye=i===-2?point(0,90,565):point(94,-296,91)
+  aim=point(0,i===-2?102:93,i===-2?0:73);fov=i===-2?49:41
  }
  $('#info').hidden=!p;$('#panel').hidden=true
  buttons.forEach((b,j)=>b.classList.toggle('on',j===i))
