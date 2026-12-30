@@ -1,4 +1,4 @@
-"""猫猫游记 · 结构化查询。默认列出命令，不必写 SQL。"""
+"""猫猫游记 · 登记查询与原文检索。默认列出命令，不必写 SQL。"""
 import argparse
 from contextlib import closing
 import csv
@@ -9,6 +9,7 @@ import sqlite3
 import subprocess
 import sys
 
+from catalog import retrieval
 from catalog.build import HERE, TABLES, build, locate
 from maintain import workspace_files
 
@@ -16,6 +17,8 @@ ROOT = HERE.parents[1]
 QUERIES = {p.stem: p.read_text(encoding='utf-8')
            for p in sorted((HERE / 'queries').glob('*.sql'))}
 SPECIAL = {
+    **retrieval.COMMANDS,
+    '索引': '无参数 → 更新本地全文与共现索引，显示文件数及字节',
     '搜索': '短语 → 在 Git 已跟踪的 Markdown 中按字面查找，含历史资料',
     '对谈': '词或词+词 → 同一篇作者原文中全部出现的字面词',
     '结构': 'CSV 表名或“全部” → 字段、类型、主外键',
@@ -26,7 +29,7 @@ SPECIAL = {
     '导出': '库外新文件路径 → 生成 SQLite 快照',
     'SQL': '一条只读 SQL → 自定义查询',
 }
-REPORTS = ('结构', '看表', '搜索', '对谈')
+REPORTS = (*retrieval.COMMANDS, '结构', '看表', '搜索', '对谈')
 
 
 def search(term, dialogue=False):
@@ -120,7 +123,14 @@ def export(db, arg):
     return str(path)
 
 
-def execute(command, values, limit):
+def execute(command, values, limit, source=None):
+    filtered = ('找', '全文', '语义')
+    if source and (command not in (*filtered, '批量') or source not in retrieval.SOURCES):
+        raise ValueError('--source 仅用于找、全文、语义，来源见 --help')
+    if command == '索引' and not values:
+        index, stats = retrieval.open_index()
+        index.close()
+        return [result(command, '', ['文件','变化','片段','索引字节'], [stats], 0)]
     if not all(s.strip() for s in values):
         raise ValueError('参数不能为空')
     if command == '目录' and not values:
@@ -141,6 +151,8 @@ def execute(command, values, limit):
     elif not ((command == '校验' and not values) or (command == '导出' and len(values) == 1)):
         raise ValueError('命令或参数数目不符，运行 python3 tools/query.py 查看用法')
 
+    if source and any(k not in filtered for k, _ in jobs):
+        raise ValueError('批量使用 --source 时每一项都须支持来源筛选')
     # Keep raw evidence searchable even during a correction to the CSV or Markdown.
     if jobs and all(k in ('搜索', '对谈') for k, _ in jobs):
         return [result(k, q, *lookup(None, k, q), limit) for k, q in jobs]
@@ -153,12 +165,27 @@ def execute(command, values, limit):
             tables = ['对象','陈述','来源','作品组','稿件','涉旧引用']
             counts = [db.execute(f'SELECT count(*) FROM {t}').fetchone()[0] for t in tables]
             return [result(command, '', ['结果', *tables], [['OK', *counts]], 0)]
-        return [result(k, q, *lookup(db, k, q), limit) for k,q in jobs]
+        index = None
+        answers = []
+        try:
+            for name, term in jobs:
+                if name in retrieval.COMMANDS:
+                    if name != '模糊' and index is None:
+                        index, _ = retrieval.open_index()
+                    columns = retrieval.COLUMNS
+                    rows = retrieval.retrieve(db, index, name, term, source)
+                else:
+                    columns, rows = lookup(db, name, term)
+                answers.append(result(name, term, columns, rows, limit))
+            return answers
+        finally:
+            if index is not None:
+                index.close()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
-        usage='python3 tools/query.py [命令] [参数 ...] [--limit N] [--json | --csv | --md]')
+        usage='python3 tools/query.py [命令] [参数 ...] [--source 来源] [--limit N] [--json | --csv | --md]')
     parser.add_argument('command', metavar='命令', nargs='?', default='目录',
                         choices=['目录', *QUERIES, *SPECIAL])
     parser.add_argument('values', metavar='参数', nargs='*')
@@ -166,6 +193,7 @@ def main():
     formats.add_argument('--json', action='store_true', help='输出 JSON 数组')
     formats.add_argument('--csv', action='store_true', help='单项查询输出 CSV')
     formats.add_argument('--md', action='store_true', help='输出 Markdown 表格')
+    parser.add_argument('--source', choices=retrieval.SOURCES, help='只在指定来源中检索')
     parser.add_argument('--limit', type=int, default=10, help='每项最多 10 行，0 为全部')
     args = parser.parse_args()
     if args.limit < 0:
@@ -177,7 +205,7 @@ def main():
         args.values[0] = str(Path(args.values[0]).resolve())
     os.chdir(ROOT)
     try:
-        answers = execute(args.command, args.values, args.limit)
+        answers = execute(args.command, args.values, args.limit, args.source)
     except (ValueError, OSError, sqlite3.Error, csv.Error, subprocess.CalledProcessError) as exc:
         parser.exit(1, f'查询失败 · {exc}\n')
     if args.json:

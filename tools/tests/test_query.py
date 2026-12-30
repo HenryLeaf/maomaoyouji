@@ -9,6 +9,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import query
@@ -70,6 +71,62 @@ class Catalog(unittest.TestCase):
             for sql in ('DELETE FROM 陈述', 'PRAGMA query_only=off', "ATTACH ':memory:' AS temp2"):
                 with self.assertRaises(sqlite3.Error):
                     self.rows(db, 'SQL', sql)
+
+    def test_fuzzy_and_scope(self):
+        self.add('陈述', '5,A,name,catalog,确认,,枕窗城,2,S', '6,B,name,catalog,确认,,松风镇,3,S')
+        self.add('属性', 'house,山下住处,town,文本,,单,')
+        self.add('陈述', '7,B,house,world,确认,,竹楼,,S')
+        with patch.object(query, 'build', lambda: build(self.root)):
+            results = query.execute('批量', ['模糊=' + s for s in
+                ('枕窗成', 'Zhen Chuang Cheng', '松风村', '松风', '旧', '从未登记过')], 1)
+            self.assertEqual([r['行'][0][0] for r in results[:-1]],
+                             ['同音', '拼音', '近似', '片段', '精确'])
+            self.assertIn('曾用名 → 枕窗城', results[4]['行'][0][-1])
+            self.assertFalse(results[-1]['行'])
+            self.assertFalse(list(Path('.git').glob('catalog-search*')))
+            with self.assertRaises(ValueError):
+                query.execute('批量', ['语义=松风', '查名=松风镇'], 1, '作者原话')
+        with closing(build(self.root)) as db:
+            self.assertEqual(next(query.retrieval.facts(db, '枕窗城的邻镇'))[-1],
+                             '枕窗城 · 邻镇 = 松风镇')
+            self.assertFalse(list(query.retrieval.facts(db, '松风镇山下的道路')))
+
+    def index_files(self, *paths):
+        with closing(sqlite3.connect(':memory:')) as db:
+            if not db.execute("SELECT 1 FROM pragma_module_list WHERE name='fts5'").fetchone():
+                self.skipTest('SQLite lacks FTS5')
+        subprocess.run(['git', 'add', '--', *paths], check=True)
+        return query.execute('索引', [], 0)[0]['行'][0][:2]
+
+    def test_incremental_index_and_quotation_boundary(self):
+        doc = Path('00_导航/创作对谈_样本.md')
+        doc.write_text('推断松风\n## 对谈原文\n<!--\n松风注释\n-->\n松风拂面\n~~~\n松风代码\n~~~\n## 判断\n松风猜想')
+        other = Path('00_导航/旁注.md')
+        other.write_text('## 对谈原文\n松风仿写')
+        Path('00_导航/未登记.md').write_text('松风草稿')
+        self.assertEqual(self.index_files(doc, other), (2, 2))
+        self.assertEqual(self.index_files(doc, other), (2, 0))
+        with patch.object(query, 'build', lambda: build(self.root)):
+            for answer in query.execute('批量', ['找=松风', '全文=松风', '语义=松风'], 0, '作者原话'):
+                self.assertEqual([row[1:] for row in answer['行']],
+                                 [('作者原话', str(doc), 6, '松风拂面')])
+            doc.write_text('新词落雪')
+            self.assertEqual(query.execute('索引', [], 0)[0]['行'][0][:2], (2, 1))
+            self.assertEqual(query.execute('全文', ['落雪'], 1)[0]['行'][0][-1], '新词落雪')
+            other.unlink()
+            self.assertFalse(query.execute('全文', ['松风'], 0)[0]['行'])
+            self.assertEqual(self.index_files(doc), (1, 0))
+
+    def test_semantic_neighbors_without_literal_overlap(self):
+        doc = Path('00_导航/短章.md')
+        doc.write_text('松风 纸舟 青色\n松风 纸舟 红色\n纸舟漂远\n孤寂无言\n')
+        self.index_files(doc)
+        with patch.object(query, 'build', lambda: build(self.root)):
+            literal, semantic, synonym = query.execute('批量',
+                ['全文=松风', '语义=松风', '语义=寂寞'], 0)
+            self.assertEqual({r[3] for r in literal['行']}, {1, 2})
+            self.assertEqual({r[3] for r in semantic['行']}, {1, 2, 3})
+            self.assertEqual(synonym['行'][0][-1], '孤寂无言')
 
     def test_extension_changes_only_csv(self):
         with closing(build(self.root)) as db:
