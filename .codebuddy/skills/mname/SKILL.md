@@ -1,0 +1,1 @@
+../../../skill/mname/SKILL.md
