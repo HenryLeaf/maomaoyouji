@@ -1,5 +1,6 @@
 import {size,floor,ground,lane,PI,sin,cos,max,hypot,abs} from './atlas.js'
 import {reseed,put,box,beam,post,local,shadow,detail,rnd,rand,pick,tint,geo,shape} from './parts.js'
+import {shell} from './rooms.js'
 import {elm,leaves} from './land.js'
 const wood=0x603623,stone=0x827660
 // Tile courses follow two gently bowed slopes. Both ends rise above the street.
@@ -86,8 +87,7 @@ function facade(w,h,d,levels,shop){
  const z=d/2+.016
  for(const x of [-w*.48,w*.48])box(x,h/2,z,.067,h,.072,wood)
  const [dw,dh]=size.door,[ww,wh]=size.window
- box(0,.04,z,w,.08,.046,stone)
- box(0,dh/2,z+.024,dw,dh,.041,0x312320)
+ for(const s of [-1,1])box(s*(w+dw)*.25,.04,z,(w-dw)/2,.08,.046,stone)
  for(const s of [-1,1]){
   box(s*(dw+.036)/2,dh/2,z+.056,.036,dh,.064,wood)
   detail(()=>{box(s*(dw/2+.125),dh/2,z+.053,.188,dh,.023,0x88543a)
@@ -140,7 +140,7 @@ function house(x,z,ang,w,d,n,shop=false){
   if(through){
    box(0,(h+.94)/2,0,w,h-.94,d,coat)
    for(const s of [-1,1])box(0,.47,s*(d/2-.044),w,.94,.088,coat)
-  }else box(0,h/2,0,w,h,d,coat)
+  }else shell(w,d,h,.925,coat)
   shadow(0,-.018,0,w*1.82,d*1.83)
   facade(w,h,d,n,shop)
   for(let i=1;i<n;i++){
@@ -170,7 +170,7 @@ export function buildTown(){
  // touch the winding lane. The rows behind them turn towards the two side streets.
  for(const z of [-19,-15.7,-12.42,-5.78,-1.97,1.97,5.8,12.6,16.38,20.05]){
   for(const sign of [-1,1]){
-   const x=lane(z)+sign*(z===1.97||z===-1.97?3.84:3.22)
+   const x=lane(z)+sign*(z===1.97?2.84:z===-1.97?3.84:3.22)
    if(!(z===1.97&&sign===-1))house(x,z,-sign*PI/2,rand(2.51,2.86),2.22,pick([1,2,2]),true)
    lots.push([x,z])
    const stations=sign===1?[7.55,11.3,15.2,19.35,23.5]:[-5.96,-9.75]
@@ -179,7 +179,7 @@ export function buildTown(){
     if(abs(z)>15&&rnd()<.26||a>19&&rnd()<.38)continue
     if(a===-9.75&&abs(z)>13)continue
     const yaw=z>9||z>-9&&z<0?PI:0
-    house(a+rand(-.15,.15),z+rand(-.14,.14),yaw+rand(-.084,.084),rand(2.63,3.07),rand(1.85,2.06),pick([1,1,2,2,2,3]),false)
+    house(a+(a===15.2&&(z===-5.78||z===1.97)?.716:0)+rand(-.15,.15),z+rand(-.14,.14),yaw+rand(-.084,.084),rand(2.63,3.07),rand(1.85,2.06),pick([1,1,2,2,2,3]),false)
     lots.push([a,z])
    }
   }
@@ -194,8 +194,8 @@ export function buildTown(){
  house(-9.65,-1.96,-PI*.5,2.72,2.28,1)
  // Side wings of the well court, behind the cloth shop.
  for(const z of [-5.4,2.1]){
-  house(7.03,z,PI*.5,2.86,1.87,1)
-  house(13.04,z,-PI*.5,2.83,1.92,2)
+  house(z>0?7.72:7.03,z,PI*.5,2.86,1.87,1)
+  house(12.65,z,-PI*.5,2.83,1.92,2)
  }
  for(const z of [-7.34,-.57,5.64]){
   const y=floor

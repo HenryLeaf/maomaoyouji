@@ -75,8 +75,8 @@ function grove(x,z,h){
   seasonal(3,()=>put('crown',X,Y,Z,r*1.26,r*.71,r,C(0).setRGB(rand(.6,.93),k,rnd())))
  }
 }
-export function elm(x,z,h,hero=false){
- const y=ground(x,z),bark=0x523b2c,key=rnd(),dir=rand(0,PI*2)
+export function elm(x,z,h,hero=false,y=ground(x,z)){
+ const bark=0x523b2c,key=rnd(),dir=rand(0,PI*2)
  const a=[x,y-.09,z],b=[x+.042*h*cos(dir),y+h*.215,z+.042*h*sin(dir)],c=[x-.019*h,y+.407*h,z+.024*h]
  if(hero)veteran(x,z,h,y)
  beam(a,b,h*.033,bark,h*.031,hero?'stock':true)

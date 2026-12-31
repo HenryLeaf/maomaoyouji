@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import {Box3,Matrix4,Vector3} from 'three'
 import {district, boundary, radius, heights} from './districts.js'
-import {H,size,eye,ground,tread,views,stairN,floor,passage,length,stairEnd,pier,crest,ridge,approach,shortWalk,through} from './atlas.js'
+import {views} from './guide.js'
+import {H,size,eye,ground,tread,stairN,floor,passage,length,stairEnd,pier,crest,ridge,approach,shortWalk,through} from './atlas.js'
 
 const close=(v,w)=>assert.ok(Math.abs(v-w)<1e-6,`${v} ≠ ${w}`)
 const range=(v,a,b)=>assert.ok(v>=a-1e-6&&v<=b+1e-6,`${v} 超出 ${a}–${b}`)
@@ -17,7 +18,7 @@ assert.deepEqual(size.ferry,[3.6,1.15,.45,.18])
 assert.deepEqual(size.skiff,[2,.62,.28,.08])
 range(floor-stairN*step[1],-step[1],0)
 close(tread(stairEnd,2),floor-stairN*step[1])
-assert.equal(new Set(views.map(v=>v[0])).size,28)
+assert.equal(new Set(views.map(v=>v[0])).size,36)
 for(const [title,,,from,to,fov,pin,time=0] of views){
  assert.ok([...from,...to,...(pin||[]),fov].every(Number.isFinite),title)
  assert.ok(from[1]>Math.max(0,ground(from[0],from[2])),title)
@@ -33,13 +34,17 @@ const ctx=new Proxy({createRadialGradient:()=>({addColorStop:noop})},{get:(o,k)=
 globalThis.document={createElement:()=>({getContext:()=>ctx})}
 const {scene,finish,season}=await import('./parts.js')
 const {land}=await import('./land.js')
-const {buildTown}=await import('./town.js')
+const {buildTown,shopfronts}=await import('./town.js')
 const {life,animals}=await import('./life.js')
 const {buildWards}=await import('./wards.js')
 land()
 const original=buildTown()
 life()
 const {homes,yards,roads,villages,courts}=buildWards(original)
+const {courtyards,lightLane}=await import('./courts.js')
+const rooms=await import('./rooms.js')
+const residents=rooms.register(shopfronts,{homes,villages,yards})
+courtyards(yards,animals)
 finish();scene.updateMatrixWorld()
 // 两江城六岛江盆中商埠岛岸顶的 360 段多边形面积和住宅地块数。
 // 此处量取迟城的实际外缘和实际生成的房屋，独立目录也能运行。
@@ -156,11 +161,11 @@ range(top(adult,adult.head)/H,1.30,1.36)
 assert.ok(pier>30&&ground(4,pier+1.29)<-size.ferry[3])
 
 // 核对分区房址的间距，按房屋朝向分别投影，避免只看中心距离。
-function separated(a,b){
+function separated(a,b,margin=.95){
  for(const angle of [a.angle,b.angle])for(const theta of [angle,angle+Math.PI/2]){
   const distance=Math.abs((a.x-b.x)*Math.cos(theta)-(a.z-b.z)*Math.sin(theta))
   const half=p=>.5*(Math.abs(Math.cos(theta-p.angle))*p.w+Math.abs(Math.sin(theta-p.angle))*p.d)
-  if(distance>half(a)+half(b)+.95)return true
+  if(distance>half(a)+half(b)+margin)return true
  }
  return false
 }
@@ -180,4 +185,39 @@ assert.ok(cam.position.y>=surface(cam.position.x,cam.position.z))
 cam.position.set(0,450,100);ctrl.target.set(0,0,-250);ctrl.update()
 move(cam,ctrl,1,0,.1,true)
 assert.ok(cam.position.y<440&&cam.position.z<90)
-console.log(`通过 · ${(area/10000).toFixed(2)} 公顷、${original+homes.length} 处房址、${views.length} 景、${animals.length} 只猫、四季、三件小事、器物比例、${stairN} 级石阶及 ${length.toFixed(1)} 米与 ${shortWalk} 米两条路线`)
+assert.equal(residents.length,1925)
+assert.equal(residents.filter(p=>p.rural).length,63)
+assert.equal(new Set(residents.map(p=>p.kind)).size,8)
+const {Ray}=await import('three')
+const down=new Vector3(0,-1,0)
+const missed=[]
+for(const a of residents.slice(0,64))for(const b of residents.slice(a.id+1,64))assert.ok(separated(a,b,.32),'旧街屋檐相交')
+for(const p of residents){
+ for(let i=0;i<5;i++){
+  const [from,to,fov]=rooms.doorstep(p,i)
+  assert.ok([...from,...to,fov].every(Number.isFinite),p.name)
+  if(i>0)close(rooms.floorAt(from[0],from[2]),p.y+.017)
+ }
+ const vertical=new Ray(new Vector3(p.x,1100,p.z),down)
+ assert.equal(rooms.pickHouse(vertical)?.id,p.id)
+ const [from,to]=rooms.doorstep(p,0)
+ cam.position.fromArray(from);ctrl.target.fromArray(to);ctrl.update()
+ for(let i=0;i<(p.d+1.07)/.08;i++)move(cam,ctrl,1,0,.05,false)
+ const [,z]=rooms.inside(p,cam.position.x,cam.position.z)
+ if(z> -p.d/2-.16)missed.push([p.id,+z.toFixed(3),p.d.toFixed(2)])
+}
+assert.deepEqual(missed,[],'从门前直走到后巷')
+rooms.prepare(animals)
+const before=scene.children.length
+for(let k=0;k<8;k++){
+ const p=residents.find(o=>o.kind===k&&!o.low)
+ const [from]=rooms.doorstep(p,1)
+ rooms.roomsAt(new Vector3(...from),0)
+ assert.ok(scene.children.length>before)
+}
+rooms.roomsAt(new Vector3(0,200,0),0)
+assert.equal(scene.children.length,before)
+const {sweep,resetEaves}=await import('./eaves.js')
+assert.equal(sweep(.71),true);assert.equal(sweep(4.1),false);resetEaves()
+assert.equal(lightLane(1.1),true);assert.equal(lightLane(7),false);lightLane(0)
+console.log(`通过 · ${(area/10000).toFixed(2)} 公顷、${original+homes.length} 处房址、${views.length} 景、${animals.length} 只猫、四季、五件小事、${residents.length} 户点选与通行、器物比例、${stairN} 级石阶及 ${length.toFixed(1)} 米与 ${shortWalk} 米两条路线`)

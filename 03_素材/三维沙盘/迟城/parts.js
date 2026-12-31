@@ -64,10 +64,29 @@ export function local(x,y,z,yaw,f){
 }
 export function detail(f){const old=lod;lod=1;f();lod=old}
 export function seasonal(type,f){const old=fall;fall=type;f();fall=old}
+// 远处只留真实的墙、门、窗。近处把这一户的陈设按材质合到同一组里。
+let batch=null
+export function fittings(id,build){
+ const previous=seed,group=new T.Group(),items=new Map()
+ batch=items;reseed(5327+id*383)
+ try{build()}finally{batch=null;seed=previous}
+ for(const [type,rows] of items){
+  const mesh=new T.InstancedMesh(shape[type],mats[type]||paint,rows.length)
+  rows.forEach(([mt,c],i)=>{mesh.setMatrixAt(i,mt);mesh.setColorAt(i,c)})
+  mesh.name=type;mesh.receiveShadow=true;mesh.castShadow=!['light','globe','shade'].includes(type)
+  group.add(mesh)
+ }
+ return group
+}
 function emit(type,color,twig){
  obj.updateMatrix()
  const m=new T.Matrix4().multiplyMatrices(base,obj.matrix),e=m.elements
  if(!e.every(Number.isFinite)||m.determinant()<=0)throw Error('几何尺寸有误 '+type)
+ if(batch){
+  if(!batch.has(type))batch.set(type,[])
+  batch.get(type).push([m,C(color)])
+  return
+ }
  const span=outer?(lod?72:220):lod?12:(fall===3?120:32),key=[type,fall,lod,outer,Math.floor(e[12]/span),Math.floor(e[14]/span)].join('/')
  if(!stacks.has(key))stacks.set(key,{type,lod,fall,outer,items:[]})
  stacks.get(key).items.push([m,C(color),twig])
