@@ -55,3 +55,7 @@ F53,E23,name,catalog,确认,,花间溪,F52,S25
 F54,E23,inProvince,world,确认,E21,,,S26
 F55,E24,name,catalog,确认,,吹花渡,,S25
 F56,E24,inProvince,world,确认,E21,,,S26
+F57,E25,name,catalog,确认,,花脊城,,S27
+F58,E25,name,catalog,确认,,迎风城,F57,S27
+F59,E21,capital,world,确认,E25,,,S26
+F60,E25,inProvince,world,确认,E21,,,S26
