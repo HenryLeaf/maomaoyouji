@@ -1,4 +1,4 @@
-"""从地图数据生成单文件编辑器。加 --images 可重绘仓库中的三张图版。"""
+"""从地图数据生成单文件编辑器。加 --images 可重绘仓库中的图版。"""
 import argparse
 import json
 import shutil
@@ -38,16 +38,23 @@ def render(html):
                 page.locator(f'[data-act="{ext}"]').click()
             export.value.save_as(images / f"世界舆图.{ext}")
 
-        # 下游图沿用全图地物，只调整取景和题签。
-        page.evaluate((SOURCE / "下游图.js").read_text(encoding="utf-8"))
-        page.evaluate("document.fonts.ready")
-        page.screenshot(path=images / "长须江下游.png")
+        # 用独立页面取景，以免上一张局部图隐藏的地物影响下一张。
+        for script, name, width, height in (
+            ("下游图.js", "长须江下游.png", 1104, 654),
+            ("北地图.js", "北地山口.png", 1398, 582),
+        ):
+            inset = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=2)
+            inset.set_content(html)
+            inset.evaluate((SOURCE / script).read_text(encoding="utf-8"))
+            inset.evaluate("document.fonts.ready")
+            inset.screenshot(path=images / name)
+            inset.close()
         browser.close()
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--images", action="store_true", help="同时导出全图和下游图")
+    parser.add_argument("--images", action="store_true", help="同时导出全图、北地图和下游图")
     args = parser.parse_args()
     html = build()
     if args.images:

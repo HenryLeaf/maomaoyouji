@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=5"><title>猫猫游记 · 世界舆图 · 第四版</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=5"><title>猫猫游记 · 世界舆图 · 第五版</title>
 <style>
 :root{--ink:#213e36;--paper:#faf7ed;--light:#d3d5c5;--rust:#9a452c;--sea:#286473;--accent:#25594d;--font:"Songti SC","Noto Serif CJK SC","STSong",serif}
 *{box-sizing:border-box}body{margin:0;color:var(--ink);background:#e5e7dc;font:14px/1.55 "PingFang SC","Noto Sans CJK SC","Microsoft Yahei",sans-serif}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:1px solid transparent;background:transparent;padding:7px 11px;border-radius:6px;white-space:nowrap}button:hover:not(:disabled){background:#e0e7d9}button:disabled{opacity:.32;cursor:default}button.on,.primary{background:var(--accent);color:#fff}button.on:hover:not(:disabled),.primary:hover:not(:disabled){background:#316a5c}input,select,textarea{width:100%;background:#fffdf7;border:1px solid var(--light);border-radius:5px;padding:7px 9px}textarea{resize:vertical;min-height:72px}label{display:block;font-size:12px;color:#53665c;margin:12px 0 0}label input,label textarea,label select{display:block;color:var(--ink);font-size:14px;margin-top:4px}small{color:#62766a}h1,h2,h3,p{margin:0}h1,h2{font-family:var(--font)}h1{font-size:19px;letter-spacing:2px;white-space:nowrap}h2{font-size:22px}.brand{display:flex;gap:10px;align-items:center;margin-right:10px}.stamp{font:700 14px var(--font);background:var(--rust);color:#fff9ea;padding:4px 6px;border-radius:5px}
@@ -8,7 +8,7 @@ header,footer,.bar{display:flex;align-items:center;gap:5px}header,footer{backgro
 header .bar{gap:1px}.right{margin-left:auto}.line{height:21px;width:1px;background:var(--light);margin:0 6px}
 main{flex:1;min-height:0;position:relative;display:flex;overflow:hidden}#stage{flex:1;min-width:0;position:relative;overflow:hidden;background:#e7e7da}#world{width:100%;height:100%;display:block;touch-action:none;user-select:none;outline:none;cursor:grab}#world[data-tool="place"],#world[data-tool="draw"]{cursor:crosshair}#world[data-tool="edit"] [data-id]{cursor:pointer}#world[data-tool="edit"] [data-drag]{cursor:move}
 #zoom{position:absolute;left:auto;right:14px;top:14px;display:flex;background:#fffdf3eb;border:1px solid #c2c8b9;border-radius:7px;box-shadow:0 3px 8px #2336210f;align-items:center}#zoom button{font-size:18px;line-height:1.3}#scale{font-size:12px!important;padding:9px 4px;min-width:50px}
-#zoom #fit,#zoom #lower{font-size:13px}aside{width:288px;background:var(--paper);padding:16px 18px 24px;border-left:1px solid #c5c8b9;overflow:auto}aside p,dialog p{font-size:13px;line-height:1.75;color:#52675e;margin:12px 0}aside .bar{flex-wrap:wrap;margin-top:10px}aside button{padding:6px 8px}.close{font-size:22px;padding:0 7px}.outlined{border-color:#bfc9b7}hr{border:none;border-top:1px solid var(--light);margin:15px 0}.danger{color:var(--rust)}.two{display:grid;grid-template-columns:1fr 1fr;gap:7px}.layer{display:flex;align-items:center;gap:8px;font-size:14px}.layer input{margin:0;width:auto;accent-color:var(--accent)}.entry{display:flex;width:100%;text-align:left;justify-content:space-between;align-items:center;border-bottom:1px solid #e3e3d6}#result{margin-top:7px}#toast{background:#1a3c34f5;max-width:85%;padding:9px 17px;position:absolute;top:14px;left:50%;transform:translateX(-50%);font-size:14px;box-shadow:0 4px 12px #1232;border-radius:7px;color:white;text-align:center;pointer-events:none}
+#zoom #fit,#zoom #lower,#zoom #passView{font-size:13px}aside{width:288px;background:var(--paper);padding:16px 18px 24px;border-left:1px solid #c5c8b9;overflow:auto}aside p,dialog p{font-size:13px;line-height:1.75;color:#52675e;margin:12px 0}aside .bar{flex-wrap:wrap;margin-top:10px}aside button{padding:6px 8px}.close{font-size:22px;padding:0 7px}.outlined{border-color:#bfc9b7}hr{border:none;border-top:1px solid var(--light);margin:15px 0}.danger{color:var(--rust)}.two{display:grid;grid-template-columns:1fr 1fr;gap:7px}.layer{display:flex;align-items:center;gap:8px;font-size:14px}.layer input{margin:0;width:auto;accent-color:var(--accent)}.entry{display:flex;width:100%;text-align:left;justify-content:space-between;align-items:center;border-bottom:1px solid #e3e3d6}#result{margin-top:7px}#toast{background:#1a3c34f5;max-width:85%;padding:9px 17px;position:absolute;top:14px;left:50%;transform:translateX(-50%);font-size:14px;box-shadow:0 4px 12px #1232;border-radius:7px;color:white;text-align:center;pointer-events:none}
 footer{font-size:12px;color:#465f54;border-bottom:none;border-top:1px solid #c5c8b9;padding:7px 17px}footer button{padding:1px 5px;color:#794536}dialog{border:1px solid var(--light);padding:20px 23px;max-width:min(450px,95%);max-height:90dvh;background:var(--paper);color:var(--ink);border-radius:12px}dialog::backdrop{background:#1c332f50}dialog button.entry{padding:11px 8px;white-space:normal}dialog .entry small{margin-left:10px}.muted{font-size:12px;color:#587064}.read{background:#f3eddd;padding:9px 11px;border-radius:5px}
 @media(max-width:920px){header{padding:7px 9px;gap:3px}h1{font-size:16px}button{padding:7px 8px;font-size:13px}.brand{margin-right:2px}.stamp{display:none}#msg{max-width:64%}}
 @media(max-width:750px){#app{height:100dvh}header{gap:3px 5px}.brand{flex:1}h1{font-size:16px;letter-spacing:.03em}#tools{order:4;flex-basis:100%;justify-content:space-between;border-top:1px solid #dddccf;padding-top:4px}header .line{display:none}main{flex-direction:column}aside{height:min(43vh,370px);width:100%;padding:11px 16px;border-top:1px solid #c5c8b9}#zoom{top:6px;right:6px}footer{padding:6px 9px;font-size:11px}#storage{display:none}#msg{max-width:84%}#zoom button{padding:5px 9px}.bar h2{font-size:18px}#tools button{font-size:13px}#toast{font-size:12px;width:max-content}dialog{padding:13px 15px}}
@@ -33,7 +33,7 @@ footer{font-size:12px;color:#465f54;border-bottom:none;border-top:1px solid #c5c
 <div class="bar right"><button id="undo" data-act="undo" title="撤销 Ctrl+Z">撤销</button><button id="redo" data-act="redo" title="重做 Ctrl+Y">重做</button><span class="line"></span><button data-act="import">导入</button><button class="primary" data-act="save">保存与导出</button></div>
 </header>
 <main><div id="stage"><svg xmlns="http://www.w3.org/2000/svg" id="world" role="application" aria-label="可编辑的猫猫世界地图" tabindex="0" data-tool="edit"></svg>
-<div id="zoom"><button data-act="minus" aria-label="缩小">−</button><button data-act="fit" id="scale">100%</button><button data-act="plus" aria-label="放大">＋</button><button data-act="fit" id="fit">全图</button><button data-act="lower" id="lower" title="查看衔蝉城至长须江口">下游</button></div><div id="toast" hidden></div></div>
+<div id="zoom"><button data-act="minus" aria-label="缩小">−</button><button data-act="fit" id="scale">100%</button><button data-act="plus" aria-label="放大">＋</button><button data-act="fit" id="fit">全图</button><button data-act="passView" id="passView" title="长雪山脉的山口与猫冬城">北地</button><button data-act="lower" id="lower" title="查看衔蝉城至长须江口">下游</button></div><div id="toast" hidden></div></div>
 <aside hidden id="panel"></aside></main>
 <section id="jump"><div><b>州府定位</b><span>轻点放大 · 双指缩放</span></div><div id="quick"></div></section>
 <footer><span id="msg"></span><span class="right" id="storage"></span><button data-act="help">用法与依据</button></footer>
@@ -330,32 +330,37 @@ footer{font-size:12px;color:#465f54;border-bottom:none;border-top:1px solid #c5c
       "n": "长雪山脉",
       "v": [
         [
-          606,
-          313
+          631,
+          194
         ],
         [
-          679,
-          296
+          696,
+          182
         ],
         [
-          736,
-          281
+          763,
+          175
         ],
         [
-          832,
-          289
+          819,
+          184
         ],
+        "pass",
         "hs",
         [
-          1018,
-          285
+          1065,
+          184
+        ],
+        [
+          1149,
+          163
         ]
       ],
-      "lx": 863,
-      "ly": 316,
-      "angle": -5,
+      "lx": 742,
+      "ly": 238,
+      "angle": -4,
       "w": 39,
-      "note": "主峰白岭，俗称大白山。猫冬城天晴可望见。",
+      "note": "整条长雪山脉都在离离原以北。主峰白岭，俗称大白山。山北是猫冬州，山口通往猫冬城。",
       "tone": "snow"
     },
     {
@@ -406,33 +411,29 @@ footer{font-size:12px;color:#465f54;border-bottom:none;border-top:1px solid #c5c
       "v": [
         "hs",
         [
-          916,
-          234
+          1001,
+          144
+        ],
+        [
+          1034,
+          113
         ],
         "cat",
-        [
-          878,
-          151
-        ],
         "wc",
         [
-          855,
-          73
-        ],
-        [
-          835,
+          935,
           16
         ]
       ],
-      "lx": 922,
-      "ly": 95,
-      "angle": 0,
+      "lx": 1098,
+      "ly": 128,
+      "angle": -24,
       "w": 7,
-      "note": "从长雪山脉流下，经猫冬州向北流出图幅。未标此后归宿。",
+      "note": "从长雪山脉流下，经猫冬州北部向北流出图幅。未标此后归宿。",
       "arrows": [
         1,
         3,
-        5
+        4
       ]
     },
     {
@@ -441,30 +442,31 @@ footer{font-size:12px;color:#465f54;border-bottom:none;border-top:1px solid #c5c
       "n": "白岭河",
       "v": [
         [
-          732,
-          280
+          755,
+          176
         ],
         [
-          730,
-          238
+          767,
+          121
         ],
         [
-          757,
-          201
+          821,
+          99
         ],
         [
-          776,
-          154
+          868,
+          65
         ],
         "wc"
       ],
-      "lx": 711,
-      "ly": 184,
-      "angle": -61,
+      "lx": 740,
+      "ly": 84,
+      "angle": -33,
       "w": 4,
       "note": "向北汇入寒爪江。",
       "arrows": [
-        2
+        1,
+        3
       ]
     },
     {
@@ -707,19 +709,19 @@ footer{font-size:12px;color:#465f54;border-bottom:none;border-top:1px solid #c5c
       "id": "prairie",
       "k": "land",
       "n": "离离原",
-      "x": 465,
-      "y": 215,
+      "x": 461,
+      "y": 339,
       "dx": 0,
       "dy": 0,
       "angle": -6,
-      "note": "西北是雁国。离城遗迹以北是九命碑，再北才是白草原。"
+      "note": "北端是九命碑。整条长雪山脉都在离离原以北，雁国在原的西北。"
     },
     {
       "id": "bai",
       "k": "land",
       "n": "往白草原 ↑",
-      "x": 456,
-      "y": 44,
+      "x": 440,
+      "y": 160,
       "dx": 0,
       "dy": 0,
       "note": "九命碑以北只知大致方向。这里留白，不示范围与通路。",
@@ -821,9 +823,9 @@ footer{font-size:12px;color:#465f54;border-bottom:none;border-top:1px solid #c5c
       "id": "stone",
       "k": "town",
       "n": "九命碑",
-      "x": 456,
-      "y": 96,
-      "dx": 56,
+      "x": 491,
+      "y": 263,
+      "dx": -57,
       "dy": 0,
       "note": "离离原北端，离城遗迹以北。"
     },
@@ -831,9 +833,9 @@ footer{font-size:12px;color:#465f54;border-bottom:none;border-top:1px solid #c5c
       "id": "ruin",
       "k": "town",
       "n": "离城遗迹",
-      "x": 450,
-      "y": 157,
-      "dx": 64,
+      "x": 487,
+      "y": 299,
+      "dx": 63,
       "dy": 0,
       "note": "与九命碑隔浅谷相望。"
     },
@@ -841,20 +843,20 @@ footer{font-size:12px;color:#465f54;border-bottom:none;border-top:1px solid #c5c
       "id": "gate",
       "k": "town",
       "n": "白岭城",
-      "x": 607,
-      "y": 163,
+      "x": 563,
+      "y": 195,
       "dx": 0,
-      "dy": -26,
+      "dy": -29,
       "note": "猫冬州北门，挨着离离原。"
     },
     {
       "id": "peak",
       "k": "town",
       "n": "白岭",
-      "x": 732,
-      "y": 257,
-      "dx": 53,
-      "dy": 0,
+      "x": 755,
+      "y": 157,
+      "dx": 57,
+      "dy": -10,
       "note": "长雪山脉主峰，又叫大白山。"
     },
     {
@@ -901,10 +903,10 @@ footer{font-size:12px;color:#465f54;border-bottom:none;border-top:1px solid #c5c
       "id": "ear",
       "k": "city",
       "n": "伏耳城",
-      "x": 310,
-      "y": 261,
+      "x": 286,
+      "y": 288,
       "dx": 0,
-      "dy": -40,
+      "dy": -42,
       "p": "离风州",
       "note": "在南国西北，九命碑西南。"
     },
@@ -912,12 +914,12 @@ footer{font-size:12px;color:#465f54;border-bottom:none;border-top:1px solid #c5c
       "id": "cat",
       "k": "city",
       "n": "猫冬城",
-      "x": 887,
-      "y": 192,
-      "dx": 75,
-      "dy": 5,
+      "x": 1030,
+      "y": 76,
+      "dx": 80,
+      "dy": 2,
       "p": "猫冬州",
-      "note": "南国最北一州，州府坐落在寒爪江边。"
+      "note": "猫冬州在长雪山脉以北。州府猫冬城比离离原更北，地处高纬度，临寒爪江。可从山口进城。"
     },
     {
       "id": "lamp",
@@ -1105,8 +1107,8 @@ footer{font-size:12px;color:#465f54;border-bottom:none;border-top:1px solid #c5c
       "id": "wc",
       "k": "joint",
       "n": "白岭河汇口",
-      "x": 835,
-      "y": 122,
+      "x": 934,
+      "y": 51,
       "dx": 0,
       "dy": 0
     },
@@ -1123,8 +1125,8 @@ footer{font-size:12px;color:#465f54;border-bottom:none;border-top:1px solid #c5c
       "id": "hs",
       "k": "joint",
       "n": "寒爪江源",
-      "x": 923,
-      "y": 267,
+      "x": 996,
+      "y": 177,
       "dx": 0,
       "dy": 0,
       "note": "长雪山脉北流的水源，具体源头仅作示意。"
@@ -1139,11 +1141,71 @@ footer{font-size:12px;color:#465f54;border-bottom:none;border-top:1px solid #c5c
       "dy": 0,
       "angle": 4,
       "note": "长须江下游。江口南岸为铃港城，北岸为珠山港。"
+    },
+    {
+      "id": "pass",
+      "k": "town",
+      "n": "山口",
+      "x": 891,
+      "y": 195,
+      "dx": 51,
+      "dy": 37,
+      "note": "从山南翻过长雪山脉，便可往猫冬城。山口未命名，图上位置可调整。"
+    },
+    {
+      "id": "passRoad",
+      "k": "path",
+      "n": "",
+      "v": [
+        [
+          917,
+          351
+        ],
+        [
+          872,
+          326
+        ],
+        [
+          879,
+          289
+        ],
+        [
+          864,
+          261
+        ],
+        [
+          895,
+          229
+        ],
+        "pass",
+        [
+          918,
+          167
+        ],
+        [
+          911,
+          135
+        ],
+        [
+          954,
+          114
+        ],
+        [
+          972,
+          93
+        ],
+        "cat"
+      ],
+      "lx": 910,
+      "ly": 299,
+      "angle": 0,
+      "w": 3.5,
+      "note": "经山口前往猫冬城。虚线只示走向，不代表里程或季节通行条件。"
     }
   ],
   "unplaced": [],
-  "source": "世界书、三国速写、地理方位表。南国十九州，十八州已定名。抱柱州与馋州在蝉州以东的长须江下游，图上先后、岸别与城址仅供试排。",
-  "uid": "east-v4-chicheng"
+  "source": "世界书、三国速写、地理方位表。南国十九州，十八州已定名。整条长雪山脉在离离原以北。猫冬州在山脉以北，可经山口到猫冬城。山口位置、山路走法及长须江下游两州的先后与城址为示意。",
+  "uid": "north-pass-v5"
 }</script>
 <script>
 "use strict";
@@ -1202,13 +1264,17 @@ function smooth(v,loop=false){
 }
 function tform(x,y,angle,s){return '<g transform="translate('+x+' '+y+') rotate('+(angle||0)+')">'+s+'</g>'}
 function peaks(v,o){
+ // 山路与山脊共用山口节点，挪动节点时两侧的山形随之降低。
+ const pass=o.v.includes('pass')?get('pass'):null;
  let s='',size=clip(o.w||30,9,68),t=o.tone==='red'?['#9e735b','#c6a38b','#ecdbc2']:['#718978','#abbba2','#d4dcc5'],count=0;
  for(let z=0;z<2;z++)for(let i=1;i<v.length;i++){
  const a=v[i-1],b=v[i],n=Math.min(120,Math.ceil(dist(a,b)/(size*.74)));
  for(let j=0;j<n;j++){
  const t1=(j+.3+z*.38)/n,k=++count;
  const x=round(a[0]+(b[0]-a[0])*t1),y=round(a[1]+(b[1]-a[1])*t1+z*13-4+4*Math.sin(k*8));
- const sc=round(size/35*(.76+.25*Math.cos(9*k)));
+ const relief=pass?clip((dist([x,y],[pass.x,pass.y])-18)/46,0,1):1;
+ if(relief<.22)continue;
+ const sc=round(relief*size/35*(.76+.25*Math.cos(9*k)));
  s+='<g transform="translate('+x+' '+y+') scale('+sc+')" opacity="'+(z?'.96':'.57')+'"><path d="M-34 17L-20 5L-13 -5L-7 -9L0 -24L8 -12L14 -8L20 2L33 14L14 12L-8 19Z" fill="'+t[2]+'"/><path d="M0 -23L7 -11L15 -6L20 1L33 14L15 10L8 12L-1 3L3 -6L-4 -9Z" fill="'+t[1]+'"/><path d="M-11 -5L0 -24L10 -11L5 -11L7 -6L-1 -13L-7 -6L-6 -11Z" fill="#fff9e7"/><path d="M-32 16L-19 4L-12 -5L-7 -9L0 -24L8 -12L15 -7L21 3L32 13M-16 8L-5 -5M-6 4L0 -5M5 -6L13 6M12 -6L20 5" stroke="'+t[0]+'" fill="none" stroke-width="1.4"/></g>'
  }
  }return s
@@ -1223,7 +1289,7 @@ function frame(){
  let s='<g pointer-events="none"><rect x="8" y="8" width="1904" height="1064" stroke="#8b9074" stroke-width="2" fill="none"/><rect x="14" y="14" width="1892" height="1052" stroke="#8b9074" stroke-width=".8" fill="none"/>';
  s+='<g transform="translate(1428 21)">'+tag('猫猫游记',150,59,21,ochre,700,1,'',7)+tag('世界舆图',149,114,45,ink,700,2,'',5)+path('M48 153H253','#9a704e',1.4)+tag('方位示意　不计里程',150,178,17,'#556658',500,1)+'</g>';
  s+=tform(1816,164,0,tag('北',0,-42,20,ink,700,0)+path('M0 -21L-15 30L0 17L15 30Z',ink,1.8,bg)+path('M0 -21L0 17L-15 30Z',ink,1,ink)+circle(0,5,22,'none','#868768',1));
- s+='<g transform="translate(0 80)">'+path('M47 916H537','#a19b7c',1)+marker('city',61,950,false)+tag('州府',109,948,18,ink,600,1)+marker('town',173,950,false)+tag('城镇与地标',249,948,18,ink,600,1)+path('M329 950q14-12 38 0',blue,5)+tag('江河',405,948,18,ink,600,1)+path('M454 954l11-17 12 17M470 944l6-9 12 18',jade,1.6,'#c9d6bc')+tag('山脉',522,948,18,ink,600,1)+'</g>';
+ s+='<g transform="translate(0 80)">'+path('M47 916H717','#a19b7c',1)+marker('city',61,950,false)+tag('州府',109,948,18,ink,600,1)+marker('town',173,950,false)+tag('城镇与地标',249,948,18,ink,600,1)+path('M329 950q14-12 38 0',blue,5)+tag('江河',405,948,18,ink,600,1)+path('M454 954l11-17 12 17M470 944l6-9 12 18',jade,1.6,'#c9d6bc')+tag('山脉',522,948,18,ink,600,1)+path('M579 950h40',ochre,3.5,'none','stroke-dasharray="7 6"')+tag('路线示意',676,948,18,ink,600,1)+'</g>';
  return s+'</g>'
 }
 function marker(k,x,y,selected,main=false){
@@ -1550,7 +1616,7 @@ function downloads(){dialog('保存与导出',
 function cleanSVG(){return '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">'+markup(false).replace(/ data-(id|drag)="[^"]*"/g,'')+'</svg>'}
 function dl(kind,body,mime){
  const b=body instanceof Blob?body:new Blob([body],{type:mime}),a=document.createElement('a');a.href=URL.createObjectURL(b);
- a.download='猫猫游记·世界舆图-v4_'+new Date().toISOString().slice(0,10)+'.'+kind;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)
+ a.download='猫猫游记·世界舆图-v5_'+new Date().toISOString().slice(0,10)+'.'+kind;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)
 }
 function htmlCopy(){
  const c=document.documentElement.cloneNode(true);
@@ -1580,7 +1646,7 @@ $('file').addEventListener('change',async()=>{
  }catch{notice('无法读取。请选择从本图保存的 JSON 或 HTML 副本。')}finally{$('file').value=''}
 });
 function help(){
- dialog('图上怎么改', '<p>选取模式下拖地点，州名和州府一起动。点地名可改字，点河流、山脉或海岸可调节点。先点一次线，金色的点会带动相接的河或城。</p><p>空处拖动平移，滚轮或双指缩放。用「图层与查找」定位小地名。Shift 拖地名只挪字，触屏可在编辑栏里勾选。Esc 退出当前操作，Ctrl / ⌘ + Z 撤销。</p><p>图据《猫猫游记》世界书、三国速写与地理方位表，已据作者修订北地与长须江下游。岸线、山势和距离作示意。只画江河已知流经段，箭头指下游，无箭头处不定流向。</p><p>南国十九州，十八州有名。抱柱州和馋州都在蝉州以东，长须江下游。两州的先后、岸别与州府城址未定。图上两城暂放在江线上。点「下游」可看整段，选中任一城可对调两州。雁国在离离原西北，九命碑往北只指白草原方向。寒爪江从长雪山脉向北流出，白岭河向北汇入。江口北岸沿用珠山港，潮尾城与港口的相对位置尚待厘清。</p><p>雾月渡经枕窗城、花狸渡到两江城，六猫程。两江城再经迟城、迎风城到衔蝉城，又六猫程。</p>'+btn('reset','还原打开时的底图','outlined danger'))
+ dialog('图上怎么改', '<p>选取模式下拖地点，州名和州府一起动。点地名可改字，点河流、山脉或海岸可调节点。先点一次线，金色的点会带动相接的河或城。</p><p>空处拖动平移，滚轮或双指缩放。用「图层与查找」定位小地名。Shift 拖地名只挪字，触屏可在编辑栏里勾选。Esc 退出当前操作，Ctrl / ⌘ + Z 撤销。</p><p>图据《猫猫游记》世界书、三国速写与地理方位表，已据作者修订北地与长须江下游。岸线、山势和距离作示意。只画江河已知流经段，箭头指下游，无箭头处不定流向。</p><p>南国十九州，十八州有名。抱柱州和馋州都在蝉州以东，长须江下游。两州的先后、岸别与州府城址未定。图上两城暂放在江线上。点「下游」可看整段，选中任一城可对调两州。雁国在离离原西北，九命碑往北只指白草原方向。整条长雪山脉都在离离原以北。再往北是猫冬州，州府猫冬城地处高纬度。虚线表示经山口前往猫冬城的路线，位置可以调整。寒爪江从长雪山脉向北流出，白岭河向北汇入。江口北岸沿用珠山港，潮尾城与港口的相对位置尚待厘清。</p><p>雾月渡经枕窗城、花狸渡到两江城，六猫程。两江城再经迟城、迎风城到衔蝉城，又六猫程。</p>'+btn('reset','还原打开时的底图','outlined danger'))
 }
 document.addEventListener('click',e=>{
  const jump=e.target.closest('[data-jump]');
@@ -1608,6 +1674,17 @@ document.addEventListener('click',e=>{
  case 'redo':restore(true);break;
  case 'fit':fit();break;
  case 'lower':lowerView();break;
+ case 'passView':{
+   const places=['pass','cat','stone','hs','gate','wc','ruin','prairie'].map(get).filter(o=>o&&!o.v);
+   if(!places.length){fit();break}
+   hide.clear();resetUI();
+   const xs=places.map(o=>o.x),ys=places.map(o=>o.y);
+   const left=Math.min(...xs)-121,right=Math.max(...xs)+205;
+   const top=Math.min(...ys)-70,bottom=Math.max(...ys)+64;
+   const ratio=S.clientWidth/Math.max(1,S.clientHeight);
+   view={x:(left+right)/2,y:(top+bottom)/2,z:clip(Math.min(Math.max(W,H*ratio)/(right-left),Math.max(H,W/ratio)/(bottom-top)),.65,8)};
+   paint();break
+ }
  case 'swap':swapPlaces();break;
  case 'minus':zoom(.8);break;
  case 'plus':zoom(1.25);break;

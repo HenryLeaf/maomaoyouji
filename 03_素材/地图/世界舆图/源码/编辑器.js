@@ -54,13 +54,17 @@ function smooth(v,loop=false){
 }
 function tform(x,y,angle,s){return '<g transform="translate('+x+' '+y+') rotate('+(angle||0)+')">'+s+'</g>'}
 function peaks(v,o){
+ // 山路与山脊共用山口节点，挪动节点时两侧的山形随之降低。
+ const pass=o.v.includes('pass')?get('pass'):null;
  let s='',size=clip(o.w||30,9,68),t=o.tone==='red'?['#9e735b','#c6a38b','#ecdbc2']:['#718978','#abbba2','#d4dcc5'],count=0;
  for(let z=0;z<2;z++)for(let i=1;i<v.length;i++){
  const a=v[i-1],b=v[i],n=Math.min(120,Math.ceil(dist(a,b)/(size*.74)));
  for(let j=0;j<n;j++){
  const t1=(j+.3+z*.38)/n,k=++count;
  const x=round(a[0]+(b[0]-a[0])*t1),y=round(a[1]+(b[1]-a[1])*t1+z*13-4+4*Math.sin(k*8));
- const sc=round(size/35*(.76+.25*Math.cos(9*k)));
+ const relief=pass?clip((dist([x,y],[pass.x,pass.y])-18)/46,0,1):1;
+ if(relief<.22)continue;
+ const sc=round(relief*size/35*(.76+.25*Math.cos(9*k)));
  s+='<g transform="translate('+x+' '+y+') scale('+sc+')" opacity="'+(z?'.96':'.57')+'"><path d="M-34 17L-20 5L-13 -5L-7 -9L0 -24L8 -12L14 -8L20 2L33 14L14 12L-8 19Z" fill="'+t[2]+'"/><path d="M0 -23L7 -11L15 -6L20 1L33 14L15 10L8 12L-1 3L3 -6L-4 -9Z" fill="'+t[1]+'"/><path d="M-11 -5L0 -24L10 -11L5 -11L7 -6L-1 -13L-7 -6L-6 -11Z" fill="#fff9e7"/><path d="M-32 16L-19 4L-12 -5L-7 -9L0 -24L8 -12L15 -7L21 3L32 13M-16 8L-5 -5M-6 4L0 -5M5 -6L13 6M12 -6L20 5" stroke="'+t[0]+'" fill="none" stroke-width="1.4"/></g>'
  }
  }return s
@@ -75,7 +79,7 @@ function frame(){
  let s='<g pointer-events="none"><rect x="8" y="8" width="1904" height="1064" stroke="#8b9074" stroke-width="2" fill="none"/><rect x="14" y="14" width="1892" height="1052" stroke="#8b9074" stroke-width=".8" fill="none"/>';
  s+='<g transform="translate(1428 21)">'+tag('猫猫游记',150,59,21,ochre,700,1,'',7)+tag('世界舆图',149,114,45,ink,700,2,'',5)+path('M48 153H253','#9a704e',1.4)+tag('方位示意　不计里程',150,178,17,'#556658',500,1)+'</g>';
  s+=tform(1816,164,0,tag('北',0,-42,20,ink,700,0)+path('M0 -21L-15 30L0 17L15 30Z',ink,1.8,bg)+path('M0 -21L0 17L-15 30Z',ink,1,ink)+circle(0,5,22,'none','#868768',1));
- s+='<g transform="translate(0 80)">'+path('M47 916H537','#a19b7c',1)+marker('city',61,950,false)+tag('州府',109,948,18,ink,600,1)+marker('town',173,950,false)+tag('城镇与地标',249,948,18,ink,600,1)+path('M329 950q14-12 38 0',blue,5)+tag('江河',405,948,18,ink,600,1)+path('M454 954l11-17 12 17M470 944l6-9 12 18',jade,1.6,'#c9d6bc')+tag('山脉',522,948,18,ink,600,1)+'</g>';
+ s+='<g transform="translate(0 80)">'+path('M47 916H717','#a19b7c',1)+marker('city',61,950,false)+tag('州府',109,948,18,ink,600,1)+marker('town',173,950,false)+tag('城镇与地标',249,948,18,ink,600,1)+path('M329 950q14-12 38 0',blue,5)+tag('江河',405,948,18,ink,600,1)+path('M454 954l11-17 12 17M470 944l6-9 12 18',jade,1.6,'#c9d6bc')+tag('山脉',522,948,18,ink,600,1)+path('M579 950h40',ochre,3.5,'none','stroke-dasharray="7 6"')+tag('路线示意',676,948,18,ink,600,1)+'</g>';
  return s+'</g>'
 }
 function marker(k,x,y,selected,main=false){
@@ -402,7 +406,7 @@ function downloads(){dialog('保存与导出',
 function cleanSVG(){return '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">'+markup(false).replace(/ data-(id|drag)="[^"]*"/g,'')+'</svg>'}
 function dl(kind,body,mime){
  const b=body instanceof Blob?body:new Blob([body],{type:mime}),a=document.createElement('a');a.href=URL.createObjectURL(b);
- a.download='猫猫游记·世界舆图-v4_'+new Date().toISOString().slice(0,10)+'.'+kind;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)
+ a.download='猫猫游记·世界舆图-v5_'+new Date().toISOString().slice(0,10)+'.'+kind;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)
 }
 function htmlCopy(){
  const c=document.documentElement.cloneNode(true);
@@ -432,7 +436,7 @@ $('file').addEventListener('change',async()=>{
  }catch{notice('无法读取。请选择从本图保存的 JSON 或 HTML 副本。')}finally{$('file').value=''}
 });
 function help(){
- dialog('图上怎么改', '<p>选取模式下拖地点，州名和州府一起动。点地名可改字，点河流、山脉或海岸可调节点。先点一次线，金色的点会带动相接的河或城。</p><p>空处拖动平移，滚轮或双指缩放。用「图层与查找」定位小地名。Shift 拖地名只挪字，触屏可在编辑栏里勾选。Esc 退出当前操作，Ctrl / ⌘ + Z 撤销。</p><p>图据《猫猫游记》世界书、三国速写与地理方位表，已据作者修订北地与长须江下游。岸线、山势和距离作示意。只画江河已知流经段，箭头指下游，无箭头处不定流向。</p><p>南国十九州，十八州有名。抱柱州和馋州都在蝉州以东，长须江下游。两州的先后、岸别与州府城址未定。图上两城暂放在江线上。点「下游」可看整段，选中任一城可对调两州。雁国在离离原西北，九命碑往北只指白草原方向。寒爪江从长雪山脉向北流出，白岭河向北汇入。江口北岸沿用珠山港，潮尾城与港口的相对位置尚待厘清。</p><p>雾月渡经枕窗城、花狸渡到两江城，六猫程。两江城再经迟城、迎风城到衔蝉城，又六猫程。</p>'+btn('reset','还原打开时的底图','outlined danger'))
+ dialog('图上怎么改', '<p>选取模式下拖地点，州名和州府一起动。点地名可改字，点河流、山脉或海岸可调节点。先点一次线，金色的点会带动相接的河或城。</p><p>空处拖动平移，滚轮或双指缩放。用「图层与查找」定位小地名。Shift 拖地名只挪字，触屏可在编辑栏里勾选。Esc 退出当前操作，Ctrl / ⌘ + Z 撤销。</p><p>图据《猫猫游记》世界书、三国速写与地理方位表，已据作者修订北地与长须江下游。岸线、山势和距离作示意。只画江河已知流经段，箭头指下游，无箭头处不定流向。</p><p>南国十九州，十八州有名。抱柱州和馋州都在蝉州以东，长须江下游。两州的先后、岸别与州府城址未定。图上两城暂放在江线上。点「下游」可看整段，选中任一城可对调两州。雁国在离离原西北，九命碑往北只指白草原方向。整条长雪山脉都在离离原以北。再往北是猫冬州，州府猫冬城地处高纬度。虚线表示经山口前往猫冬城的路线，位置可以调整。寒爪江从长雪山脉向北流出，白岭河向北汇入。江口北岸沿用珠山港，潮尾城与港口的相对位置尚待厘清。</p><p>雾月渡经枕窗城、花狸渡到两江城，六猫程。两江城再经迟城、迎风城到衔蝉城，又六猫程。</p>'+btn('reset','还原打开时的底图','outlined danger'))
 }
 document.addEventListener('click',e=>{
  const jump=e.target.closest('[data-jump]');
@@ -460,6 +464,17 @@ document.addEventListener('click',e=>{
  case 'redo':restore(true);break;
  case 'fit':fit();break;
  case 'lower':lowerView();break;
+ case 'passView':{
+   const places=['pass','cat','stone','hs','gate','wc','ruin','prairie'].map(get).filter(o=>o&&!o.v);
+   if(!places.length){fit();break}
+   hide.clear();resetUI();
+   const xs=places.map(o=>o.x),ys=places.map(o=>o.y);
+   const left=Math.min(...xs)-121,right=Math.max(...xs)+205;
+   const top=Math.min(...ys)-70,bottom=Math.max(...ys)+64;
+   const ratio=S.clientWidth/Math.max(1,S.clientHeight);
+   view={x:(left+right)/2,y:(top+bottom)/2,z:clip(Math.min(Math.max(W,H*ratio)/(right-left),Math.max(H,W/ratio)/(bottom-top)),.65,8)};
+   paint();break
+ }
  case 'swap':swapPlaces();break;
  case 'minus':zoom(.8);break;
  case 'plus':zoom(1.25);break;
