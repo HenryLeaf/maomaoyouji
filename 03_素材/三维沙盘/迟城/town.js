@@ -120,15 +120,27 @@ function facade(w,h,d,levels,shop){
   }
  }else if(rnd()<.44)lantern(.37,.584,z+.143,.062)
 }
+// 街屋先定位置，再添廊檐。新木作不会改变相邻房屋的随机序列。
+export const shopfronts=[]
 let original=0
 function house(x,z,ang,w,d,n,shop=false){
  original++
+ // 两进葛铺的下层由边墙支承。从街上穿堂，一直能望见水。
+ const through=abs(z-2)<.3&&x< -5
+ if(through){
+  ang=0;z=1.89
+  if(x< -8){x=-9.68;w=2.32;d=3.02}
+ }
  const h=.95*n+.115,step=size.step[1],q=ground(x,z)
  const y=max(q,ground(x-.9,z-.91),ground(x+.9,z+.91),ground(x+.9,z-.91),ground(x-.9,z+.91))+.02
  const coat=pick([0xf1dab6,0xf1dfc9,0xe4cba4,0xd9c6ac,0xe6cfa4,0xe6dbc4])
+ shopfronts.push({x,y,z,ang,w,d,h,n,shop,through,coat})
  local(x,y,z,ang,()=>{
   box(0,-.24,0,w+.04,.48,d+.04,stone)
-  box(0,h/2,0,w,h,d,coat)
+  if(through){
+   box(0,(h+.94)/2,0,w,h-.94,d,coat)
+   for(const s of [-1,1])box(0,.47,s*(d/2-.044),w,.94,.088,coat)
+  }else box(0,h/2,0,w,h,d,coat)
   shadow(0,-.018,0,w*1.82,d*1.83)
   facade(w,h,d,n,shop)
   for(let i=1;i<n;i++){
@@ -146,13 +158,13 @@ function house(x,z,ang,w,d,n,shop=false){
   }
   const rise=.54+.056*d
   put('gable',0,h-.013,0,w,rise,d,coat)
-  for(const s of [-1,1])sideWall(s,w,h,d,n,rise)
+  if(!through)for(const s of [-1,1])sideWall(s,w,h,d,n,rise)
   roof(w+.43,d+.55,h,rise)
  })
 }
 export function buildTown(){
  // 固定旧街坊房屋的随机序列，和四乡、树木分别取样。
- original=0;reseed(795288748)
+ original=0;shopfronts.length=0;reseed(795288748)
  const lots=[]
  // Long yards open between the market and the water. Only the centre-facing shops
  // touch the winding lane. The rows behind them turn towards the two side streets.

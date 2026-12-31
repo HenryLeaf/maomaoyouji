@@ -1,6 +1,8 @@
 import {PI,sin,cos,min,abs,H,ground,size,floor as F,stairN,stairTop,pier,ridge,shore} from './atlas.js'
 import {scene,local,put,rand,tint,pick,box,post,ball,beam,shadow,seasonal} from './parts.js'
 import {roof} from './town.js'
+import {setPassing} from './passing.js'
+import {porches} from './porches.js'
 import {leaves} from './land.js'
 import {catModel} from './cats.js'
 
@@ -39,9 +41,6 @@ function paw(x,y,z){
 function awning(){
  const y=F+.955
  const oak=0x64412b
- beam([-.13,F+.43,.02],[-.59,F+.77,-.69],.124,oak,.121,true)
- beam([-.59,F+.77,-.69],[-1.14,y-.093,-1.46],.114,oak,.113,true)
- beam([-1.14,y-.093,-1.46],[-1.86,y-.09,-2.04],.089,oak,.086,true)
  for(let j=0;j<12;j++)box(-1.36,y-.022,-2.96+.16*j,.87,.044,.156,wood)
  for(const z of [-2.89,-1.26]){
   post(-1.06,F,z,.032,.92,wood)
@@ -102,9 +101,9 @@ function verandas(){
   const m=(a+b)*.5
   box(-11.23,y+.839,m,1.37,.051,b-a+.07,0x424444,0,0,.16)
   box(-11.91,y+.747,m,.069,.083,b-a+.091,wood)
-  for(let j=0;j<3;j++)box(-11.86-j*.1,y-.034*(j+1),m,.103,.073,.526,stone)
+  for(let j=0;j<3;j++)box(-11.86-j*.1,y-.034*(j+1),a===-.55?1.973:m,.103,.073,.526,stone)
  }
- for(const [x,z,c,p] of [[-11.46,-4.21,honey,'loaf'],[-11.55,1.76,ink,'nap'],[-11.53,5.75,silver,'sit']])cat(x,F+.128,z,-1.24,c,p)
+ for(const [x,z,c,p] of [[-11.46,-4.21,honey,'loaf'],[-11.55,1.29,ink,'nap'],[-11.53,5.75,silver,'sit']])cat(x,F+.128,z,-1.24,c,p)
  for(const [x,z,c] of [[-14.22,-2.61,ivory],[-14.02,-2.32,honey],[-13.3,4.6,ink]])cat(x,ground(x,z)+.018,z,-1.5,c,'loaf')
  for(let i=0;i<780;i++){
   const x=rand(-19,-13.46),z=rand(-10,10),y=ground(x,z)
@@ -326,4 +325,4 @@ function eastStreet(){
   catModel(scene,animals,{x,y:ground(x,z)+.058,z,coat,pose,size:scale,yaw:yaw-look,look,seed:i})
  }
 }
-export function life(){garden();pavilion();docks();shoreLife();eastStreet();market();verandas()}
+export function life(){garden();pavilion();docks();shoreLife();eastStreet();market();verandas();porches(animals);setPassing(animals)}

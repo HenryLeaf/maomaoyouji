@@ -168,6 +168,23 @@ export function catModel(parent,animals,{coat,pose='loaf',size=1,yaw=0,look=0,ti
  cord(path,up?.025:.028,'tail',40)
  ball(...path.at(-1),.027,.027,.027,pattern==='stripe'||pattern==='calico'?dark:fur)
  const tail=finish()
+ if(overhang){
+  // 尾根守在檐口。用同一条管线的截面，分别做出挑起和沿身体收拢的两段姿态。
+  const poses=[
+   [[0,0,0],[-.093,.04,0],[-.194,.103,.04],[-.277,.091,.087],[-.317,.044,.17]],
+   [[0,0,0],[-.06,.041,.073],[-.042,.029,.168],[.056,.001,.212],[.164,-.012,.194]]
+  ]
+  const g=tail.geometry
+  for(const k of ['position','normal'])g.morphAttributes[k]=[]
+  for(const points of poses){
+   cord(points,.028,'tail',40)
+   ball(...points.at(-1),.027,.027,.027,fur)
+   const pose=mergeGeometries(parts)
+   for(const k of ['position','normal'])g.morphAttributes[k].push(pose.attributes[k])
+   parts.length=0
+  }
+  tail.updateMorphTargets()
+ }
  if(up)tail.position.set(-.158,.238,0)
  else tail.position.set(-.165,.072,-.049)
  add(mask,0,0,0,.108,.095,.094,'face')
@@ -198,7 +215,7 @@ export function catModel(parent,animals,{coat,pose='loaf',size=1,yaw=0,look=0,ti
  head.position.set(up?.182:.111,up?.341:sitting?.301:asleep?.117:dip?.178:.207,dip?.067:up||sitting?0:.028)
  head.scale.set(.74,.91,.9)
  head.rotation.set(tilt,look,0,'YXZ')
- animals.push({root,body,head,tail,up,asleep,look,tilt,coat})
+ animals.push({root,body,head,tail,up,asleep,look,tilt,coat,overhang})
  return root
 }
 

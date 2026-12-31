@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {ground,shore,pier,PI,sin,cos,abs,min,smooth,cross,approach} from './atlas.js'
+import {veteran,bank} from './oldElms.js'
 import {radius} from './districts.js'
 import {seasonal,scene,geo,C,rnd,rand,pick,tint,beam,box,shadow,put} from './parts.js'
 export const grassMaterial=new T.MeshLambertMaterial({vertexColors:true})
@@ -77,7 +78,9 @@ function grove(x,z,h){
 export function elm(x,z,h,hero=false){
  const y=ground(x,z),bark=0x523b2c,key=rnd(),dir=rand(0,PI*2)
  const a=[x,y-.09,z],b=[x+.042*h*cos(dir),y+h*.215,z+.042*h*sin(dir)],c=[x-.019*h,y+.407*h,z+.024*h]
- beam(a,b,h*.033,bark,h*.031,true);beam(b,c,h*.029,0x614636,h*.026,true)
+ if(hero)veteran(x,z,h,y)
+ beam(a,b,h*.033,bark,h*.031,hero?'stock':true)
+ beam(b,c,h*.029,0x614636,h*.026,hero?'crook':true)
  put('pebble',...b,h*.029,h*.031,h*.027,bark,dir)
  shadow(x,y,z,2.2,2)
  for(let i=0;i<7;i++){
@@ -89,14 +92,14 @@ export function elm(x,z,h,hero=false){
   const u=dir+i*2.4,r=h*rand(.253,.482),dx=cos(u),dz=sin(u)
   const mid=[x+dx*r*.55,y+h*rand(.37,.57),z+dz*r*.55]
   const end=[x+dx*r,y+h*(.54+.246*i/branches+rand(-.08,.1)),z+dz*r]
-  beam(i%3===0?b:c,mid,h*.013,bark,h*.013,true)
-  beam(mid,end,h*.008,0x76523a,h*.008,true)
+  beam(i%3===0?b:c,mid,h*.013,bark,h*.013,hero?'crook':true)
+  beam(mid,end,h*.008,0x76523a,h*.008,hero?'crook':true)
   for(let j=0;j<(hero?4:2);j++){
    const q=u+j*2.4,xx=end[0]+h*.124*sin(q),zz=end[2]+h*.124*cos(q),yy=end[1]+h*rand(-.015,.138)
    beam(j===0?mid:end,[xx,yy,zz],h*.0049,bark,h*.0048,true)
    const s=h*rand(.13,.205),k=T.MathUtils.clamp(key+rand(-.055,.055),.001,.999),v=rand(.74,1.27),bud=rnd(),twig=[xx,yy,zz]
    seasonal(1,()=>{
-    put('crown',xx,yy,zz,s*.68,s*.52,s*.66,C(0).setRGB(v*.88,k,bud),q,.2,.35)
+    put(hero?'topiary':'crown',xx,yy,zz,s*.665,s*.478,s*.631,C(0).setRGB(v*.88,k,bud),q,.2,.35)
     for(let l=0;l<(hero?8:4);l++){
      const a=q+2.4*l
      put('leaf',xx+s*.7*cos(a),yy+rand(-.55,.75)*s,zz+s*.7*sin(a),s*1.78,s*1.68,1,C(0).setRGB(v,k,bud),a+1.57,rand(-1.9,-.42),a*.34,twig)
@@ -119,6 +122,7 @@ export function leaves(x,y,z,n,r){
 }
 export function land(){
  terrain()
+ bank()
  road(z=>[approach(z),z],-29,pier-1,2.46)
  for(const j of [-1,1])road(x=>[x,cross(x,j)], -12.7,51,1.84)
  road(x=>[x,9+12*smooth((x-23)/14)-12*smooth((x-43)/6)],22,49,.96,false)
