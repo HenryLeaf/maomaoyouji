@@ -1,10 +1,20 @@
+import {promenade} from './promenade.js'
+import {still} from './still.js'
+import {resident} from './residents.js'
+import {smallWinch,windStreet} from './market.js'
 import {Reflector} from 'three/addons/objects/Reflector.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {places} from './places.js'
 const $=s=>document.querySelector(s), V=T.Vector3
 const scene=new T.Scene(), cam=new T.PerspectiveCamera(43,1,.045,2350)
-const renderer=new T.WebGLRenderer({antialias:true})
+let renderer
+try{
+ renderer=new T.WebGLRenderer({antialias:true})
+}catch(error){
+ $('#boot').textContent='无法打开三维地图。请用支持 WebGL 2 的浏览器，开启硬件加速后重试。'
+ throw error
+}
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.BasicShadowMap
 renderer.shadowMap.autoUpdate=false
@@ -76,6 +86,7 @@ const tilesMaterial=basic.clone()
 tilesMaterial.defines={...tilesMaterial.defines,WET_TILE:1}
 const home=basic.clone()
 home.defines={...home.defines,PAPER_WINDOWS:1}
+const residents=[]
 const groups=new Map(),dummy=new T.Object3D()
 let reservedCourt=false, straight=false
 function put(k,x,y,h,w,b,d,c,ry=0,rx=0,rz=0){
@@ -794,6 +805,9 @@ for(let j=0;j<22;j++){
  for(let k=0;k<3;k++)post(x-2.8-k*.23,y-.45,tide+.378,.028,.009,0x49382c)
  for(let k=0;k<9;k++)ring(x-2.97,y+1.58,tide+.389+k*.043,.26-.033*sin(k*.39),salt)
 }
+cat(8.51,-143.71,tide+1.995,'tabby',0xba7342,'watch',1.06,-.64)
+cat(11.38,-145.65,tide+1.995,'snow',0x36615e,'sit',.89,.74)
+cat(-10.31,-139.32,tide+1.995,'tux',red,'stand',.96,-1.76)
 // Sail battens follow the same billow as the linen.
 const canvas=[]
 for(let j=0;j<8;j++)for(let i=0;i<6;i++){
@@ -833,20 +847,15 @@ function table(x,y,z,w,d,h){
  box(x,y,z+h-.036,w,.072,d,0xaa7645)
  for(let s of [-1,1])for(let t of [-1,1])box(x+s*w*.41,y+t*d*.39,z+h/2,.066,h,.064,wood)
 }
-function cat(x,y,h,c,s=1,asleep=false){
- const b=(a,d,z,w,l,r,col=c)=>ball(x+a*s,y+d*s,h+z*s,w*s,l*s,r*s,col)
- b(-.055,0,.12,.22,.119,.13);b(-.155,0,.119,.105,.115,.129)
- const z=asleep?.1:.235
- b(.122,0,z,.105,.098,.095)
- for(let a of [-1,1]){
-  put('ear',x+(.122+a*.062)*s,y,h+(z+.084)*s,.043*s,.102*s,.04*s,c,0,0,-a*.19)
-  b(.122+a*.043,-.091,z+.01,asleep?.024:.012,asleep?.005:.016,.012,0x302520)
-  b(.122+a*.02,-.091,z-.016,.026,.022,.019,cream)
-  b(.108+a*.05,-.087,.026,.043,.024,.063,cream)
- }
- b(.122,-.113,z-.008,.013,.01,.01,0xc17761)
- for(let i=0;i<20;i++)b(-.117-.153*cos(i*.108),-.144*sin(i*.108),.036,.035,.032,.031)
+function cat(x,y,h,coat,cloth,pose,size,yaw,turn=0,tail=1,moving=false){
+ const pos=point(x,straight?y:y+bend(x,y),h)
+ const c=resident(scene,pos,{coat,cloth,pose,size,yaw,turn,tail,moving})
+ c.east=insideSlope(pos.x,-pos.z)
+ residents.push(c)
+ return c
 }
+const market={point,box,post,beam,ring,lamp,ball,cat}
+const stalls=['tabby','snow','tux','marmalade','calico','seal','ginger','smoke']
 for(let j=0;j<9;j++){
  const x=-36+3.29*j,y=22,h=4
  table(x,y,h,2.77,1.04,.41)
@@ -856,7 +865,9 @@ for(let j=0;j<9;j++){
  }
  for(let a=0;a<6;a++)box(x+(a-2.5)*.507,y,h+2.2,.509,.066,1.89,j%2?green:0x9e5737,.0,-.13)
  for(let k=-3;k<=3;k++)for(let t of [-1,1])fish(x+k*.36,y+t*.211,h+.46,k%2?0x77999b:0xc9bfa8)
- if(j%2===0)cat(x-.51,y-.92,h,0xd39553)
+ if(j!==1&&j!==6)cat(x+(j%2?.77:-.59),y+1,h,stalls[j%8],[green,red,slate,gold][j%4],j%3?'sit':'watch',.93+.06*(j%4),j*.4-1.3,.19).dayOnly=j===3||j===8
+ if([0,2,3,5,7].includes(j))cat(x+.13,y-1.26,h,stalls[(j+3)%8],[0xb6442d,0xb9a967,0x39696a][j%3],j===3?'watch':j%2?'sit':'stand',.8+j*.027,PI+.21*sin(j),-.19).dayOnly=j===5
+ if(j===2)cat(x+.85,y-1.3,h,'ginger',0xedc275,'sit',.64,-2.7)
 }
 for(let i=0;i<2;i++){
  let x=i?-17:-4,y=i?110:66,z=H(y),rise=H(y+22)-z
@@ -887,27 +898,20 @@ for(let a of [-1,1]){
  for(let j=0;j<6;j++)ring(-7.34+a*.33,44,10+j*.07,.24,gold)
 }
 box(-7.34,44,10.391,1.27,.064,.13,wood)
-cat(-5.08,44,10,0xd3a37b)
-// Blue cloth, patched on the lee side.
-for(let i=0;i<9;i++){
- const x=-12-i*5,y=110,h=37
- post(x-1,y+.4,h,.071,2.96);box(x,y+.4,h+2.9,2.3,.076,.078,wood)
- for(let j=0;j<15;j++){
-  let t=j/14
-  box(x-.83+t*1.68,y+.4+.067*sin(t*6),h+2.22+.055*sin(t*6),.135,1.27,.056,green,-.205*cos(t*6))
- }
- if(i===0){
- ball(x,y+.295,h+2.22,.356,.156,.023,cream)
- for(let a of [-1,1])ball(x-.359,y+.295,h+2.22+a*.085,.14,.054,.02,cream,0,0,a*.54)
- ball(x+.231,y+.27,h+2.255,.019,.021,.014,slate)
- }
-}
+cat(-5.02,44,10,'marmalade',green,'sit',.86,-1.16,-.25,-1)
+const wind=windStreet(scene,market)
 house(-12,114,37,7,5,2)
+const mats=[
+ ['ginger',0x438e8a,'curl',.83,-.23],['snow',0x933934,'nap',.87,2.78],
+ ['tux',0x966535,'curl',.68,.63],['seal',0x698c59,'nap',.88,-.28],
+ ['calico',0xbb5241,'curl',.74,3.64],['smoke',0xc48840,'nap',.93,.13],
+ ['tabby',0x186865,'belly',.89,-.16],['marmalade',0x396476,'curl',.77,.36]]
 for(let j=0;j<8;j++){
  let x=-28.81+j*.81,y=88
  for(let k=0;k<24;k++)box(x,y+(k-11.5)*.046,27.02,.749,.036,.044,k%3?0xd8a956:0xc69e58)
  for(let a of [-1,1])box(x+a*.326,y,27.041,.024,.009,1.095,red)
- cat(x,y,27.05,[0xe7c689,0xb17649,0x44464a,0xf3e7cf][j%4],1,true)
+ const [coat,cloth,pose,size,yaw]=mats[j]
+ cat(x+(j%2?.052:-.052),y,27.04,coat,cloth,pose,size,yaw,cos(j)*.35,j%2?-1:1)
 }
 house(-26,92,27,8,5,1)
 function wheel(x,y,z,r){
@@ -915,23 +919,18 @@ function wheel(x,y,z,r){
  for(let j=0;j<5;j++)box(x,y,z,r*2,.036,.038,wood,0,0,j*PI/5)
  ball(x,y,z,.071,.071,.07,red)
 }
-table(8.26,88,27,.93,.61,.36)
-beam([7.41,88,27.04],[7.82,88,27.385],.241,0xc49458,.04)
-post(8.25,88,27.36,.038,.271);wheel(8.25,87.94,27.618,.141)
-beam([7.697,88,27.305],[8.25,88,27.71],.012,cream)
-post(7.678,88,27.26,.142,.068,wood);fish(7.678,88,27.365,gold)
-cat(8.967,88,27,0x46413b,.86)
+const winch=smallWinch(scene,market)
 house(82,114,37,8,5,1)
 table(82,110,37,3.98,1,.52)
 for(let j=0;j<5;j++){
  let x=80.6+j*.7
  post(x,110,37.52,.056,.64+j*.077);wheel(x,109.937,38.08+j*.087,.23+j*.027)
 }
-cat(82,109.19,37,0xc2834e)
+cat(82,108.94,37,'ginger',green,'sit',1.04,-2.77)
 post(-78,132,43,3.22,.41,rock);post(-78,132,43.41,.88,.95,slate)
 for(let a of [0,.75,1.57])ring(-78,132,45.7,1.42,gold,a)
 for(let j=0;j<36;j++)box(-78+2.72*cos(j*PI/18),132+2.72*sin(j*PI/18),43.46,.24,.08,.07,wood,j*PI/18)
-cat(-76,132,43.41,cream)
+cat(-76,132,43.41,'seal',red,'sit',1.06,-1.19)
 for(let j=0;j<3;j++)for(let i=0;i<5-j;i++)box(-17+i*1.42,152.85,49.289+j*.58,1.4,.57,1.12,j===2?0xb6afa2:rock)
 table(-15,151.79,49,1.7,.67,.31)
 for(let j=0;j<4;j++){
@@ -939,10 +938,14 @@ for(let j=0;j<4;j++){
  post(-15.6+j*.39,151.63,49.31,.078,.092,green)
 }
 for(let j=0;j<5;j++)ring(-16.6,151.65,49.04+j*.054,.49,cream)
+cat(-1.88,46.62,10,'smoke',0x985237,'sit',.94,-.35,.41)
+cat(2.09,49.18,10,'calico',0x486d6c,'stand',1.03,-2.74)
+cat(-6.25,88.11,27,'ginger',0x6a7048,'sit',1.05,1.79)
+cat(-6.87,87.54,27,'seal',0x8b5040,'watch',.91,1.28)
 const rack=apron(-124)
 for(let j=0;j<9;j++)fish(-128+j*.38,-124,rack+.45,0xc88643)
 table(-126.45,-124,rack,3.82,.91,.4)
-cat(-127,-124.78,rack-.035,cream)
+cat(-127,-124.94,rack-.026,'snow',slate,'watch',.91,2.59)
 house(-127,-117,apron(-117),7.5,5,1)
 // Window lights follow two separate lanes up from the market.
 for(let j=0;j<=145;j+=2){
@@ -1327,35 +1330,8 @@ for(let j=0;j<72;j++){
  put('leaf',x,y,h-2,w,size,5.72,j%3?0x69685c:0x87806f,j)
  if(j%3===0)pine(x+9,y,hillside(x+9,y)-.92,3.1)
 }
-// The sleeper curls toward the warm end of the stone. Its paws, muzzle and
-// ear tips are meant to be seen from below the rack.
-function sleeper(x,y,z){
- const ginger=0xd28a44, honey=0xe3a35d,russet=0xaa612d, ivory=0xffeac7
- const o=(a,b,h,w,r,d,c,angle=0)=>ball(x+a,y+b,z+h,w,r,d,c,angle)
- o(-.09,.09,.218,.42,.219,.295,ginger,-.21)
- o(-.297,.036,.204,.258,.2,.254,honey)
- for(let j=-1;j<=1;j++)o(-.18+j*.115,.061,.365,.027,.064,.125,russet,-.28)
- for(let i=0;i<30;i++){
-  const a=i*.102
-  o(-.14-.39*cos(a),.009-.388*sin(a),.069,.081,.069,.072,i>26?ivory:i%8<3?russet:honey)
- }
- for(const s of [-1,1]){
-  o(.274+s*.093,-.18,.066,.081,.065,.147,ivory)
-  put('ear',x+.242+s*.121,y-.065,z+.333,.089,.207,.062,ginger,0,-.06,-s*.24)
-  put('ear',x+.242+s*.119,y-.106,z+.338,.057,.158,.024,0xc17765,0,-.06,-s*.24)
- }
- o(.241,-.076,.201,.218,.175,.187,honey)
- for(const s of [-1,1]){
-  o(.245+s*.044,-.246,.155,.065,.047,.044,ivory)
-  for(let j=-3;j<=3;j++)o(.243+s*.092+j*.011,-.247+j*s*.005,.209+.001*j*j,.009,.004,.008,0x563831)
- }
- for(let i=-1;i<=1;i++)o(.238+.049*i,-.171,.333-.011*abs(i),.013,.028,.039,russet)
- o(.245,-.288,.171,.02,.012,.015,0x9a5443)
-}
-
-// At the first bend the road climbs nearly a storey in the length of a
-// house. The rack sits on a level ledge, not on the sloping roadway.
 {
+
  const foot=roadBed(213.7,48.8), height=foot+.66
  box(214,48.8,foot-.36,2.06,2.04,4.12,0x697478)
  box(214,48.8,height,2.24,.12,4.25,0x97a19b)
@@ -1363,7 +1339,7 @@ function sleeper(x,y,z){
  table(214,49.21,height+.06,1.5,1.58,.75)
  for(let j=-5;j<=5;j++)box(214+j*.136,49.21,height+.83,.123,.035,1.59,0xdaa565)
  for(let j=-2;j<=2;j++)for(let k=-1;k<=1;k++)fish(214+.423*k,49.21+.265*j,height+.894,(k+j)%2?0x8e8470:0xc7b799)
- sleeper(213.59,47.56,height+.062)
+ cat(213.59,47.56,height+.062,'ginger',green,'nap',1.21,.36)
  for(let i=0;i<3;i++)post(214.87,47.17+1.54*i,foot+.51,.06,1.02)
  beam([214.87,47.1,height+.76],[214.87,50.91,height+.76],.09,wood)
  // A fork in the crown casts small, broken shadows down the flags.
@@ -1409,6 +1385,42 @@ for(let j=-62;j<=62;j++){
  }
 }
 
+// A low landing opposite the old quay. Looking through the last pair of
+// mooring posts, the upper gates clear the roofline across the river.
+{
+ const x=-3,y=-305,h=tide+1.46
+ for(let i=0;i<25;i++){
+  const q=y+.47-i*.315
+  box(x,q,h-.064,4.55,.128,.308,[0x936547,0x80543c,0x895c3e][i%3])
+  for(const s of [-1,1])post(x+s*1.84,q,h,.026,.004,0x453829)
+ }
+ for(const s of [-1,1]){
+  box(x+s*1.84,y-3.22,h-.22,.19,.206,7.81,0x513026)
+  for(let j=0;j<4;j++)post(x+s*2.12,y+.31-j*2.41,tide-.34,.138,2.21,0x613d27)
+  for(let j=0;j<4;j++)ring(x+s*2.12,y+.31,h+.11+j*.047,.146,0xe1ab67)
+ }
+ // Thin slats round the paper shade and a bent hanger.
+ const pole=x+1.59,q=y-.06
+ post(pole,q,h,.051,1.99,0x623322)
+ beam([pole+.1,q,h+1.96],[pole-.47,q,h+1.96],.06,0x623322)
+ beam([pole,q,h+1.64],[pole-.29,q,h+1.96],.035,0x623322)
+ post(pole-.39,q,h+1.42,.014,.54,0x603123)
+ const a=pole-.39,l=h+1.21
+ put('lamp',a,q,l,.154,.231,.154,0xffcd8c)
+ for(const s of [-1,1])post(a,q,l+s*.21-.017,.101,.039,0x772e20)
+ for(let j=-3;j<=3;j++)ring(a,q,l+j*.053,.157*Math.sqrt(1-(j*.229)**2),0xc86231)
+ for(let j=0;j<8;j++){
+  const t=j*PI/4
+  for(let k=-3;k<3;k++){
+   const p=i=>[a+.157*cos(t)*cos(i*.36),q+.157*sin(t)*cos(i*.36),l+.235*sin(i*.36)]
+   beam(p(k),p(k+1),.006,0xb95628)
+  }
+ }
+ for(let i=0;i<7;i++)ring(x+1.41,y-.63,h+.016+i*.031,.304-.023*i,0xc29359)
+ cat(x-.94,y,h,'marmalade',0x337272,'sit',1.01,2.62,.26,-1).head.rotation.x=-.24
+ cat(x+.66,y+.116,h,'calico',0xc06536,'sit',.73,-2.9,-.51,1).head.rotation.x=-.24
+}
+
 // Inland covered market. The paving spans a small level shelf in the north street.
 const floorZ=hillside(0,554)+1.74
 box(0,554,floorZ-2.05,105,4.1,36,0x9b876e)
@@ -1432,7 +1444,11 @@ for(let s of [-1,1]){
      post(a+k*.49,b,floorZ+.625,.146,.017,0xdca249)
     }
    }
-   if(abs(i)<2)cat(a+.42,b-s*1.12,floorZ,j%2?0xcca16a:0xf2e3ca,1.17,j===2)
+   if(abs(i)<2&&(i+j+s)%3!==0){
+    const k=(i+1)*3+j+(s>0?2:0)
+    cat(a+sin(k),b-s*1.31,floorZ,stalls[k%8],[0x547253,0xb64d27,0xb48943,slate][k%4],
+     ['sit','stand','watch'][j],.86+.097*(k%4),(s>0?PI:0)+sin(k)*.48)
+   }
   }
  }
  for(let i=-44;i<48;i+=11){
@@ -1506,8 +1522,7 @@ for(let k=0;k<800;k++){
  for(let j=0;j<9;j++)ring(bx,by,z+.255+j*.016,.17+.107*Math.sqrt(j/8),j===8?0xe1cb9e:0x368081)
  post(bx,by,z+.35,.253,.012,0xc19b72)
  put('cloth',x+1.62,y+.36,z+3.23,.57,1.3,.52,0x237575)
- cat(x-.67,y-.47,z+.20,0xe4ac63,1.56,true)
- for(let i=0;i<3;i++)ball(x-.96+i*.13,y-.47,z+.52,.039,.04,.126,0xa76336)
+ cat(x-.67,y-.47,z+.196,'ginger',0x426a72,'curl',.98,1.15,-.22)
  // Cool sky reflected from the open north window, warm light from the floor.
  const bounce=new T.PointLight(0xc9e4ff,0,5)
  bounce.position.copy(point(x-.06,y+.46,z+1.45))
@@ -1537,8 +1552,8 @@ for(let k=0;k<800;k++){
   }
  }
  post(x,y,z+.84,1.64,12,bark)
- cat(x-3,y-5,z+.9,0x885735,1.6,true)
- cat(x-1,y-5.8,z+.9,0xe8d6ab,1.36,true)
+ cat(x-3,y-5,z+.9,'tabby',green,'curl',1.12,-.4)
+ cat(x-1,y-5.8,z+.9,'marmalade',red,'nap',.99,1.73)
 }
 straight=false
 straight=true
@@ -1877,6 +1892,7 @@ let stairSurface
   }
  }
  function pavilion(b,v,h,storeys){
+  if(storeys===1)cat(b+.68,v-1.66,h+.085,'calico',0x427364,'sit',1,-.77,.26)
   for(let i=0;i<storeys;i++){
    const z=h+3.34*i,r=2.02-i*.25
    box(b,v,z+.024,2*r+.74,.12,2*r+.64,0x90583b)
@@ -1981,32 +1997,7 @@ let stairSurface
   beam([b+1.73,f+.49,floor+.03],[b+2.35,f+.61,floor+.105],.029,0x8c542a)
   ball(b+1.68,f+.48,floor+.026,.079,.024,.024,ink,.19)
   // A local cat resting on its haunches, looking out of the south opening.
-  const x=b+.37,y=f+.42,fur=0x948e84,tip=0x4a4141,milk=0xffebcd
-  const o=(u,q,h,w,a,d,c,r=0)=>ball(x+u,y+q,floor+h,w,a,d,c,r)
-  o(0,.065,.276,.249,.282,.32,fur)
-  o(0,-.055,.446,.194,.314,.204,fur)
-  o(0,-.202,.49,.156,.224,.089,milk)
-  for(const s of [-1,1]){
-   o(.13*s,.026,.193,.137,.191,.221,fur)
-   o(.113*s,-.19,.195,.059,.184,.067,fur)
-   o(.113*s,-.215,.047,.065,.046,.097,milk)
-   o(.19*s,-.092,.057,.079,.055,.129,milk)
-  }
-  o(-.047,-.142,.718,.207,.18,.173,fur)
-  o(-.127,-.245,.661,.159,.087,.114,milk,.55)
-  o(-.189,-.324,.685,.024,.018,.018,0xbc7875)
-  for(const s of [-1,1]){
-   const a=-.129+.079*s,d=-.288-.042*s
-   o(a,d,.749,.034,.035,.033,0xcda550)
-   o(a-.01,d-.018,.749,.017,.031,.018,0x242127)
-   o(a-.023,d-.029,.763,.006,.006,.006,milk)
-   put('ear',x-.05+.122*s,y-.12-.063*s,floor+.896,.091,.21,.063,tip,-.46,-.15,-.24*s)
-   for(let j=0;j<3;j++)beam([x-.132+.064*s,y-.302-.036*s,floor+.65],[x-.20+.243*s,y-.44-.121*s+j*.021,floor+.64+j*.027],.003,milk)
-  }
-  for(let j=0;j<33;j++){
-   const a=j/32
-   o(.04+.85*a,.26+.33*sin(a*3.54),.073,.078,.072,.076,j>28?milk:j%9<4?tip:fur)
-  }
+  cat(b+.37,f+.43,floor,'tabby',0x527772,'sit',1.06,-.16,-.42,1)
  }
  function teaHouse(b,v,h){
   // A low table and shallow cups sit under the open eaves.
@@ -2041,7 +2032,7 @@ let stairSurface
   table(b-.92,v+1.65,h+.07,1.78,.83,.31)
   cup(b-1.32,v+1.65,h+.38)
   cup(b-.53,v+1.65,h+.38)
-  sleeper(b+1.18,v+1.45,h+.067)
+  cat(b+1.18,v+1.45,h+.067,'ginger',0x376a74,'nap',1.18,-2.62)
  }
  function terrace({b,v,h:level,side,reach,edge,i,w,d}){
   lot(b,v,level,w,d)
@@ -2056,7 +2047,7 @@ let stairSurface
    for(const s of [-1,1])post(b+s*2.34,row-side*.29,level,.09,2.23)
    box(b,row,level+2.21,5.94,.143,1.83,slate,0,side*.18)
    lamp(b+1.91,row,level+1.83,.227)
-   if(i===3)sleeper(b-.86,row,level+.065)
+   if(i===3&&side>0)cat(b-.86,row,level+.065,'smoke',0xb46848,'curl',.95,.81)
    else for(let j=0;j<3;j++){
     const q=b-1.9+.38*j
     post(q,row,level+.06,.158,.205,0x864c31)
@@ -2261,7 +2252,8 @@ for(const [key,items] of groups){
   const thin=key==='box'&&Math.abs(entry[0].determinant())<.22&&scale<5
   const loftPart=abs(e[12]-259.05)<4&&abs(e[14]+130.82)<4.55&&e[13]>33.49
   const small=thin||['ball','ear','ring','round'].includes(key)||key==='box'&&scale<1.52
-  const k=(loftPart?'loft':small?'fine':'main')+Math.floor(e[12]/116)+','+Math.floor(e[14]/116)+(slopeObjects.has(entry)?'/slope':rawObjects.has(entry)?'/raw':'')
+  const size=abs(e[12])<300&&abs(e[14])<216?32:116
+  const k=(loftPart?'loft':small?'fine':'main')+size+':'+Math.floor(e[12]/size)+','+Math.floor(e[14]/size)+(slopeObjects.has(entry)?'/slope':rawObjects.has(entry)?'/raw':'')
   if(!tiles.has(k))tiles.set(k,[])
   tiles.get(k).push(entry)
  }
@@ -2305,6 +2297,10 @@ const dome=new T.Mesh(new T.SphereGeometry(2200,36,18),new T.ShaderMaterial({
  color=mix(vec3(.84,.905,.92),color,smoothstep(.0,.085,t));
  vec3 midnight=mix(vec3(.195,.30,.46),vec3(.013,.039,.126),t*1.8)-c*.036;
  midnight+=smoothstep(.9982,1.,hash(floor(v.xy*482.)))*.68*(1.-c);
+ // A single moon, fixed in the sky for every eye and for the river mirror.
+ float moon=length(v-normalize(vec3(.245,.30,-1.)));
+ midnight+=vec3(.38,.55,.74)*(.39*exp(-8.*moon)+.63*exp(-44.*moon));
+ midnight+=vec3(1.,.94,.79)*(1.-smoothstep(.022,.0238,moon))*(1.-.25*c);
  // A sunlit bank swelling above the far shore. Model the scalloped edge
  // in angular coordinates so that it stays put in the river reflection.
  if(v.z>.0&&t<.68){
@@ -2367,6 +2363,12 @@ function sunlight(shader){
  vec2 gap=wp.xz+vec2(.62,-.64)*(wp.y-31.)-vec2(260.,-151.);
  float opening=.52+.16*sin(gap.x*.48+gap.y*.35)-2.*smoothstep(.68,1.3,length(gap*vec2(.032,.037)));
  float ray=smoothstep(-.32,.58,max(field,opening));
+ vec2 lane=wp.xz+vec2(.62,-.64)*(wp.y-27.);
+ float pool=1.-smoothstep(1.35,5.2,length((lane-vec2(7.,-87.))*vec2(.76,1.7)));
+ float noon=1.-smoothstep(2.,7.,length((lane-vec2(-24.,-88.))*vec2(.68,1.6)));
+ float wall=1.-smoothstep(4.,11.,length((lane-vec2(-8.,-117.))*vec2(.7,1.2)));
+ ray=max(ray,max(.89*noon,.77*wall));
+ ray=mix(ray,.1+.84*pool,1.-smoothstep(3.,6.,length(lane-vec2(8.,-88.))));
  #ifdef USE_INSTANCING
  // Vary the broad courses of grey masonry, leaving wood and cloth alone.
  vec3 stone=vColor.rgb;
@@ -2454,10 +2456,11 @@ for(let k=0;k<4;k++){
 scene.add(shower)
 const glow=new T.PointLight(0xffa053,0,14)
 scene.add(glow)
-let dragging=false,current=46,night=false,pins=false,frame=0
+let dragging=false,current=54,night=true,pins=false,frame=0
 const buttons=[],markers=[]
 // Outer streets follow terrain directly. The older streets use the stepped deck.
 function anchor(i,x,y){
+ if(i===54)return [x,y,tide]
  if(i>=52)return [x,y+bend(x,y),H(y)]
  if(i===49||i===50)return [x,y,tide]
  if(i>=37)return [x,y,ridge.z]
@@ -2474,26 +2477,188 @@ places.forEach(([name,area,txt,ref,x,y],i)=>{
   $('#markers').append(pin);const [px,py,z]=anchor(i,x,y);markers.push([pin,point(px,py,z+(i===15?105:4))])
  }
 })
-function draw(){
+const backdrop=still(renderer,scene,cam)
+const route=promenade(trail)
+const stroll={active:false,running:false,fast:true,direction:1,d:0,yaw:0,pitch:0}
+const pick=$('#pick'),action=$('#action')
+let choice=0,reverse=false,windTime=0,lift=0,goal=0,previous=0,dirty=true
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+$('#trail').setAttribute('d',route.path)
+$('#prints').setAttribute('d',route.path)
+$('#prints').setAttribute('stroke-dasharray',route.end)
+$('#seek').max=route.end
+function faceFlag(i){
+ choice=i
+ for(const [k,b] of [...pick.children].entries()){
+  b.classList.toggle('on',2-k===choice)
+  b.setAttribute('aria-pressed',2-k===choice)
+ }
+ wind.set(0,false,choice)
+ draw(false)
+}
+for(const [k,b] of [...pick.children].entries())b.onclick=()=>faceFlag(2-k)
+faceFlag(0)
+function run(play){
+ stroll.running=play
+ $('#run').textContent=play?'停一停':stroll.fast?'跑起来':'走起来'
+ $('#speed').textContent=stroll.fast?'慢走':'快跑'
+ previous=0
+ draw()
+}
+function routeEye(){
+ const {direction,d,yaw,pitch}=stroll
+ const p=route.view(d,direction,yaw,pitch)
+ cam.position.copy(point(p.x,p.y,p.h));control.target.copy(point(...p.aim));cam.lookAt(control.target)
+ $('#here').setAttribute('cx',p.x);$('#here').setAttribute('cy',-p.y)
+ $('#prints').setAttribute('stroke-dashoffset',route.end-d)
+ $('#step').textContent=p.step+' / 160 级'
+ $('#stop').textContent=p.step<30?'入山巷':p.step<48?'歇脚亭':p.step<73?'沿屋石巷':p.step<90?'香盏肆':p.step<120?'屋后窄阶':p.step<143?'第三弯':'阁下'
+ $('#seek').value=d
+ if(night)nearestLamp()
+}
+function nearestLamp(){
+ let closest=12*12
+ for(let i=0;i<spark.length;i+=3){
+  const r=(spark[i]-cam.position.x)**2+(spark[i+1]-cam.position.y)**2+(spark[i+2]-cam.position.z)**2
+  if(r<closest){closest=r;glow.position.fromArray(spark,i)}
+ }
+ glow.intensity=night&&closest<144?6:0
+}
+function walk(){
+ if(!stroll.active){
+  stroll.direction=current===38||current===42?-1:1
+  stroll.d=route.at(({38:160,40:80,41:36,42:160,43:36})[current]||1)
+  stroll.fast=!reducedMotion.matches
+ }
+ stroll.active=true;stroll.yaw=stroll.pitch=0
+ control.enabled=false
+ document.body.classList.add('walking')
+ $('#walk').hidden=false;action.hidden=true;$('#info').hidden=true
+ cam.fov=cam.aspect<1?88:72;cam.updateProjectionMatrix()
+ routeEye()
+ lightField(point(259,151.5,31),43)
+ run(false)
+}
+$('#seek').oninput=e=>{
+ stroll.d=+e.target.value;stroll.yaw=stroll.pitch=0
+ run(false);routeEye()
+}
+$('#run').onclick=()=>{
+ const s=stroll
+ if(s.d>=route.end&&s.direction>0||s.d<=0&&s.direction<0)s.direction*=-1
+ if(!s.running)s.yaw=s.pitch=0
+ routeEye();run(!s.running)
+}
+$('#speed').onclick=()=>{stroll.fast=!stroll.fast;run(stroll.running)}
+$('#turn').onclick=()=>{
+ stroll.yaw=stroll.pitch=0;stroll.direction*=-1;routeEye();draw()
+}
+$('#leave').onclick=()=>look(current,true)
+const isFlag=()=>current===10||current===52
+function describe(){
+ if(current===8)action.textContent=goal?'送下来':'吊上桌'
+ if(isFlag()){
+  action.textContent=windTime?'风来了…':'等一阵风'
+  action.disabled=windTime>0
+  for(const b of pick.children)b.disabled=!!windTime
+ }
+}
+function act(){
+ if(current===8){
+  goal=1-goal
+  if(reducedMotion.matches){lift=goal;winch.set(goal)}
+ }else if(isFlag()){
+  if(windTime)return
+  reverse=!reverse;windTime=.001
+ }else if(current>=37&&current<=45)walk()
+ else if(current===9)look(46,true)
+ else if(current===46||current===51)look(current===46?51:46)
+ else if(current===16||current===2)look(current===16?2:16)
+ else if(current===54)look(17)
+ else if(current===17||current===0)look(current===17?0:17)
+ describe();previous=0;draw(false)
+}
+action.onclick=act
+function activities(i){
+ stroll.active=stroll.running=false
+ control.enabled=true
+ document.body.classList.remove('walking')
+ $('#walk').hidden=true
+ if(windTime){windTime=0;wind.set(0,false,choice)}
+ lift=goal;winch.set(lift)
+ pick.hidden=!isFlag()
+ action.disabled=false
+ const label=({54:'看万灯上山',0:'到对岸看灯',2:'再逛夜市',9:'去南窗',16:'去早市',17:'看江上白昼',46:'看另一头的夜色',51:'回到南窗'})[i]
+ const onPath=i>=37&&i<=45&&i!==44
+ action.hidden=!(label||onPath||isFlag()||i===8)
+ action.textContent=label||(onPath?'走进石巷':'')
+ describe()
+ for(const b of document.querySelectorAll('[data-view]'))
+  b.classList.toggle('on',onPath?+b.dataset.view===37:+b.dataset.view===i||i===52&&+b.dataset.view===10||i===51&&+b.dataset.view===46)
+}
+function animate(now){
+ const dt=previous?min(stroll.running?.45:.22,(now-previous)/1000):0
+ previous=now
+ if(stroll.running){
+  const s=stroll
+  const speed=s.fast?5.9:1.72
+  s.d=max(0,min(route.end,s.d+dt*s.direction*speed))
+  routeEye()
+  // The first frame starts at rest, including when leaving either landing.
+  if(s.direction>0?s.d===route.end:s.d===0)run(false)
+  return s.running
+ }
+ if(windTime){
+  windTime+=dt
+  if(windTime>=6.5){windTime=0;describe()}
+  wind.set(windTime,reverse,choice)
+  return windTime>0
+ }
+ if(lift!==goal){
+  lift=goal?min(1,lift+dt/2.1):max(0,lift-dt/2.1)
+  winch.set(lift*lift*(3-2*lift))
+  return lift!==goal
+ }
+ return false
+}
+function draw(change=true){
+ dirty||=change
  if(frame)return
- frame=requestAnimationFrame(()=>{
+ frame=requestAnimationFrame(now=>{
   frame=0
+  const again=animate(now)
+  if(again)draw(false)
+  if(!dirty&&(current===8||isFlag())){
+   backdrop.render(false)
+   return
+  }
+  dirty=false
+  const fullRatio=min(devicePixelRatio,1.6)
+  const moving=stroll.running||dragging&&current!==8&&!isFlag()
+  const ratio=moving?min(fullRatio,Math.sqrt(650000/(innerWidth*innerHeight))):fullRatio
+  if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio)
   const distance=cam.position.distanceTo(control.target)
   // Omit the river for inland views facing away from the bank.
-  water.visible=control.target.z>cam.position.z||cam.position.y>150||cam.position.z> -310
-  const range=distance<13&&current!==26&&current!==30&&current<37?133:current===-2?2000:1140
-  const nearFog=current>=0&&current!==26&&current!==30&&current<37?Math.max(0,Math.min(1,(24-distance)/11)):0
+  const courtyard=[2,3,4,5,6,7,8,9,10,12,13,14,16,52,53].includes(current)&&distance<14
+  land.visible=stonesRoad.visible=!courtyard
+  water.visible=!courtyard&&!stroll.active&&(control.target.z>cam.position.z||cam.position.y>150||cam.position.z> -310)
+  const range=stroll.active?(stroll.running?68:130):distance<13&&current!==26&&current!==30&&current<37?133:current===-2?2000:1140
+  const nearFog=stroll.active?.95:current>=0&&current!==26&&current!==30&&current<37?Math.max(0,Math.min(1,(24-distance)/11)):0
   const overview=current===-2
   water.material.uniforms.plan.value=overview?1:0
   scene.fog.density=overview?.00026:T.MathUtils.lerp(night?.00108:.00078,.019,nearFog)
   fallRange.value=overview?1700:current===22?970:790
   rawSlope.visible=current===44
-  stairSurface.visible=builtSlope.visible=!rawSlope.visible
+  stairSurface.visible=builtSlope.visible=!rawSlope.visible&&!courtyard
   for(const mesh of districts){
    const b=mesh.boundingSphere
-   mesh.visible=!(rawSlope.visible?mesh.userData.east:mesh.userData.raw)&&cam.position.distanceTo(b.center)<(mesh.userData.fine?94:range)+b.radius
+   mesh.visible=!(rawSlope.visible?mesh.userData.east:mesh.userData.raw)&&cam.position.distanceTo(b.center)<(courtyard?(mesh.userData.fine?21:94):mesh.userData.fine?(stroll.active?37:94):range)+b.radius
   }
-  renderer.render(scene,cam)
+  for(const {root,east,dayOnly} of residents)root.visible=!(dayOnly&&night)&&(!east||!rawSlope.visible)&&cam.position.distanceToSquared(root.position)<10000
+  cam.layers.enable(1)
+  if(current===8||isFlag())backdrop.render(true)
+  else {backdrop.clear();renderer.render(scene,cam)}
+  $('#boot').hidden=true
   const used=[]
   for(let [b,p] of markers){
    let v=p.clone().project(cam),x=(1+v.x)*innerWidth/2,y=(1-v.y)*innerHeight/2
@@ -2503,8 +2668,12 @@ function draw(){
  })
 }
 function time(dark){
+ if(night!==dark)renderer.shadowMap.needsUpdate=true
  night=dark;halos.visible=dark&&current!==44
- $('#time').textContent=night?'看白昼':'看夜色'
+ const label=night?'看白昼':'看夜色'
+ $('#time span').textContent=$('#time').title=label
+ $('#time').setAttribute('aria-label',label)
+ $('#time use').setAttribute('href',night?'#sun':'#moon')
  atmosphere(dark)
  scene.fog=new T.FogExp2(dark?0x293f68:0xbad8e3,.00126)
  sky.intensity=dark?.69:1.06;sun.intensity=dark?1.22:5.3
@@ -2513,7 +2682,12 @@ function time(dark){
  lit.color.set(dark?0xffbe55:0xe68539).multiplyScalar(dark?3.5:.4)
  scene.userData.windowLight.intensity=dark?.3:22
  glow.intensity=dark?9:0;glow.position.copy(control.target).add(new V(0,1.65,1.5))
- if(current===40){
+ if(stroll.active){
+  nearestLamp()
+ }else if(current===54){
+  glow.position.copy(point(-1.8,-305.06,tide+2.67))
+  glow.color.set(0xffa758);glow.intensity=dark?5.2:0
+ }else if(current===40){
   glow.color.set(dark?0xffad5e:0xffebc8)
   glow.position.copy(point(258.75,134.13,32.14))
   glow.intensity=dark?11:12
@@ -2526,6 +2700,9 @@ function look(i,keep=false,match=false){
  compare.textContent=i===39?'看原坡':'看石巷'
  compare.onclick=()=>look(i===39?44:39,true,true)
  current=i
+ activities(i)
+ $('#note').hidden=true
+ $('#story').setAttribute('aria-expanded',false)
  const p=places[i],mobile=innerWidth/innerHeight
  let eye,aim,fov
  if(p){
@@ -2533,7 +2710,18 @@ function look(i,keep=false,match=false){
   const [X,Y,Z]=anchor(i,x,y)
   const pt=([u,v,h])=>point(X+u,Y+v,Z+h)
   eye=pt(e);aim=pt(a);fov=f
+  if(i===2&&mobile<1.18){
+   // Keep both sides of the fish counter in the same narrow field of view.
+   const t=clamp((1.18-mobile)/.72)
+   eye.lerp(pt([4.5,-3.78,.87]),t)
+   aim.lerp(pt([-1.56,-.83,.54]),t)
+  }
   // Keep the seated cat and the patch of river together on narrow screens.
+  if(i===54&&mobile<1.2){
+   const t=clamp((1.2-mobile)/.8)
+   eye.lerp(pt([0,-3.92,2.14]),t)
+   aim.lerp(pt([0,23,3.17]),t)
+  }
   if(i===46&&mobile<1){
    const narrow=clamp((1-mobile)/.5)
    eye.lerp(pt([-.32,1.42,19.87]),narrow)
@@ -2553,19 +2741,30 @@ function look(i,keep=false,match=false){
  if(match){eye.copy(cam.position);aim.copy(control.target)}
  cam.position.copy(eye);control.target.copy(aim)
  cam.fov=i===-2?min(115,max(69,2*Math.atan(.88/mobile)*180/PI)):fov+max(0,1.18-mobile)*(p?29:47)
+ if(i===54)cam.fov=min(94,2*Math.atan(Math.tan(fov*PI/360)*max(1,1.07/mobile))*180/PI)
+ if(i===8||isFlag())cam.fov=min(110,2*Math.atan(Math.tan(fov*PI/360)*max(1,1.47/mobile))*180/PI)
  cam.updateProjectionMatrix();control.update()
  const close=(eye.distanceTo(aim)<24&&i!==26)||i===39||i===44||i===45,r=close?(i===39||i===44||i===45?52:i>=46?8:i===30||i>=37?29:10):324
- sun.shadow.bias=r===52?-.00016:close?-.000036:-.00088;sun.shadow.normalBias=r===52?.065:close?.014:.21
+ lightField(i===54?point(-3,-305,tide+2):aim,i===54?6:i===8?3:r)
+ if(!keep)rain(i===27)
+ time(keep?night:!!p?.[9])
+}
+function lightField(aim,r){
+ const close=r<100
+ sun.shadow.bias=close?-.000019*r:-.00088
+ sun.shadow.normalBias=close?.002*r:.21
  sun.target.position.copy(aim);sun.position.copy(aim).add(new V(-155,250,160))
  Object.assign(sun.shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:740})
  sun.shadow.camera.updateProjectionMatrix()
  renderer.shadowMap.needsUpdate=true
- if(!keep)rain(i===27)
- time(keep?night:!!p?.[9])
 }
 function resize(){
- cam.aspect=innerWidth/innerHeight;renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))
- renderer.setSize(innerWidth,innerHeight);look(current,true)
+ cam.aspect=innerWidth/innerHeight
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))
+ renderer.setSize(innerWidth,innerHeight);backdrop.clear()
+ if(stroll.active){
+  cam.fov=cam.aspect<1?88:72;cam.updateProjectionMatrix();routeEye();draw()
+ }else look(current,true)
 }
 function rain(show){
  weather.value=show?1:0
@@ -2576,16 +2775,28 @@ function rain(show){
 }
 $('#rain').onclick=()=>rain(!weather.value)
 $('#time').onclick=()=>time(!night)
-$('#map').onclick=()=>look(-1);$('#top').onclick=()=>look(-2)
+$('#map').onclick=()=>look(-1,true);$('#top').onclick=()=>look(-2,true)
 $('#pins').onclick=()=>{pins=!pins;$('#pins').classList.toggle('on',pins);draw()}
-$('#menu').onclick=()=>$('#panel').hidden=!$('#panel').hidden
+$('#menu').onclick=()=>{
+ $('#panel').hidden=!$('#panel').hidden
+ if(!$('#panel').hidden){
+  if(stroll.running)run(false)
+  buttons[current]?.scrollIntoView({block:'center'})
+ }
+}
 $('#hide').onclick=()=>$('#panel').hidden=true
+$('#story').onclick=()=>{
+ $('#note').hidden=!$('#note').hidden
+ $('#story').setAttribute('aria-expanded',!$('#note').hidden)
+}
 $('#back').onclick=()=>look((max(0,current)+places.length-1)%places.length)
 $('#next').onclick=()=>look((current+1)%places.length)
 $('#reset').onclick=()=>look(current,true)
-// Prevent the orbit from slipping underneath the river, while still allowing
-// a cat-height eye to look up. Postpone the reflection pass during a drag.
-
+for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{
+ const i=+b.dataset.view
+ look(i)
+ if(i===37)walk()
+}
 control.addEventListener('start',()=>{dragging=true})
 control.addEventListener('end',()=>{dragging=false;draw()})
 control.addEventListener('change',()=>{
@@ -2596,16 +2807,53 @@ window.onresize=resize
 function clearView(){
  const clean=document.body.classList.toggle('clean')
  $('#clear').setAttribute('aria-pressed',String(clean))
- $('#clear').textContent=clean?'返回地图':'净览'
 }
 $('#clear').onclick=clearView
 let startTap
-renderer.domElement.addEventListener('pointerdown',e=>startTap=[e.clientX,e.clientY])
-renderer.domElement.addEventListener('pointerup',e=>{
- if(startTap&&document.body.classList.contains('clean')&&hypot(e.clientX-startTap[0],e.clientY-startTap[1])<4)clearView()
+const screenCanvas=renderer.domElement
+screenCanvas.addEventListener('pointerdown',e=>{
+ startTap={x:e.clientX,y:e.clientY,id:e.pointerId,yaw:stroll.yaw,pitch:stroll.pitch}
+ if(stroll.active)screenCanvas.setPointerCapture(e.pointerId)
+})
+screenCanvas.addEventListener('pointermove',e=>{
+ if(!stroll.active||startTap?.id!==e.pointerId)return
+ const dx=e.clientX-startTap.x,dy=e.clientY-startTap.y
+ if(hypot(dx,dy)<4)return
+ if(stroll.running)run(false)
+ stroll.yaw=startTap.yaw+dx*4/innerWidth
+ stroll.pitch=max(-1.2,min(1.2,startTap.pitch+dy*2/innerHeight))
+ routeEye();draw()
+})
+screenCanvas.addEventListener('pointercancel',()=>startTap=null)
+screenCanvas.addEventListener('pointerup',e=>{
+ const tap=startTap;startTap=null
+ if(tap?.id!==e.pointerId||hypot(e.clientX-tap.x,e.clientY-tap.y)>5)return
+ if(document.body.classList.contains('clean'))return clearView()
+ if(!$('#panel').hidden){$('#panel').hidden=true;return}
+ if(stroll.active){$('#run').click();return}
+ if(current!==8&&!isFlag())return
+ const ray=new T.Raycaster()
+ ray.layers.set(1)
+ ray.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},cam)
+ if(isFlag()&&!windTime){
+  const hit=ray.intersectObjects(wind.targets)[0]
+  if(hit){faceFlag(wind.targets.findIndex(m=>m===hit.object||m===hit.object.parent));act()}
+ }else if(current===8&&ray.intersectObjects(winch.targets).length)act()
 })
 window.onkeydown=e=>{
- if(e.key==='Escape'&&document.body.classList.contains('clean'))clearView()
+ if(e.key==='Escape'){
+  if(document.body.classList.contains('clean'))clearView()
+  else if(!$('#panel').hidden)$('#panel').hidden=true
+  else if(stroll.active)$('#leave').click()
+  else if(!$('#note').hidden)$('#story').click()
+ }
  if(e.key.toLowerCase()==='h')clearView()
- if(e.key==='ArrowRight')$('#next').click();if(e.key==='ArrowLeft')$('#back').click();if(e.key==='Escape')$('#panel').hidden=true}
+ if(e.target.tagName==='INPUT')return
+ if(e.key==='ArrowRight')$('#next').click()
+ if(e.key==='ArrowLeft')$('#back').click()
+ if(e.code==='Space'&&e.target.tagName!=='BUTTON'){
+  e.preventDefault()
+  if(!e.repeat)(stroll.active?$('#run'):action.hidden?null:action)?.click()
+ }
+}
 resize()
