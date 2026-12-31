@@ -1,0 +1,262 @@
+import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {scene,finish,prepareMaterials} from './model.js'
+import {setLight,frameLight} from './atmosphere.js'
+import {buildLand} from './land.js'
+import {buildFleet,moveFleet} from './fleet.js'
+import {views,waters,crossing} from './map.js'
+
+const $=id=>document.getElementById(id)
+const paths={
+  cat:'M3 12 4 3l5 4q3-1 6 0l5-4 1 9q2 9-9 9T3 12M8 12v1m8-1v1m-5 3h2',
+  sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0',
+  dusk:'M2 16h20M5 20h14M12 3v3M3 8l2 2m16-2-2 2M7 16a5 5 0 1 1 10 0',
+  moon:'M20.8 14.2A9 9 0 0 1 9.7 3.15 9 9 0 1 0 20.8 14.2ZM17 3v6m-3-3h6',
+  focus:'M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5',
+  pin:'M19 10c0 5-7 12-7 12S5 15 5 10a7 7 0 0 1 14 0M14.5 10a2.5 2.5 0 1 0-5 0 2.5 2.5 0 1 0 5 0',
+  map:'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3ZM9 3v15m6-12v15',
+  left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',plus:'M5 12h14M12 5v14',minus:'M5 12h14',
+  reset:'M4 9a8 8 0 1 1 .5 7M4 4v6h6',close:'M6 6l12 12M6 18 18 6',
+  book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  boat:'M12 2v13H4l8-12m3 3 5 8h-5zM2 18h20l-3 3H5z',
+  waves:'M2 7q2.5-3 5 0t5 0 5 0 5 0M2 12q2.5-3 5 0t5 0 5 0 5 0M2 17q2.5-3 5 0t5 0 5 0 5 0',
+  paw:'M6 18c0-2 3-7 6-7s6 5 6 7c0 4-4 2-6 2s-6 2-6-2ZM3 9c-2 1 0 6 2 5s0-6-2-5M21 9c2 1 0 6-2 5s0-6 2-5M8 3c-2 .6-1 6 1 5s1-6-1-5M16 3c2 .6 1 6-1 5s-1-6 1-5',
+  surge:'M12 12V3m-4 4 4-4 4 4M2 15q2.5-3 5 0t5 0 5 0 5 0M2 20q2.5-3 5 0t5 0 5 0 5 0',
+  pause:'M8 5v14m8-14v14',play:'M6 4l13 8-13 8Z'
+}
+const icon=name=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[name]+'"/></svg>'
+document.querySelectorAll('[data-icon]').forEach(el=>{
+  el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon))
+  if(el.title)el.setAttribute('aria-label',el.title)
+})
+
+function start(){
+  const renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
+  renderer.shadowMap.enabled=true
+  renderer.shadowMap.autoUpdate=false
+  renderer.shadowMap.type=T.PCFShadowMap
+  const canvas=renderer.domElement
+  $('map').append(canvas)
+  canvas.setAttribute('aria-label','两江城三维沙盘')
+  const camera=new T.PerspectiveCamera(50,1,.09,4100)
+  const controls=new OrbitControls(camera,canvas)
+  controls.minDistance=.68;controls.maxDistance=1500;controls.maxPolarAngle=Math.PI*.58
+  controls.screenSpacePanning=false
+  controls.maxTargetRadius=810
+  prepareMaterials();buildLand();buildFleet();finish()
+  let index=0,water=0,light=0,changed=true,labels=true,tour=false,running=false,step=0,time=0
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
+  const slider=$('progress').querySelector('input')
+  const pins=[]
+  const catViews=['等船的猫','屋顶晒台','逛船','临江低窗','一条街的岛','荫下小睡','石窝','篝火宴']
+  const number=n=>String(n).padStart(2,'0')
+  function menu(open){
+    $('book').hidden=!open
+    $('list').setAttribute('aria-expanded',open)
+    if(open)$('places').children[index].scrollIntoView({block:'nearest'})
+  }
+  function clean(on){
+    menu(false)
+    document.body.classList.toggle('clean',on)
+    changed=true
+  }
+  function describe(){
+    const view=views[index],w=waters[water]
+    $('number').textContent=number(index+1)+' / '+views.length
+    $('area').textContent=tour?'老城 → 商埠':view.area
+    let note=view.note
+    if(view.seasonal)note+=w.note
+    if(view.title==='石窝'&&water!==1)note=water===0?'水窝连着整条江。冬天水落，才好认出它的边。':'涨水漫过石窝，低沟已经把两岸分开了。'
+    if(view.title==='篝火宴'&&!(water===1&&light===2))note='切到冬桥的灯夜，能看见岩床上的篝火宴。'
+    if(view.title==='等船的猫'&&water!==0)note='平水时，猫在短埠上等船。'
+    if(view.title==='逛船'&&water!==0)note='开舱会要等两江水势都稳下来。'
+    $('place').textContent=tour?w.trip:view.title
+    $('description').textContent=tour?w.note:note
+    $('ride').innerHTML=tour?icon(running?'pause':'play')+(running?'停一停':step>=1?'再来一次':'继续'):icon(water===1?'paw':'boat')+w.trip
+    $('exit').hidden=$('progress').hidden=!tour
+    document.body.classList.toggle('moving',tour)
+    for(const [key,n] of [['lights',light],['waters',water]]){
+      Array.from($(key).children).forEach((el,j)=>el.setAttribute('aria-pressed',j===n))
+    }
+    Array.from($('places').children).forEach((el,i)=>el.setAttribute('aria-current',index===i))
+    changed=true
+  }
+  function look(eye,aim,fov) {
+    camera.fov=fov
+    camera.near=Math.max(.04,Math.min(1.2,new T.Vector3(...eye).distanceTo(new T.Vector3(...aim))*.003))
+    camera.updateProjectionMatrix()
+    camera.position.set(...eye)
+    controls.target.set(...aim);controls.update()
+    changed=true
+  }
+  function follow(){
+    const [x,y,z]=crossing(water,step)
+    if(water===1){
+      const next=crossing(water,Math.min(1,step+.052))
+      look([x-1.7,y+1.66,z+1.18],[x+6.4,next[1]+1.04,next[2]],59)
+    }
+    else look([x-6.3,y+4.4,z+9],[x+1.4,y+1.12,z],56)
+    slider.value=Math.round(step*1000)
+  }
+  function reset(){
+    if(tour)return follow()
+    const {eye,aim,fov}=views[index]
+    const ratio=camera.aspect
+    const fit=index===0||index===views.length-1
+    const dist=fit?Math.max(1,(index===views.length-1?1.15:.58)/ratio):1
+    const pos=eye.map((v,i)=>aim[i]+(v-aim[i])*Math.min(1.63,dist))
+    if(index===0&&ratio<.8)pos[1]*=1.43
+    look(pos,aim,Math.min(83,fov+(ratio<.93?fit?16:12:0)))
+  }
+  function jump(i,defaults=true){
+    tour=running=false
+    menu(false);clean(false)
+    index=(i+views.length)%views.length
+    if(defaults){
+      water=views[index].water??water
+      light=views[index].light??light
+    }
+    setLight(water,light);reset();describe()
+  }
+  function resize(){
+    const w=innerWidth,h=innerHeight
+    renderer.setPixelRatio(Math.min(devicePixelRatio,1.75,Math.sqrt(2400000/(w*h))))
+    renderer.setSize(w,h)
+    camera.aspect=w/h
+    reset()
+  }
+  function zoom(factor){
+    pause()
+    camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target)
+    controls.update()
+  }
+  function pause(){
+    if(running){running=false;describe()}
+  }
+  function locate(){
+    const used=[]
+    const small=innerWidth<=760
+    camera.updateMatrixWorld()
+    for(const {el,p,river} of pins){
+      el.hidden=true
+      if(!labels||tour||camera.position.y<37||document.body.classList.contains('clean'))continue
+      if(river&&index!==views.length-1)continue
+      const v=p.clone().project(camera)
+      if(v.z>1||v.z< -1)continue
+      const x=(1+v.x)*innerWidth/2,y=(1-v.y)*innerHeight/2-23
+      if(x<(small?33:60)||x>innerWidth-(small?46:66)||y<112||y>innerHeight-(small?240:132))continue
+      if(used.some(([u,v])=>Math.abs(x-u)<(small?84:108)&&Math.abs(y-v)<67))continue
+      used.push([x,y]);el.hidden=false
+      el.style.left=x+'px';el.style.top=y+'px'
+    }
+  }
+  views.forEach(({title,pin},i)=>{
+    const button=document.createElement('button')
+    button.innerHTML='<small>'+number(i+1)+'</small>'+title
+    button.onclick=()=>jump(i)
+    $('places').append(button)
+    if(pin){
+      const el=document.createElement('button')
+      el.textContent=title
+      el.onclick=()=>jump(i)
+      $('labels').append(el)
+      pins.push({el,p:new T.Vector3(...pin)})
+    }
+  })
+  for(const [text,x,z] of [['长须江',-413,-85],['清水江',-302,327],['长须江',391,22]]){
+    const el=document.createElement('span')
+    el.className='rivername'
+    el.textContent=text
+    $('labels').append(el)
+    pins.push({el,p:new T.Vector3(x,3,z),river:true})
+  }
+  for(const key of ['lights','waters']){
+    Array.from($(key).children).forEach((el,n)=>el.onclick=()=>{
+      if(key==='lights')light=n
+      else {water=n;if(tour)follow()}
+      menu(false);setLight(water,light);describe()
+    })
+  }
+  $('cats').onclick=()=>{
+    const next=(catViews.indexOf(views[index].title)+1)%catViews.length
+    const target=views.findIndex(view=>view.title===catViews[next])
+    if(next===0)light=0
+    jump(target)
+  }
+  $('list').onclick=()=>menu($('book').hidden)
+  $('close').onclick=()=>menu(false)
+  $('home').onclick=()=>jump(0)
+  $('prev').onclick=()=>jump(index-1)
+  $('next').onclick=()=>jump(index+1)
+  $('minus').onclick=()=>zoom(1.33)
+  $('plus').onclick=()=>zoom(.75)
+  $('reset').onclick=reset
+  $('hide').onclick=()=>clean(true)
+  $('pins').onclick=()=>{
+    labels=!labels;$('pins').setAttribute('aria-pressed',labels);changed=true
+  }
+  $('ride').onclick=()=>{
+    menu(false)
+    if(!tour||step>=1){
+      tour=true;step=0;running=true
+    }else running=!running
+    follow();describe()
+  }
+  $('exit').onclick=()=>jump(index,false)
+  slider.oninput=()=>{
+    running=false;step=Number(slider.value)/1000;follow();describe()
+  }
+  let pointer
+  canvas.addEventListener('pointerdown',e=>{pointer=[e.clientX,e.clientY];menu(false)})
+  canvas.addEventListener('pointerup',e=>{
+    if(pointer&&Math.hypot(e.clientX-pointer[0],e.clientY-pointer[1])<5)clean(false)
+    pointer=null
+  })
+  controls.addEventListener('change',()=>{changed=true})
+  controls.addEventListener('start',pause)
+  addEventListener('resize',resize)
+  addEventListener('keydown',e=>{
+    if(e.key==='Escape'){
+      if(document.body.classList.contains('clean')||!$('book').hidden)clean(false)
+      else if(tour)jump(index,false)
+    }
+    if(e.key.toLowerCase()==='h')clean(!document.body.classList.contains('clean'))
+    if(e.target!==slider){
+      if(e.key==='ArrowLeft')jump(index-1)
+      if(e.key==='ArrowRight')jump(index+1)
+    }
+  })
+  resize();jump(0)
+  // 连续慢帧时停止无人操作的水纹刷新，仍可主动过江和拖动进度。
+  let prev=performance.now(),slowFrames=0
+  const resting=()=>reduce||slowFrames>=4
+  document.addEventListener('visibilitychange',()=>{prev=performance.now()})
+  function tick(now){
+    requestAnimationFrame(tick)
+    if(document.hidden||(!changed&&(resting()&&!running||now-prev<(running?16:40))))return
+    if(!changed&&!running&&slowFrames<4)slowFrames=now-prev>125?slowFrames+1:0
+    const dt=Math.min(.65,Math.max(0,(now-prev)/1000));prev=now
+    time+=dt
+    if(running){
+      step=Math.min(1,step+dt/(water===1?31:23))
+      follow()
+      if(step===1)pause()
+    }
+    const phase=(time/30+.31)%2
+    moveFleet(water,time,tour?step:1-Math.abs(1-phase),tour||phase<1)
+    if(camera.position.y<waters[water].y+.19){
+      camera.position.y=waters[water].y+.19
+      camera.lookAt(controls.target)
+    }
+    if(changed)locate()
+    frameLight(renderer,camera,controls.target,time,changed)
+    renderer.render(scene,camera)
+    changed=false
+  }
+  tick(prev)
+  $('loading').hidden=true
+}
+try{start()}catch(error){
+  $('loading').textContent='沙盘未能载入，请使用支持 WebGL 2 的浏览器并开启硬件加速。'
+  throw error
+}
