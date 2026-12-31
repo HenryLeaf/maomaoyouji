@@ -46,3 +46,4 @@ F44,E16,capital,world,确认,E19,,,S21
 F45,E19,inProvince,world,确认,E16,,,S21
 F46,E20,name,catalog,确认,,霜尾洲,,S22
 F47,E20,inProvince,world,确认,E16,,,S22
+F48,E20,name,catalog,确认,,芳草洲,F46,S24
