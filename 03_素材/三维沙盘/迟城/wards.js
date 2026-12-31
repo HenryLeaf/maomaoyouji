@@ -3,7 +3,7 @@ import * as T from 'three'
 import {PI,sin,cos,ground,shore,size} from './atlas.js'
 import {layout} from './districts.js'
 import {box,put,beam,geo,local,scene,shape,seasonal,detail,outskirts,reseed,C,pick,rand,rnd,tint} from './parts.js'
-import {grassMaterial} from './land.js'
+import {grassMaterial,elm} from './land.js'
 
 // 低面数黑瓦，屋脊微弯，山墙补到屋面下。相向两坡独立计算明暗。
 function roof(){
@@ -17,15 +17,16 @@ function roof(){
 }
 shape.ridge=roof()
 shape.hut=new T.BoxGeometry()
+shape.hamlet=shape.hut
 shape.wood=new T.CylinderGeometry(.63,1,1,5)
 shape.bough=new T.IcosahedronGeometry(1,0)
-function home({x,y,z,w,d,n,angle}){
+function home({x,y,z,w,d,n,angle},rural=false){
  const h=1.23*n+.17,rise=.87+d*.06
  const color=pick([0xefe0c6,0xe4cda9,0xf7e5bd,0xd6c5a8,0xf0ddbf])
  const tile=pick([0x353c41,0x42464b,0x2c313b,0x394047])
  const timber=0x60422c
  local(x,y+.063,z,angle,()=>{
-  put('hut',0,h*.5-.29,0,w,h+.58,d,color)
+  put(rural?'hamlet':'hut',0,h*.5-.29,0,w,h+.58,d,color)
   put('gable',0,h,0,w,rise,d,color)
   put('ridge',0,h-.018,0,w+.75,rise,d+.98,tile)
   box(0,h-.055,0,w+.72,.105,d+.92,0x44382e)
@@ -71,14 +72,21 @@ function home({x,y,z,w,d,n,angle}){
  })
 }
 function tree(x,z,h){
+ if(Math.hypot(x,z)<105){elm(x,z,h*.77);return}
+ h*=.83
  const y=ground(x,z),key=rnd(),a=rand(0,2*PI)
  put('wood',x,y+h*.247,z,h*.024,h*.547,h*.024,0x604532)
  const hue=rand(.61,1.1)
  for(let k=0;k<4;k++){
-  const u=a+k*2.4,r=h*(k?.287:.028),b=h*rand(.316,.459)
+  const u=a+k*2.4,r=h*(k?rand(.225,.42):.028),b=h*rand(.28,.4)
   const X=x+r*cos(u),Z=z+r*sin(u),Y=y+h*(k?rand(.557,.755):.82)
   beam([x,y+.367*h,z],[X,Y,Z],.083,0x634632,.095,true)
-  seasonal(1,()=>put('bough',X,Y,Z,b*1.18,b*.76,b,C(0).setRGB(hue,key,rnd()),u,.17,.04))
+  const bud=rnd()
+  seasonal(1,()=>{
+   put('bough',X,Y,Z,b*1.18,b*.66,b,C(0).setRGB(hue,key,bud),u,.17,.04)
+   put('bough',X-b*.45*cos(u),Y+b*.39,Z-b*.45*sin(u),b*.87,b*.59,b*.74,C(0).setRGB(hue*1.14,key,bud),-u,-.2)
+  })
+  seasonal(5,()=>beam([X,Y,Z],[X+b*.73*cos(u),Y+b*.48,Z+b*.73*sin(u)],.029,0x6a513e,.026,true))
  }
 }
 function streets(roads){
@@ -97,20 +105,16 @@ function streets(roads){
    }
    const m=p.length/3
    if(i)f.push(m-4,m-2,m-1,m-1,m-3,m-4)
-   if(points!==bank&&i%4===2&&rnd()<.88){
-    const d=(width*.5+.42)*(rnd()>.5?-1:1)
-    tree(x+d*cos(angle),z-d*sin(angle),rand(7.1,13.3))
-   }
   }
  }
  const surface=new T.Mesh(geo(p,f,shade),grassMaterial)
  surface.receiveShadow=true;scene.add(surface)
 }
-function courtyard({x,y,z,angle,tall}){
+function courtyard({x,y,z,angle,tall,depth,steps}){
  // 正屋沿中轴抬高，围一方见天的草院。廊檐压低，留出四角。
  const wood=0x653e2a,ink=0x333840
  local(x,y,z,angle,()=>{
-  box(0,-.52,0,28,1.54,24,0x99927a)
+  box(0,.25-depth*.5,0,28,depth,24,0x99927a)
   box(0,.26,1,20,.028,16,0xbfb17b)
   function hall(u,v,w,d,floors,yaw){
    local(u,.25,v,yaw,()=>{
@@ -141,7 +145,19 @@ function courtyard({x,y,z,angle,tall}){
    hall(s*11.7,1.36,14,3.2,1,PI/2)
    hall(s*6.4,10,8,2.8,1,0)
   }
-  for(let j=0;j<8;j++)box(0,.22-j*.035,12.04+.104*j,3,.08,.105,0xaaa79a)
+  // 门下石阶随地面升降，过长时顺墙折回。
+  function tread(x,z,w,d,i){
+   const height=depth-.035*i-.032
+   box(x,.218-i*.035-height*.5,z,w,height,d,0x99927a)
+   box(x,.234-i*.035,z,w,.032,d,0xaaa79a)
+  }
+  const run=Math.min(steps,12)
+  for(let j=0;j<run;j++)tread(0,12.04+.104*j,3,.104,j)
+  if(steps>run){
+   tread(0,13.69,3,.92,run)
+   for(const s of [-1,1])for(let j=1;j<=steps-run;j++)
+    tread(s*(1.448+.104*j),13.69,.104,.92,run+j)
+  }
   for(const s of [-1,1]){
    box(0,.29,s*2,2.5,.03,6,0xe0d6b2)
    box(s*5,.29,1,8,.034,1.5,0xe0d6b2)
@@ -155,10 +171,10 @@ export function buildWards(original){
  outskirts(()=>{
   streets(lots.roads)
   for(const plot of lots.homes)home(plot)
+  for(const plot of lots.villages)home(plot,true)
   for(const yard of lots.yards)courtyard(yard)
   for(const [x,z,h] of lots.courts){
    tree(x,z,h)
-   if(rnd()<.55)tree(x+rand(-3,3),z+rand(-3,3),h*.68)
   }
  })
  return lots

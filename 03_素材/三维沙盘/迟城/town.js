@@ -151,7 +151,7 @@ function house(x,z,ang,w,d,n,shop=false){
  })
 }
 export function buildTown(){
- // 固定原来那 63 栋房屋的随机序列，地形加宽不改变旧街坊。
+ // 固定旧街坊房屋的随机序列，和四乡、树木分别取样。
  original=0;reseed(795288748)
  const lots=[]
  // Long yards open between the market and the water. Only the centre-facing shops
@@ -191,25 +191,11 @@ export function buildTown(){
   box(10,y+.654,z,4.37,.076,.225,0x39414a)
  }
  // Shade is discontinuous. Open courts at the back let the low autumn sun through.
- const trees=[[-.15,0,6.1],[3.22,-7.98,6.1],[-2.25,9.83,5.65],[-11.94,4.06,6.8],
-  [-12.18,-4.47,6.55],[-15.16,-1.87,5.6],[-13,11.89,7.81],[8.64,.48,5.63],[11.28,6.81,5.74],
-  [6.36,13.88,6.08],[1.23,-17.52,6.91],[4.12,19.43,6.12],[4.33,10.55,5.67],
-  [14.88,-8,7.3],[-8.1,-10.04,6.4],[-2.93,-9.64,5.34],[6.26,-9.85,5.83]]
+ const trees=[[-.15,0,7.65],[3.22,-7.98,5.2],[-2.25,9.83,9.3],[-12,4.11,6.9],
+  [-15.86,-3.94,8],[-13,11.89,8.71],[8.64,.48,5.43],[11.28,6.81,8.6],
+  [6.36,13.88,5.08],[1.23,-17.52,10.1],[14.88,-8,8.3],[-8.1,-10.04,6.4],
+  [-2.8,27,10.6],[8.5,30.4,8.75],[16,33,8.35],[-8,31,9],[.8,34,5.6],[14.9,42,5.5]]
  for(const [x,z,h] of trees)elm(x,z,h,true)
- for(const z of [-22.8,-17.51,-13.92,-7.65,-3.93,0,3.91,7.78,10.18,14.36,18.06,22.64]){
-  for(let x=-12;x<25;x+=rand(3.87,7.4)){
-   const b=z+rand(-.43,.43)
-   if(abs(lane(b)-x)<2.55||x>6&&x<15&&abs(z)<7||trees.some(t=>hypot(x-t[0],z-t[1])<4.3))continue
-   if(lots.some(([u,v])=>abs(x-u)<1.77&&abs(b-v)<1.41))continue
-   if(abs(z)>16&&x<-8)continue
-   elm(x,b,rand(4.2,7.18))
-  }
- }
- for(let j=0;j<14;j++){
-  const a=rand(-2.7,2.8),x=6+cos(a)*rand(21,25),z=sin(a)*rand(21,25)
-  if(x< -10||abs(x-3)<2.8||abs(z-9)<1.4||abs(z+9)<1.4||lots.some(([u,v])=>hypot(x-u,z-v)<2.5))continue
-  elm(x,z,rand(4.13,7.9))
- }
  for(const [x,z] of trees)leaves(x,null,z,116,2.45)
  return original
 }

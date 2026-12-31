@@ -29,7 +29,7 @@ function step(s){
  if(!onFoot){
   camera=lens;onFoot=true;markers=false;moving=false
   projection();controls()
-  lighting(time,leaf,new V(0,1,7),true,renderer,15)
+  lighting(time,leaf,new V(3,2,56),true,renderer,89)
   update()
  }
  distance=Math.min(length,Math.max(0,s))
@@ -54,7 +54,7 @@ const wide=()=>camera===plan||camera.position.distanceTo(orbit.target)>18
 function controls(){
  orbit?.dispose()
  orbit=new OrbitControls(camera,renderer.domElement)
- orbit.minDistance=.25;orbit.maxDistance=1970;orbit.maxPolarAngle=Math.PI*.57
+ orbit.minDistance=.25;orbit.maxDistance=1970;orbit.maxPolarAngle=Math.PI*.64
  orbit.minZoom=.6;orbit.maxZoom=220;orbit.zoomToCursor=true
  if(camera===plan){orbit.enableRotate=false;orbit.mouseButtons.LEFT=T.MOUSE.PAN;orbit.touches.ONE=T.TOUCH.PAN}
  orbit.addEventListener('change',request)
@@ -129,7 +129,7 @@ function span(){
 }
 function high(){return camera===plan||span()>230||camera.position.y>100}
 function relight(){
- lighting(time,leaf,playing?new V(0,1,7):orbit.target,playing||wide(),renderer,span())
+ lighting(time,leaf,playing?new V(3,2,56):orbit.target,playing||wide(),renderer,playing?130:span())
  if(camera===plan)scene.fog.density=.00004
  request()
 }
@@ -138,7 +138,7 @@ function update(){
  for(let [i,b] of [...$('time').children].entries())pressed(b,i===time)
  for(let [i,b] of [...$('seasons').children].entries())pressed(b,i===leaf)
  for(let [i,b] of [...$('list').children].entries())b.setAttribute('aria-current',String(i===place))
- for(const [k,q] of [['pins',markers],['walk',track],['all',place===0&&camera===lens&&!onFoot],['top',camera===plan],['scale',!$('card').hidden]])pressed($(k),q)
+ for(const [k,q] of [['stone',place===3&&!track],['pins',markers],['walk',track],['all',place===0&&camera===lens&&!onFoot],['top',camera===plan],['scale',!$('card').hidden]])pressed($(k),q)
  $('trip').hidden=!track||!$('panel').hidden||!$('card').hidden
  $('caption').hidden=track||!$('panel').hidden||(!$('card').hidden&&innerWidth<790)
  $('labels').hidden=!markers||!$('panel').hidden
@@ -193,7 +193,7 @@ function projection(){
  if(!place&&!onFoot)lens.fov=Math.min(118,Math.max(opt,360/Math.PI*Math.atan(.568/ratio)))
  lens.near=onFoot?.012:lens.near
  lens.updateProjectionMatrix()
- const span=track?Math.max(48,46/ratio):Math.max(429,472/ratio)
+ const span=track?Math.max(113,41/ratio):Math.max(429,472/ratio)
  plan.left=-span*ratio;plan.right=-plan.left;plan.top=span;plan.bottom=-span;plan.updateProjectionMatrix()
 }
 function go(i,top=false,reset=false,route=false){
@@ -206,8 +206,8 @@ function go(i,top=false,reset=false,route=false){
  moving=false
  camera=top?plan:lens
  projection()
- const center=track?[0,0,10]:[district.cx,0,district.cz]
- if(top){camera.position.set(center[0],track?105:1100,center[2]+.08);camera.zoom=1;camera.updateProjectionMatrix()}
+ const center=track?[2,0,56]:[district.cx,0,district.cz]
+ if(top){camera.position.set(center[0],track?220:1100,center[2]+.08);camera.zoom=1;camera.updateProjectionMatrix()}
  else {camera.position.set(...eye);lens.near=i===0?1:i>=17?.15:.012;lens.updateProjectionMatrix()}
  controls()
  orbit.target.set(...(top?center:target))
@@ -237,7 +237,7 @@ for(let [i,[title,area]] of views.entries()){
  b.innerHTML='<em>'+String(i+1).padStart(2,'0')+'</em>'+title+'<span>'+area+'</span>'
  b.onclick=()=>go(i);$('list').append(b)
 }
-for(let [i,label,pos] of [[16,'旧渡街坊'],[17,'东街'],[18,'北边的树'],[19,'千家灯火'],[1,'旧渡'],[4,'榆下'],[11,'浅泽'],[12,'空亭'],[8,'葛布院'],[13,'黑瓦河'],[6,'砚铺'],[3,'东坡'],[10,'临水石阶'],[7,'井边'],[1,'长须江',[-15,.2,43]]]){
+for(let [i,label,pos] of [[16,'旧渡街坊'],[17,'东街'],[18,'北边的树'],[19,'千家灯火'],[1,'旧渡'],[4,'榆下'],[11,'浅泽'],[12,'空亭'],[8,'葛布院'],[13,'黑瓦河'],[6,'砚铺'],[3,'望城石'],[10,'临水石阶'],[7,'井边'],[1,'长须江',[-15,.2,148]]]){
  const b=document.createElement('button')
  b.textContent=label;b.onclick=()=>go(i);$('labels').append(b)
  pins.push([b,pos||views[i][6]])
@@ -252,6 +252,7 @@ $('next').onclick=()=>change(1);$('prev').onclick=()=>change(-1)
 $('reset').onclick=()=>{if(onFoot){pause();step(distance);relight()}else go(place,camera===plan,true,track)}
 $('clear').onclick=$('open').onclick=clearUI
 $('all').onclick=()=>go(0)
+$('stone').onclick=()=>go(3)
 $('top').onclick=()=>go(0,true)
 $('scale').onclick=()=>showPanel('card')
 $('menu').onclick=()=>showPanel('panel')
@@ -272,7 +273,7 @@ $('play').onclick=()=>{
 $('position').oninput=e=>{
  step(Number(e.target.value)*length/1000);pause();relight()
 }
-const stops=[5,4,6,7,8,10,1,12,17]
+const stops=[5,4,6,7,8,9,10,1,12,17]
 $('cats').onclick=()=>go(stops[(stops.indexOf(place)+1)%stops.length])
 const ray=new T.Raycaster()
 let down,animate
@@ -306,4 +307,4 @@ window.addEventListener('keydown',e=>{
 })
 window.addEventListener('resize',resize)
 land();const original=buildTown();life();buildWards(original);finish();season(leaf)
-resize();go(0)
+resize();go(3)

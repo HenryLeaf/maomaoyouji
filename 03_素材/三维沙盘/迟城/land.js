@@ -1,19 +1,20 @@
 import * as T from 'three'
-import {ground,shore,pier,PI,sin,cos,abs,min,smooth,cross,lane} from './atlas.js'
+import {ground,shore,pier,PI,sin,cos,abs,min,smooth,cross,approach} from './atlas.js'
 import {radius} from './districts.js'
 import {seasonal,scene,geo,C,rnd,rand,pick,tint,beam,box,shadow,put} from './parts.js'
 export const grassMaterial=new T.MeshLambertMaterial({vertexColors:true})
-function axis(){
+const pathMaterial=new T.MeshLambertMaterial({vertexColors:true})
+function axis(north=false){
  const a=[]
  for(let x=-2450;x<2450;){
   a.push(x)
-  x+=abs(x)>850?42:abs(x)>110?6:abs(x)>56?2:abs(x)>23?.59:.28
+  x+=north&&x>88&&x<134?(x>116?.24:.87):abs(x)>850?42:abs(x)>142?6:abs(x)>56?2:abs(x)>23?.59:.28
  }
  return a
 }
 function terrain(){
  const a=axis(),n=a.length,p=[],colors=[],ids=[]
- for(const z of a)for(const x of a){
+ for(const z of axis(true))for(const x of a){
   const h=ground(x,z),f=p.length/3
   const broad=.24*sin(.042*x+.4*sin(z*.063))*cos(z*.055)+.23*sin(x*.029-z*.028)+.42*sin(z*.017+x*.012)
   const wave=Math.hypot(x,z)>80?broad:.26*sin(.47*x+sin(z*1.74)*.43)*cos(z*.38)+.19*sin(x*.17-z*.48)+.45*sin(z*.059+x*.085)
@@ -60,48 +61,51 @@ function road(get,start,stop,width,slabs=true){
    }
   }
  }
- const m=new T.Mesh(geo(p,ids,colors),grassMaterial);m.receiveShadow=true;scene.add(m)
+ const m=new T.Mesh(geo(p,ids,colors),pathMaterial);m.receiveShadow=true;scene.add(m)
 }
 function grove(x,z,h){
  const y=ground(x,z)
  put('limb',x,y+h*.26,z,h*.026,h*.6,h*.026,0x65523e)
  const k=rnd()
- seasonal(3,()=>{for(let i=0;i<6;i++){
-  const r=h*rand(.212,.342)
-  put('crown',x+rand(-.33,.33)*h,y+rand(.51,.79)*h,z+rand(-.27,.27)*h,r*1.24,r*.82,r,C(0).setRGB(rand(.6,.93),k,rnd()))
- }})
+ for(let i=0;i<4;i++){
+  const r=h*rand(.255,.402),a=i*2.4+k*5
+  const X=x+h*.26*cos(a),Z=z+h*.26*sin(a),Y=y+h*rand(.56,.81)
+  beam([x,y+h*.41,z],[X,Y,Z],h*.012,0x594333,h*.011,true)
+  seasonal(3,()=>put('crown',X,Y,Z,r*1.26,r*.71,r,C(0).setRGB(rand(.6,.93),k,rnd())))
+ }
 }
 export function elm(x,z,h,hero=false){
  const y=ground(x,z),bark=0x523b2c,key=rnd(),dir=rand(0,PI*2)
  const a=[x,y-.09,z],b=[x+.042*h*cos(dir),y+h*.215,z+.042*h*sin(dir)],c=[x-.019*h,y+.407*h,z+.024*h]
  beam(a,b,h*.033,bark,h*.031,true);beam(b,c,h*.029,0x614636,h*.026,true)
+ put('pebble',...b,h*.029,h*.031,h*.027,bark,dir)
  shadow(x,y,z,2.2,2)
  for(let i=0;i<7;i++){
   let u=i*2.4
   beam([x,y+.31,z],[x+.56*cos(u),y-.04,z+.56*sin(u)],h*.0087,0x574037,.048,true)
  }
- const branches=hero?11:7
+ const branches=hero?9:7
  for(let i=0;i<branches;i++){
-  const u=dir+i*2.4,r=h*rand(.19,.347),dx=cos(u),dz=sin(u)
+  const u=dir+i*2.4,r=h*rand(.253,.482),dx=cos(u),dz=sin(u)
   const mid=[x+dx*r*.55,y+h*rand(.37,.57),z+dz*r*.55]
-  const end=[x+dx*r,y+h*(.61+.24*i/branches+rand(-.08,.1)),z+dz*r]
-  beam(i%3===0?b:c,mid,h*.017,bark,h*.018,true)
-  beam(mid,end,h*.012,0x76523a,h*.012,true)
+  const end=[x+dx*r,y+h*(.54+.246*i/branches+rand(-.08,.1)),z+dz*r]
+  beam(i%3===0?b:c,mid,h*.013,bark,h*.013,true)
+  beam(mid,end,h*.008,0x76523a,h*.008,true)
   for(let j=0;j<(hero?4:2);j++){
    const q=u+j*2.4,xx=end[0]+h*.124*sin(q),zz=end[2]+h*.124*cos(q),yy=end[1]+h*rand(-.015,.138)
-   beam(j===0?mid:end,[xx,yy,zz],h*.0058,bark,h*.0056,true)
-   const s=h*rand(.11,.183),k=T.MathUtils.clamp(key+rand(-.055,.055),.001,.999),v=rand(.74,1.27)
+   beam(j===0?mid:end,[xx,yy,zz],h*.0049,bark,h*.0048,true)
+   const s=h*rand(.13,.205),k=T.MathUtils.clamp(key+rand(-.055,.055),.001,.999),v=rand(.74,1.27),bud=rnd(),twig=[xx,yy,zz]
    seasonal(1,()=>{
-    put('crown',xx,yy,zz,s*.76,s*.6,s*.72,C(0).setRGB(v*.88,k,rnd()),q,.2,.35)
+    put('crown',xx,yy,zz,s*.68,s*.52,s*.66,C(0).setRGB(v*.88,k,bud),q,.2,.35)
     for(let l=0;l<(hero?8:4);l++){
      const a=q+2.4*l
-     put('leaf',xx+s*.7*cos(a),yy+rand(-.55,.75)*s,zz+s*.7*sin(a),s*1.78,s*1.68,1,C(0).setRGB(v,k,rnd()),a+1.57,rand(-1.9,-.42),a*.34)
+     put('leaf',xx+s*.7*cos(a),yy+rand(-.55,.75)*s,zz+s*.7*sin(a),s*1.78,s*1.68,1,C(0).setRGB(v,k,bud),a+1.57,rand(-1.9,-.42),a*.34,twig)
     }
    })
    if(hero||j===0){
     seasonal(5,()=>{
-     for(let l=0;l<3;l++)
-      beam([xx,yy,zz],[xx+.68*s*sin(q+l*2),yy+.7*s,zz+.68*s*cos(q+l*2)],.013,bark,.01,true)
+     for(let l=0;l<2;l++)
+      beam([xx,yy,zz],[xx+.49*s*sin(q+l*2),yy+.45*s,zz+.52*s*cos(q+l*2)],.009,bark,.007,true)
     })
    }
   }
@@ -115,22 +119,30 @@ export function leaves(x,y,z,n,r){
 }
 export function land(){
  terrain()
- road(z=>[z<19?lane(z)+(1.5-lane(z))*smooth((-z-22)/7):lane(19)+(4-lane(19))*smooth((z-19)/6),z], -29,pier-1,2.46)
+ road(z=>[approach(z),z],-29,pier-1,2.46)
  for(const j of [-1,1])road(x=>[x,cross(x,j)], -12.7,51,1.84)
- road(x=>[x,9+12*smooth((x-23)/14)],22,48,.96,false)
+ road(x=>[x,9+12*smooth((x-23)/14)-12*smooth((x-43)/6)],22,49,.96,false)
  road(z=>[42+.15*sin(z),z],0,20,.86,false)
- road(z=>[-12.4-.15*sin(z),z],-10,10,1.16,false)
+ road(z=>[-12.4-.15*sin(z),z],-10,10,.87,false)
  road(x=>[x,2],-12.74,-11.91,1.12,false)
  road(x=>[x,shore(x)-3.1],-32,46,1.06,false)
- for(let i=0;i<2150;i++){
-  const x=rand(-1070,1210),z=rand(-1120,870)
-  if(ground(x,z)<.6 ||radius(x,z)<1.03|| (abs(x)<57&&abs(z)<70)||sin(x*.061)+cos(z*.08)<-.53)continue
-  grove(x,z,rand(3.2,12.7))
+ // 树丛沿田埂断续生长。渡口至坡脚之间留一片远望的空地。
+ for(let i=0;i<196;i++){
+  const u=rand(-995,1160),v=rand(-907,775),a=rand(0,PI),n=rand(2,10)
+  for(let j=0;j<n;j++){
+   const x=u+cos(a)*j*7+rand(-5,5),z=v+sin(a)*j*7+rand(-6,6)
+   if(ground(x,z)<.65||radius(x,z)<1.05||abs(x)<63&&abs(z)<148)continue
+   grove(x,z,rand(4.2,14.8))
+  }
  }
- for(let i=0;i<136;i++){
-  const x=rand(-61,62),z=rand(-55,49)
-  if(ground(x,z)<.6||(abs(x-1)<25&&abs(z)<26)||abs(shore(x)-3.1-z)<1.5||abs(x-3)<5||abs(z-9)<2||abs(z+9)<2||x>26&&z>-12)continue
-  if(radius(x,z)>1&&(abs(x)>31||abs(z)>37))grove(x,z,rand(2.3,5.6))
+ for(const [x,z,h] of [[-36,39,8],[-40,41,5],[32,53,7],[29,52,5],[-24,72,9.8],[29,119,5.4]])grove(x,z,h)
+ for(let i=0;i<4350;i++){
+  const z=rand(24,pier-4.6),d=1.63+rnd()**2*18
+  const x=approach(z)+(i%2?1:-1)*d,y=ground(x,z)
+  if(y<.12||z>shore(x)-4||abs(x-9.8)<1.1&&abs(z-58)<1.5)continue
+  const h=rand(.06,.22)
+  put('tuft',x,y+h*.38,z,.32,h,1,pick([0xb8ae57,0x889644,0xa2a248,0xccbe79]),rand(0,PI))
+  if(i%19===0)put('pebble',x,y+h*.8,z,.024,.02,.024,0xfff8d7)
  }
  for(let i=0;i<2300;i++){
   const a=rand(0,PI*2),x=i<1150?-48+29*rand(.97,1.12)*cos(a):rand(-47,53)

@@ -1,4 +1,4 @@
-import {PI,sin,cos,min,abs,H,ground,size,floor as F,stairN,stairTop,pier} from './atlas.js'
+import {PI,sin,cos,min,abs,H,ground,size,floor as F,stairN,stairTop,pier,ridge,shore} from './atlas.js'
 import {scene,local,put,rand,tint,pick,box,post,ball,beam,shadow,seasonal} from './parts.js'
 import {roof} from './town.js'
 import {leaves} from './land.js'
@@ -48,7 +48,70 @@ function awning(){
   box(-1.4,y-.071,z,.98,.062,.05,oak)
  }
  for(const [z,coat] of [[-2.57,'socks'],[-2.12,'ginger'],[-1.69,'patches']]){
-  catModel(scene,animals,{x:-1.165,y,z,size:.91,coat,pose:'loaf',yaw:Math.PI,look:1.24,seed:z})
+  catModel(scene,animals,{x:-1.065,y,z,size:.91,coat,pose:'loaf',yaw:Math.PI,look:z< -2.3?-1.5:1.24,overhang:true,seed:z})
+ }
+}
+// 这家铺子开得早，案边先围了一圈小猫。檐边三条尾巴垂在灶后。
+function market(){
+ const y=F+.03
+ const fish=(x,h,z,c,a)=>local(x,h,z,a,()=>{
+  ball(0,0,0,.065,.014,.029,c)
+  for(const t of [-1,1])ball(-.072,0,.011*t,.026,.006,.01,c,-t*.62)
+  for(const u of [-.022,0,.022])box(u,.013,0,.004,.003,.034,0x754226,-.46)
+  ball(.041,.011,.005,.005,.005,.005,ink)
+ })
+ local(-.518,y,-2.24,PI/2,()=>{
+  // 砌矮灶，陶盘搁在旁边的短木架上。
+  box(0,.07,0,.537,.14,.281,0x50453c)
+  for(let j=-3;j<=3;j++){
+   box(.07*j,.145,0,.07,.018,.253,j%2?0x992d15:0xd25e28)
+   box(.07*j,.161,0,.02,.015,.308,0x352421)
+  }
+  for(let s of [-1,1])box(s*.272,.15,0,.036,.091,.302,0x917665)
+  for(let i=-1;i<=1;i++)fish(.154*i,.187,.012,0xf6b962,i*.17+.89)
+  for(let s of [-1,1]){
+   table(s*.515,0,0)
+   for(let j=0;j<3;j++)post(.504*s,.13+.008*j,0,.1+j*.007,.01,0x95aea0)
+   if(s>0)fish(.51,.166,0,0xdc8f43,.04)
+   else for(let j=-1;j<=1;j++)fish(-.51,.176,j*.045,0x9aa6ab,0)
+  }
+ })
+ for(const [x,z,a,c,p,s] of [[-.882,-2.202,1.27,ivory,'sit'],[-.036,-2.4,-1.14,honey,'sit'],
+  [.094,-1.946,-1.73,silver,'sit',.72],[.393,-2.29,-1.8,ink,'loaf'],[-.085,-1.39,.65,ivory,'stand',.8],
+  [-.245,-3.27,.52,honey,'loaf'],[.62,-1.36,-.8,silver,'sit']])cat(x,y,z,a,c,p,s)
+ // 葛布挑到檐外，长短各异，留一条路通往后院。
+ for(const [x,z,side] of [[3.37,-3.76,1],[-1.33,3.61,-1]]){
+  const h=F+1.04
+  beam([x,F,z],[x,h,z],.043,wood)
+  beam([x,h-.04,z],[x+side*1.95,h+.23,z],.034,wood)
+  for(let i=0;i<4;i++){
+   const c=[0xaab9ad,0xf7e6b4,0x528184,0xddbb88][i],d=.46+.083*sin(i*1.78)
+   box(x+side*(.296+i*.396),h+.105*i-d*.5,z,.34,d,.015,c,.012,.07,side*.119)
+  }
+ }
+}
+// 邻居从廊下就能串门。走到尽头，低廊散开，几家都能走到水边。
+function verandas(){
+ for(const [a,b] of [[-7.16,-3.35],[-.55,3.3],[4.48,7.14]]){
+  const y=F+.127
+  for(let j=0;j<Math.ceil((b-a)/.09);j++)box(-11.32,y-.018,a+j*.09,.973,.036,.087,tint(wood,.85,1.25))
+  for(const z of [a+.1,b-.13]){
+   for(const x of [-11.68,-10.94])post(x,F-.53,z,.032,1.43,wood)
+   box(-11.32,y+.691,z,1.086,.039,.066,wood)
+  }
+  const m=(a+b)*.5
+  box(-11.23,y+.839,m,1.37,.051,b-a+.07,0x424444,0,0,.16)
+  box(-11.91,y+.747,m,.069,.083,b-a+.091,wood)
+  for(let j=0;j<3;j++)box(-11.86-j*.1,y-.034*(j+1),m,.103,.073,.526,stone)
+ }
+ for(const [x,z,c,p] of [[-11.46,-4.21,honey,'loaf'],[-11.55,1.76,ink,'nap'],[-11.53,5.75,silver,'sit']])cat(x,F+.128,z,-1.24,c,p)
+ for(const [x,z,c] of [[-14.22,-2.61,ivory],[-14.02,-2.32,honey],[-13.3,4.6,ink]])cat(x,ground(x,z)+.018,z,-1.5,c,'loaf')
+ for(let i=0;i<780;i++){
+  const x=rand(-19,-13.46),z=rand(-10,10),y=ground(x,z)
+  if(y<.04||abs(z-2)<1.05||cos(z*1.9+x*.56)+sin(z*.62-x*1.84)<.17)continue
+  const h=rand(.072,.168)
+  put('tuft',x,y+h*.44,z,.26,h,1,pick([0xada651,0x9f9f45,0x828e3b]),rand(0,PI))
+  if(i%8===0)ball(x,y+h*.84,z,.02,.014,.019,ivory)
  }
 }
 function garden(){
@@ -63,7 +126,7 @@ function garden(){
   put('tuft',xx,y+.039,z,.12,.083,1,pick([0x9fa93b,0x688849]),a)
  }
  for(let k=0;k<8;k++)put('pebble',-.7+.021*k,y+.024,-.56+.15*k,.147,.084,.099,tint(stone,.64,1.31),k)
- for(const [x,z,a,coat,p] of [[1.42,-2.3,1.1,silver,'stand'],[2.78,-2.56,-.6,ivory,'sit'],[3.21,-1.5,-1.42,honey,'stand'],[.14,4,.4,ivory,'loaf'],[1.18,6,1.1,ink,'stand'],[1.8,-6.25,.36,ink,'sit'],[1.92,2.24,2,silver,'stand'],[3.87,4.9,0,honey,'sit']])cat(x,F+.036,z,a,coat,p)
+ for(const [x,z,a,coat,p] of [[1.85,-2.93,1.3,silver,'stand'],[2.78,-2.56,-.6,ivory,'sit'],[3.21,-1.5,-1.42,honey,'stand'],[.14,4,.4,ivory,'loaf'],[1.18,6,1.1,ink,'stand'],[1.8,-6.25,.36,ink,'sit'],[1.92,2.24,2,silver,'stand'],[3.87,4.9,0,honey,'sit']])cat(x,F+.036,z,a,coat,p)
  // Small stalls and the route from the street into the court.
  for(const [x,z,a] of [[3.78,-1.8,-PI/2],[3.59,-5.4,-PI/2],[-.8,-4,PI/2],[4.99,2.28,-PI/2],[.91,5,PI/2]]){
   local(x,F+.018,z,a,()=>{
@@ -180,8 +243,9 @@ function boat(x,z,yaw,dim,canopy){
 function docks(){
  // Thirteen bored stones face the river. The centre remains clear for the ferry.
  // A few worn stones mark the top of the path across the plain.
- put('pebble',37,ground(37,21)+.105,21,.94,.422,.782,stone,.34)
- put('pebble',36.3,ground(36.3,21.6)-.06,21.6,.46,.244,.49,stone,.37)
+ const [u,v]=ridge
+ put('pebble',u,ground(u,v)+.137,v,1.13,.393,.874,stone,.34)
+ put('pebble',u-.72,ground(u-.72,v+.61)-.023,v+.61,.46,.244,.49,stone,.37)
  box(4,.026,pier-.49,5.7,.768,1.84,0x88796b)
  for(let j=0;j<12;j++)box(4,.417,pier-1.22+.14*j,5.74,.028,.133,tint(0xa5957a,.82,1.16))
  for(let j=0;j<13;j++){
@@ -199,9 +263,12 @@ function docks(){
  boat(4.12,pier+1.29,0,size.ferry,true)
  line([[2.702,.48,pier+1.32],[2.70,.45,pier+.601],[2.702,.57,pier+.16],[2.75,.49,pier+.04]],.011,0xd6b685)
  box(4.72,.337,pier+.682,.38,.034,.964,wood,0,.236)
- boat(9.55,pier+2.15,.32,size.skiff,false)
- boat(-1.6,pier+2.2,-.5,size.skiff,false)
- for(const p of [[-27,41],[-4,50],[47,59],[22,48],[-48,36],[-61,44],[66,63]])boat(...p,.33,size.skiff,false)
+ for(const [x,d,a,c,p,s] of [[2.87,-.14,1.12,ink,'sit'],[3.31,.18,1.37,honey,'loaf'],
+     [3.63,-.12,.48,ivory,'sit'],[4.32,.119,1.25,silver,'loaf'],[4.72,.152,.83,honey,'sit',.74]]){
+  cat(x,.196+.081*((x-4.12)/1.8)**4,pier+1.29+d,a,c,p,s)
+ }
+ for(let j=0;j<16;j++)box(5.13+j*.027,.207+j*.0013,pier+1.29,.026,.013,.396,j%4?0xd9b674:0x996947)
+ for(const [x,d] of [[10,3.9],[-2.5,4.6],[-27,13],[-4,25],[47,19],[22,12],[-48,7],[-61,9],[66,42]])boat(x,shore(x)+d,x*.175,size.skiff,false)
  cat(5.655,.435,pier-.479,-.53,ivory,'sit')
  cat(3.724,.435,pier-.29,1.34,honey,'loaf')
  for(let j=0;j<4;j++)local(1.56+.24*j,.438,pier-1.16,0,()=>{box(0,.11,0,.213,.22,.21,wood);box(0,.179,0,.22,.024,.221,0xdab278)})
@@ -259,4 +326,4 @@ function eastStreet(){
   catModel(scene,animals,{x,y:ground(x,z)+.058,z,coat,pose,size:scale,yaw:yaw-look,look,seed:i})
  }
 }
-export function life(){garden();pavilion();docks();shoreLife();eastStreet()}
+export function life(){garden();pavilion();docks();shoreLife();eastStreet();market();verandas()}

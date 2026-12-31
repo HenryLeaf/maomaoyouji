@@ -47,7 +47,7 @@ const mask=new T.SphereGeometry(1,48,32)
 const {sin,cos,abs,max}=Math
 const step=T.MathUtils.smoothstep
 const V=T.Vector3
-export function catModel(parent,animals,{coat,pose='loaf',size=1,yaw=0,look=0,tilt=0,x,y,z,full=1,seed=0}){
+export function catModel(parent,animals,{coat,pose='loaf',size=1,yaw=0,look=0,tilt=0,x,y,z,full=1,seed=0,overhang=false}){
  const [base,accent,iris,pattern,white]=coats[coat]
  const fur=new T.Color(base),dark=new T.Color(accent),milk=new T.Color(cream)
  const russet=new T.Color(0xd97731)
@@ -162,7 +162,8 @@ export function catModel(parent,animals,{coat,pose='loaf',size=1,yaw=0,look=0,ti
   }
  }
  const body=finish()
- const path=up?[[0,0,0],[-.107,-.028,.011],[-.218,-.109,.054],[-.321,-.096,.077],[-.351,-.035,.086]]:
+ const path=overhang?[[0,0,0],[-.084,-.018,0],[-.118,-.146,.009],[-.151,-.281,.014],[-.196,-.32+.035*sin(seed*7),.023]]:
+  up?[[0,0,0],[-.107,-.028,.011],[-.218,-.109,.054],[-.321,-.096,.077],[-.351,-.035,.086]]:
   [[0,0,0],[-.091,-.024,.073],[-.013,-.043,.186],[.126,-.044,.196]]
  cord(path,up?.025:.028,'tail',40)
  ball(...path.at(-1),.027,.027,.027,pattern==='stripe'||pattern==='calico'?dark:fur)

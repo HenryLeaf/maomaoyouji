@@ -43,10 +43,10 @@ function texture(kind){
  const tex=new T.CanvasTexture(a);return tex
 }
 const foliage=new T.MeshLambertMaterial({map:texture('leaf'),alphaTest:.35,side:T.DoubleSide})
-const tuft=new T.MeshLambertMaterial({map:texture('grass'),alphaTest:.27,side:T.DoubleSide})
+const tuft=new T.MeshLambertMaterial({emissive:0x2a2613,map:texture('grass'),alphaTest:.27,side:T.DoubleSide})
 const contact=new T.MeshBasicMaterial({map:texture('shade'),transparent:true,depthWrite:false})
 const crown=new T.MeshLambertMaterial({flatShading:true})
-const mats={bough:crown,ridge:new T.MeshLambertMaterial({side:T.DoubleSide,flatShading:true}),tile:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),shade:contact,light:lamp,globe:lamp,crown,leaf:foliage,tuft}
+const mats={bough:crown,ridge:new T.MeshLambertMaterial({side:T.DoubleSide,flatShading:true}),tile:new T.MeshPhongMaterial({shininess:18,specular:0x596470,vertexColors:true,side:T.DoubleSide}),shade:contact,light:lamp,globe:lamp,crown,leaf:foliage,tuft}
 const stacks=new Map(),instances=[],obj=new T.Object3D()
 let base=new T.Matrix4(),lod=0,fall=0,outer=false
 export function outskirts(f){outer=true;f();outer=false}
@@ -57,16 +57,16 @@ export function local(x,y,z,yaw,f){
 }
 export function detail(f){const old=lod;lod=1;f();lod=old}
 export function seasonal(type,f){const old=fall;fall=type;f();fall=old}
-function emit(type,color){
+function emit(type,color,twig){
  obj.updateMatrix()
  const m=new T.Matrix4().multiplyMatrices(base,obj.matrix),e=m.elements
  if(!e.every(Number.isFinite)||m.determinant()<=0)throw Error('几何尺寸有误 '+type)
  const span=outer?(lod?72:220):lod?12:(fall===3?120:32),key=[type,fall,lod,outer,Math.floor(e[12]/span),Math.floor(e[14]/span)].join('/')
  if(!stacks.has(key))stacks.set(key,{type,lod,fall,outer,items:[]})
- stacks.get(key).items.push([m,C(color)])
+ stacks.get(key).items.push([m,C(color),twig])
 }
-export function put(type,x,y,z,w,h,d,c,a=0,b=0,r=0){
- obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.set(b,a,r,'YXZ');emit(type,c)
+export function put(type,x,y,z,w,h,d,c,a=0,b=0,r=0,twig){
+ obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.set(b,a,r,'YXZ');emit(type,c,twig)
 }
 export const box=(...p)=>put('block',...p),ball=(...p)=>put('ball',...p)
 export const post=(x,y,z,r,h,c)=>put('post',x,y+h/2,z,r,h,r,c)
@@ -102,15 +102,17 @@ export function season(t){
  for(const {type,m,fall,items} of instances){
   if(!fall)continue
   if(fall===4){m.visible=t>0;m.count=t===1?Math.ceil(items.length*.18):items.length;continue}
-  if(fall===5){m.visible=t===2;continue}
-  const swatches=t===0?[0x457449,0x789b49,0x98ad59]:t===1?[0x73925d,0xc8bb50,0xf1af4b,0xdd7536,0x9eae4e]:[0xde8737,0xc15521,0xf6bc4c,0xb97938]
+  if(fall===5){m.count=t===2?items.length:0;m.visible=!!m.count;continue}
+  const swatches=t===0?[0x457449,0x789b49,0x98ad59]:t===1?[0x73925d,0xc8bb50,0xf1af4b,0xdd7536,0x9eae4e]:[0xcb8937,0xaf6027,0xf5c765,0x9f713d]
   let n=0
-  items.forEach(([mt,c],i)=>{
+  items.forEach(([mt,c,twig])=>{
    // Consistent autumn colour per tree. Blue channel carries a stable thinning key.
    const k=c.g
-   if(t===2 && c.b < (fall===3?.45:.79))return
-   const factor=t===2?(fall===3?.67:.43):t===1?.94:1.06
+   if(t===2 && (c.b < (fall===3?.69:.886)||type==='crown'&&fall===1))return
+   const factor=t===2?(fall===3?.58:.46):t===1?.94:1.06
    mat.copy(mt).scale(new V(factor,factor,factor))
+   // 最后一簇叶子收在枝梢，随叶片缩小，避免脱离细枝。
+   if(twig&&t===2)for(let j=0;j<3;j++)mat.elements[12+j]=twig[j]+(mt.elements[12+j]-twig[j])*factor
    const a=t===1?(k<.48?0:k<.73?4:k<.87?1:k<.965?2:3):Math.floor(k*swatches.length)%swatches.length
    m.setColorAt(n,C(swatches[a]).multiplyScalar(c.r*(type==='leaf'?1.25:1)))
    m.setMatrixAt(n++,mat)

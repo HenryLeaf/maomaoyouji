@@ -7,7 +7,7 @@ function obstacles(scene){
  const bins=new Map(),mat=new Matrix4(),index=x=>Math.floor(x/16)
  for(const m of scene.children){
   const trunk=m.name==='wood'
-  if(!['block','post','hut','wood'].includes(m.name))continue
+  if(!['block','post','hut','hamlet','wood'].includes(m.name))continue
   for(let i=0;i<m.count;i++){
    m.getMatrixAt(i,mat)
    const a=mat.elements

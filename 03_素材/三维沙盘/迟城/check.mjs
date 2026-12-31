@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {Box3,Matrix4,Vector3} from 'three'
-import {district, boundary, radius} from './districts.js'
-import {H,size,eye,ground,tread,views,stairN,floor,passage,length,stairEnd,pier} from './atlas.js'
+import {district, boundary, radius, heights} from './districts.js'
+import {H,size,eye,ground,tread,views,stairN,floor,passage,length,stairEnd,pier,crest,ridge,approach} from './atlas.js'
 
 const close=(v,w)=>assert.ok(Math.abs(v-w)<1e-6,`${v} ≠ ${w}`)
 const range=(v,a,b)=>assert.ok(v>=a-1e-6&&v<=b+1e-6,`${v} 超出 ${a}–${b}`)
@@ -39,7 +39,7 @@ const {buildWards}=await import('./wards.js')
 land()
 const original=buildTown()
 life()
-const {homes,yards,roads}=buildWards(original)
+const {homes,yards,roads,villages,courts}=buildWards(original)
 finish();scene.updateMatrixWorld()
 // 两江城六岛江盆中商埠岛岸顶的 360 段多边形面积和住宅地块数。
 // 此处量取迟城的实际外缘和实际生成的房屋，独立目录也能运行。
@@ -51,10 +51,27 @@ for(let i=0;i<3600;i++){
 range(Math.abs(area-329044.46),0,1)
 range(Math.abs(area-district.area),0,1)
 const count=kind=>scene.children.filter(m=>m.name===kind).reduce((n,m)=>n+m.count,0)
-assert.equal(original,63)
+assert.equal(original,64)
 assert.equal(homes.length,count('hut'))
 assert.equal(original+count('hut'),1862)
 assert.equal(yards.length,7)
+assert.equal(count('hamlet'),villages.length)
+for(const h of homes.concat(villages)){
+ const {low,high}=heights(h)
+ assert.ok(low>h.y+.063-.58&&high<h.y+.063+.04,'房脚接地，门前留空')
+}
+for(const h of yards){
+ const {low,high}=heights(h)
+ assert.ok(low>h.y+.25-h.depth&&high<h.y+.25,'合院台基')
+}
+assert.ok(villages.length>0&&villages.every(p=>radius(p.x,p.z)>1&&ground(p.x,p.z)>0))
+assert.ok(courts.length>0&&courts.length<homes.length/2)
+for(const [x,z] of courts)assert.ok(ground(x,z)>0)
+assert.deepEqual(views[3][3],crest)
+close(crest[1],ground(...ridge)+.53+eye)
+range(Math.abs(approach(ridge[1])-ridge[0]),1.12,1.6)
+const aboard=animals.filter(a=>a.root.position.z>pier+.7)
+assert.ok(aboard.length>=3&&aboard.every(a=>a.root.position.x<5))
 assert.ok(roads.length>20)
 for(const [x,z] of [...homes,...yards].map(o=>[o.x,o.z])){
  assert.ok(radius(x,z)<1)
@@ -62,7 +79,7 @@ for(const [x,z] of [...homes,...yards].map(o=>[o.x,o.z])){
 }
 for(const axis of ['x','z']){
  const a=homes.map(o=>o[axis])
- range(Math.max(...a)-Math.min(...a),...(axis==='x'?[760,825]:[485,555]))
+ range(Math.max(...a)-Math.min(...a),...(axis==='x'?[710,825]:[460,555]))
 }
 const canopies=t=>{
  season(t)
@@ -78,14 +95,15 @@ for(const m of scene.children){
  for(let j=0;j<m.count;j++){
   m.getMatrixAt(j,tmp)
   box.copy(m.geometry.boundingBox).applyMatrix4(tmp)
-  if(box.min.x>6||box.max.x<-19||box.max.z<-11||box.min.z>36||box.max.y-box.min.y<.11||box.min.y>2.3)continue
+  if(box.min.x>16||box.max.x<-19||box.max.z<-11||box.min.z>pier+2||box.max.y-box.min.y<.11||box.min.y>13)continue
   obstacles.push({box:box.clone(),type:m.name,inverse:tmp.clone().invert(),bounds:m.geometry.boundingBox})
  }
 }
 const testPoint=new Vector3(),local=new Vector3()
-const collisions=new Set()
+const collisions=new Set(),sections=[]
 for(let d=0;d<=length;d+=.06){
  const {from:[x,y,z],to,section}=passage(d)
+ if(section!==sections.at(-1))sections.push(section)
  close(y-tread(x,z),eye)
  assert.ok(y>Math.max(0,ground(x,z)),section)
  assert.ok(Math.hypot(to[0]-x,to[2]-z)>.4,section)
@@ -98,6 +116,7 @@ for(let d=0;d<=length;d+=.06){
   }
  }
 }
+assert.deepEqual(sections,['旧渡','江边平野','上坡','望城石','下坡','榆下','横街','砚铺后廊','临水石阶'])
 assert.deepEqual([...collisions],[],'猫眼路线碰到障碍 '+[...collisions].join('、'))
 const adult=animals.find(a=>a.up),kitten=animals.find(a=>a.root.scale.x<.6)
 assert.ok(adult&&kitten)
@@ -116,7 +135,7 @@ function separated(a,b){
  }
  return false
 }
-const plots=homes.concat(yards.map(o=>({...o,w:28,d:24}))).sort((a,b)=>a.x-b.x)
+const plots=homes.concat(villages,yards.map(o=>({...o,w:28,d:24}))).sort((a,b)=>a.x-b.x)
 for(let i=0;i<plots.length;i++)for(let j=i+1;j<plots.length&&plots[j].x-plots[i].x<40;j++){
  if(Math.abs(plots[i].z-plots[j].z)<40)assert.ok(separated(plots[i],plots[j]),'屋檐间距')
 }

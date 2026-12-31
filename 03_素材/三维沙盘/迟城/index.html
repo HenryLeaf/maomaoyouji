@@ -62,7 +62,8 @@ dd{margin:0;color:var(--gold)}
 #open{bottom:24px;right:26px;opacity:.58}#open:hover,#open:focus-visible{opacity:1}
 [hidden],.clean #ui{display:none!important}
 #status{inset:0;display:grid;place-items:center;text-align:center;letter-spacing:.15em;background:#233c34}
-@media(max-width:1160px){#help{display:none}footer{left:25px;transform:none}}
+@media(max-width:1200px){#help{display:none}footer{left:25px;transform:none}}
+@media(min-width:791px) and (max-width:859px){#tools button{padding-inline:10px}}
 @media(max-width:790px){
  #corner{right:13px;top:14px;flex-direction:column;gap:6px}button{padding:8px 10px;min-height:36px;font-size:14px}
  #compass{top:109px;right:13px}header{top:14px;left:16px}h1{font-size:34px}small{font-size:11px}
@@ -84,7 +85,7 @@ dd{margin:0;color:var(--gold)}
  #card,aside{max-height:65vh;bottom:55px}#trip{bottom:56px}
  #card{right:14px;left:auto;transform:none;width:248px}#ruler{left:23%;top:41%;bottom:auto}
 }
-@media(max-width:640px) and (max-height:520px){#tools{bottom:51px}article p,#compass{display:none}#corner{flex-direction:column}#card,aside{bottom:92px}#trip{bottom:93px}#card{width:56%;max-height:54vh}}
+@media(max-width:684px) and (max-height:520px){#tools{bottom:51px}article p,#compass{display:none}#corner{flex-direction:column}#card,aside{bottom:92px}#trip{bottom:93px}#card{width:56%;max-height:54vh}}
 @media(max-width:371px){
  footer button,#tools button{padding-inline:7px;font-size:13px}
  #menu{min-width:90px}#prev,#next{padding-inline:7px}#list button{font-size:12px}
@@ -105,7 +106,7 @@ dd{margin:0;color:var(--gold)}
 <div id="trip" hidden><button id="play">猫眼出发</button><input type="range" id="position" min="0" max="1000" value="0" aria-label="沿路行进"><span id="stage">旧渡</span><button id="return" aria-label="结束行路">×</button></div>
 <div id="help">拖动旋转　滚轮缩放　右键平移</div>
 <footer class="bar"><button id="all">全城</button><button id="top">俯瞰</button><button id="prev" aria-label="上一景">‹</button><button id="menu">风物录 · 二十景</button><button id="next" aria-label="下一景">›</button><button id="reset">复位</button></footer>
-<div id="tools" class="bar"><button id="cats" title="切换看猫的地方，点猫看它的反应">看猫</button><button id="pins">地名</button><button id="walk">行路</button><button id="scale">尺度</button><button id="clear">净览</button></div>
+<div id="tools" class="bar"><button id="stone" title="从望城石上看三季">望城</button><button id="cats" title="切换看猫的地方，点猫看它的反应">看猫</button><button id="pins">地名</button><button id="walk">行路</button><button id="scale">尺度</button><button id="clear">净览</button></div>
 <aside id="panel" hidden><button class="close" aria-label="关闭风物录">×</button><h3>迟城　／　风物录</h3><div id="list"></div></aside>
 <section id="card" hidden><button class="close" aria-label="关闭尺度">×</button><h3>一只猫的尺度</h3>
 <p>H 取成年猫自然站立的肩高，约 26 厘米。全城约 32.90 公顷，试排 1,862 处房址。</p>
