@@ -99,6 +99,16 @@ dd{margin:0;color:var(--gold)}
  #corner button{padding-inline:4px}#menu{min-width:90px}#prev,#next{padding-inline:7px}#list button{font-size:12px}
  #trip button{font-size:12px}
 }
+#yards{padding:1px 7px 9px;color:var(--gold);font-size:14px;min-height:28px}
+#doors{margin-top:9px;width:max-content;max-width:95vw;pointer-events:auto}
+#doors button{padding:6px 9px;font-size:14px;min-height:36px}
+#tools button{padding-inline:10px}
+@media(max-width:880px){#tools button{padding-inline:7px}}
+@media(max-width:400px){#tools button,#doors button{padding-inline:5px;font-size:13px}}
+@media(max-width:340px){#tools button,#doors button{padding-inline:4px;font-size:12px}}
+@media(min-width:1201px) and (max-width:1260px){#tools button{padding-inline:8px}}
+@media(min-width:791px) and (max-width:840px){footer button{padding-inline:9px}#menu{min-width:120px}}
+@media(max-height:520px) and (max-width:710px){#tools{bottom:51px}article{bottom:97px}}
 </style>
 <body>
 <div id="ui">
@@ -110,12 +120,12 @@ dd{margin:0;color:var(--gold)}
 <div id="time" class="bar" aria-label="光照"><button>晴昼</button><button>斜阳</button><button>月夜</button><button>晓雾</button></div>
 </div>
 <button id="compass" aria-label="转向正北" title="转向正北">北<svg id="rose" viewBox="0 0 40 40"><path fill="#ffe6ad" d="M20 1L28 26L20 22L12 26Z"/><path fill="#a6b7a8" d="M20 39L28 26L20 22L12 26Z"/></svg></button>
-<article id="caption"><small id="where"></small><h2 id="title"></h2><p id="desc"></p><button id="act" hidden></button><label id="dwindle" hidden>初秋<input id="drop" type="range" min="0" max="100" value="100" aria-label="看榆叶渐落">叶尽</label></article>
+<article id="caption"><small id="where"></small><h2 id="title"></h2><p id="desc"></p><button id="act" hidden></button><div id="doors" class="bar" hidden><button>门前</button><button>进屋</button><button>案边</button><button>窗下</button><button>后门</button><button>换一家</button></div><label id="dwindle" hidden>初秋<input id="drop" type="range" min="0" max="100" value="100" aria-label="看榆叶渐落">叶尽</label></article>
 <div id="trip" hidden><button id="play">猫眼出发</button><input type="range" id="position" min="0" max="1000" value="0" aria-label="沿路行进"><span id="stage">旧渡</span><button id="return" aria-label="结束行路">×</button></div>
 <div id="help">拖动旋转　滚轮缩放　右键平移</div>
-<footer class="bar"><button id="all">全城</button><button id="top">俯瞰</button><button id="prev" aria-label="上一景">‹</button><button id="menu">风物录 · 廿八景</button><button id="next" aria-label="下一景">›</button><button id="reset">复位</button></footer>
-<div id="tools" class="bar"><button id="stone" title="从望城石上看三季">望城</button><button id="cats" title="切换看猫的地方，点猫看它的反应">看猫</button><button id="pins">地名</button><button id="walk">行路</button><button id="scale">尺度</button><button id="clear">净览</button></div>
-<aside id="panel" hidden><button class="close" aria-label="关闭风物录">×</button><h3>迟城　／　风物录</h3><div id="list"></div></aside>
+<footer class="bar"><button id="all">全城</button><button id="top">俯瞰</button><button id="prev" aria-label="上一景">‹</button><button id="menu">风物录 · 卅六景</button><button id="next" aria-label="下一景">›</button><button id="reset">复位</button></footer>
+<div id="tools" class="bar"><button id="stone" title="从望城石上看三季">望城</button><button id="cats" title="切换看猫的地方，点猫看它的反应">看猫</button><button id="visit" title="随意串门，或在俯瞰图上点选屋顶">串门</button><button id="pins">地名</button><button id="walk">行路</button><button id="scale">尺度</button><button id="clear">净览</button></div>
+<aside id="panel" hidden><button class="close" aria-label="关闭风物录">×</button><h3>迟城　／　风物录</h3><button id="yards">从灯棚逛七座院子　›</button><div id="list"></div></aside>
 <section id="card" hidden><button class="close" aria-label="关闭尺度">×</button><h3>一只猫的尺度</h3>
 <p>H 取成年猫自然站立的肩高，约 26 厘米。全城约 32.90 公顷，试排 1,862 处房址。</p>
 <dl><dt>小猫肩高</dt><dd>0.7 H</dd><dt>猫眼机位</dt><dd>约 32 厘米</dd><dt>店门净宽 × 净高</dt><dd>1.55 × 2.12 H</dd><dt>矮案高度</dt><dd>0.5 H</dd><dt>石阶级高</dt><dd>0.135 H</dd><dt>摆渡船长</dt><dd>约 3.6 米</dd></dl>

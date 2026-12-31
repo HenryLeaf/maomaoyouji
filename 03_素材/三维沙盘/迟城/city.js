@@ -1,3 +1,4 @@
+import {softwareRenderer} from './software.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {V,scene,finish,season,zoom} from './parts.js'
@@ -5,22 +6,30 @@ import {land} from './land.js'
 import {buildWards} from './wards.js'
 import {createMover} from './roam.js'
 import {district} from './districts.js'
-import {buildTown} from './town.js'
+import {register,homes,prepare,roomsAt,doorstep,pickHouse} from './rooms.js'
+import {buildTown,shopfronts} from './town.js'
 import {life,animals} from './life.js'
 import {spring,still,action} from './passing.js'
 import {touchCat} from './cats.js'
 import {lighting,reflect,develop} from './atmosphere.js'
-import {views,path,ground,H,passage,length,through,shortWalk} from './atlas.js'
+import {listen,sweep,resetEaves} from './eaves.js'
+import {views} from './guide.js'
+import {courtyards,lightLane,reflectPool} from './courts.js'
+import {path,ground,H,passage,length,through,shortWalk} from './atlas.js'
 const $=id=>document.getElementById(id)
-const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'high-performance'})
+const target=document.createElement('canvas')
+const options={antialias:true,preserveDrawingBuffer:true,powerPreference:'high-performance'}
+const gl=target.getContext('webgl2',options)
+const renderer=gl?new T.WebGLRenderer({...options,canvas:target,context:gl}):softwareRenderer()
 document.body.prepend(renderer.domElement)
-const expose=develop(renderer)
+const expose=gl?develop(renderer):camera=>renderer.render(scene,camera,[1,2,3,0][time])
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 renderer.shadowMap.autoUpdate=false
 const lens=new T.PerspectiveCamera(48,1,.04,4200),plan=new T.OrthographicCamera(-50,50,50,-50,.1,4200)
 let camera=lens,orbit,place=0,leaf=1,time=0,busy=0,markers=true,track=false,clean=false,moving=false
 const pins=[]
+let visiting=null,spot=1,returnMap=null
 let onFoot=false,playing=false,distance=0,previousFrame=0,frame=0
 const walkLength=()=>place===21?shortWalk:length
 function pause(){
@@ -120,7 +129,9 @@ function draw(){
  }
  zoom(camera.position,high())
  spring(leaf===3)
- for(const a of animals)a.root.visible=(!a.spring||leaf===3)&&camera.position.distanceToSquared(a.root.position)<12**2
+ for(const a of animals)if(!a.neighbour)a.root.visible=(!a.spring||leaf===3)&&camera.position.distanceToSquared(a.root.position)<12**2
+ roomsAt(camera.position,time)
+ reflectPool(camera.position,!high())
  reflect(camera.position.y<102&&!actionFrame&&!moving&&!animate&&(!playing||distance>walkLength()-7)&&(wide()||camera.position.x < -2 || camera.position.x>30||camera.position.z>20))
  expose(camera,playing||moving||high()||!!actionFrame)
  overlay()
@@ -140,9 +151,11 @@ function pressed(b,q){b.setAttribute('aria-pressed',q?'true':'false')}
 function update(){
  for(let [i,b] of [...$('time').children].entries())pressed(b,i===time)
  for(let [i,b] of [...$('seasons').children].entries())pressed(b,i===leaf)
- for(let [i,b] of [...$('list').children].entries())b.setAttribute('aria-current',String(i===place))
- for(const [k,q] of [['stone',place===3&&!track],['pins',markers],['walk',track],['all',place===0&&camera===lens&&!onFoot],['top',camera===plan],['scale',!$('card').hidden]])pressed($(k),q)
- const verb={4:'喊一声「鱼好了」',9:'等树上落雨',21:'从铺里穿过去',24:'铺上最后一张',25:'等树上落雨'}[place]
+ for(let [i,b] of [...$('list').children].entries())b.setAttribute('aria-current',String(!visiting&&i===place))
+ for(const [k,q] of [['stone',place===3&&!track],['pins',markers],['walk',track],['visit',!!visiting],['all',!visiting&&place===0&&camera===lens&&!onFoot],['top',camera===plan],['scale',!$('card').hidden]])pressed($(k),q)
+ $('doors').hidden=!visiting
+ for(let [i,b] of [...$('doors').children].entries())pressed(b,i===spot&&!!visiting)
+ const verb={4:'喊一声「鱼好了」',9:'等树上落雨',21:'从铺里穿过去',24:'铺上最后一张',25:'等树上落雨',28:'把灯送到巷口',35:'听叶子下瓦　♪'}[place]
  if(place===24&&!track)$('desc').textContent=leaf===3?views[24][2]:'这块草地到暮春才铺席。'
  $('act').hidden=!verb||track
  $('act').textContent=verb||''
@@ -153,7 +166,7 @@ function update(){
  $('route').style.display=track&&!onFoot?'block':'none'
  $('menu').setAttribute('aria-expanded',String(!$('panel').hidden))
  $('ruler').hidden=$('card').hidden
- $('help').textContent=camera===plan?'拖动平移　滚轮缩放　正北朝上':roaming?'WASD 漫游　Shift 加速　复位归位':stops.includes(place)?'轻点小猫　拖动旋转　滚轮缩放':'WASD 漫游　拖动旋转　滚轮缩放'
+ $('help').textContent=camera===plan?'点屋顶串门　拖动平移　滚轮缩放':visiting?'轻点小猫　WASD 漫游　俯瞰回街上':roaming?'WASD 漫游　Shift 加速　复位归位':stops.includes(place)?'轻点小猫　拖动旋转　滚轮缩放':'WASD 漫游　拖动旋转　滚轮缩放'
 }
 function overlay(){
  const w=innerWidth,h=innerHeight
@@ -195,10 +208,10 @@ const {abs}=Math
 function projection(){
  const ratio=innerWidth/innerHeight
  lens.aspect=ratio
- const opt=onFoot?62:views[place][5]
+ const opt=visiting?doorstep(visiting,spot)[2]:onFoot?62:views[place][5]
  // On a portrait screen back off the field of view rather than moving across a wall.
- lens.fov=Math.min(92,opt*(1+(place===5?1.37:place===0&&!onFoot?1.14:.59)*Math.max(0,1.1-ratio)))
- if(!place&&!onFoot)lens.fov=Math.min(118,Math.max(opt,360/Math.PI*Math.atan(.568/ratio)))
+ lens.fov=Math.min(92,opt*(1+(place===5?1.37:!visiting&&place===0&&!onFoot?1.14:.59)*Math.max(0,1.1-ratio)))
+ if(!visiting&&!place&&!onFoot)lens.fov=Math.min(118,Math.max(opt,360/Math.PI*Math.atan(.568/ratio)))
  lens.near=onFoot?.012:lens.near
  lens.updateProjectionMatrix()
  const span=track?Math.max(113,41/ratio):Math.max(429,472/ratio)
@@ -206,6 +219,7 @@ function projection(){
 }
 function go(i,top=false,reset=false,route=false){
  endAction()
+ visiting=returnMap=null
  if(running)halt()
  const wasRoaming=roaming
  roaming=false;turn=null;finishWalk();place=i;track=route
@@ -224,10 +238,34 @@ function go(i,top=false,reset=false,route=false){
  orbit.update()
  $('title').textContent=top?'全城俯瞰':!i?'榆荫与秋水':title
  $('where').textContent=(top?'北 ↑':String(i+1).padStart(2,'0'))+'　/　'+area
- $('desc').textContent=top?'约 32.90 公顷 · 1,862 处房址。长须江在南，旧渡在西南。':body
+ $('desc').textContent=top?'放大，点一片屋顶串门。城里有 1,862 处房址，城外另有 63 户。':body
  $('panel').hidden=$('card').hidden=true
  update();relight()
 }
+function visit(p,i=1){
+ if(camera===plan&&!track)returnMap={eye:plan.position.clone(),focus:orbit.target.clone(),zoom:plan.zoom,pins:markers}
+ if(running)halt()
+ endAction();finishWalk()
+ visiting=p;spot=i;place=0;camera=lens
+ moving=markers=roaming=false;turn=null
+ const [from,to]=doorstep(p,i)
+ projection();controls()
+ lens.position.fromArray(from);orbit.target.fromArray(to);orbit.update()
+ const stages=p.through?['门前','进屋','穿堂','里间','后门']:['门前','进屋','案边','窗下','后门']
+ stages.forEach((label,j)=>$('doors').children[j].textContent=label)
+ $('title').textContent=p.name
+ $('where').textContent=p.district+'　/　串门 · '+String(p.id+1).padStart(4,'0')
+ $('desc').textContent=p.desc
+ $('panel').hidden=$('card').hidden=true
+ update();relight()
+}
+function another(){
+ const next=((visiting?.kind??6)+1)%8
+ const choices=homes.filter(p=>!p.through&&p.kind===next&&p.w>3&&p.d>2.4)
+ visit(choices[visiting?(visiting.seed+59)%choices.length:0]||homes[next])
+}
+$('visit').onclick=another
+for(const [i,b] of [...$('doors').children].entries())b.onclick=()=>i===5?another():visit(visiting,i)
 function resize(){
  const ratio=Math.min(1.75,devicePixelRatio,Math.sqrt(3000000/(innerWidth*innerHeight)))
  renderer.setPixelRatio(ratio);renderer.setSize(innerWidth,innerHeight);projection();request()
@@ -247,12 +285,12 @@ for(let [i,[title,area]] of views.entries()){
  b.innerHTML='<em>'+String(i+1).padStart(2,'0')+'</em>'+title+'<span>'+area+'</span>'
  b.onclick=()=>go(i);$('list').append(b)
 }
-for(let [i,label,pos] of [[20,'长棚'],[16,'旧渡街坊'],[17,'东街'],[18,'北边的树'],[19,'千家灯火'],[1,'旧渡'],[4,'榆下'],[11,'浅泽'],[12,'空亭'],[8,'葛布院'],[13,'黑瓦河'],[6,'砚铺'],[3,'望城石'],[10,'临水石阶'],[7,'井边'],[1,'长须江',[-15,.2,148]]]){
+for(let [i,label,pos] of [[28,'灯棚'],[29,'晒场'],[30,'石院'],[31,'席院'],[32,'木作'],[33,'陶院'],[34,'树下'],[20,'长棚'],[16,'旧渡街坊'],[17,'东街'],[18,'北边的树'],[19,'千家灯火'],[1,'旧渡'],[4,'榆下'],[11,'浅泽'],[12,'空亭'],[8,'葛布院'],[13,'黑瓦河'],[6,'砚铺'],[3,'望城石'],[10,'临水石阶'],[7,'井边'],[1,'长须江',[-15,.2,148]]]){
  const b=document.createElement('button')
  b.textContent=label;b.onclick=()=>go(i);$('labels').append(b)
  pins.push([b,pos||views[i][6]])
 }
-for(const [i,b] of [...$('time').children].entries())b.onclick=()=>{time=i;update();relight()}
+for(const [i,b] of [...$('time').children].entries())b.onclick=()=>{if(place===28)endAction();time=i;update();relight()}
 function turnSeason(i,drop=i===2?1:0){
  endAction()
  leaf=i;$('drop').value=Math.round(drop*100)
@@ -266,13 +304,21 @@ $('compass').onclick=()=>{
  camera.position.set(0,offset.y,Math.hypot(offset.x,offset.z)).add(orbit.target);orbit.update();relight()
 }
 $('next').onclick=()=>change(1);$('prev').onclick=()=>change(-1)
-$('reset').onclick=()=>{if(onFoot){pause();step(distance);relight()}else go(place,camera===plan,true,track)}
+$('reset').onclick=()=>{if(visiting)visit(visiting,spot);else if(onFoot){pause();step(distance);relight()}else go(place,camera===plan,true,track)}
 $('clear').onclick=$('open').onclick=clearUI
 $('all').onclick=()=>go(0)
 $('stone').onclick=()=>go(3)
-$('top').onclick=()=>go(0,true)
+$('top').onclick=()=>{
+ const map=returnMap
+ if(!map)return go(0,true)
+ go(0,true,true)
+ plan.zoom=map.zoom;plan.updateProjectionMatrix()
+ plan.position.copy(map.eye);orbit.target.copy(map.focus);orbit.update()
+ markers=map.pins;update();relight()
+}
 $('scale').onclick=()=>showPanel('card')
 $('menu').onclick=()=>showPanel('panel')
+$('yards').onclick=()=>go(28)
 $('pins').onclick=()=>{markers=!markers;if(markers&&onFoot)go(0,true,true);else if(markers&&!wide())go(0);update();overlay()}
 function toggleWalk(){
  if(track&&place===21){go(21,false,true);return}
@@ -293,26 +339,29 @@ $('position').oninput=e=>{
 }
 let actionFrame=0
 function endAction(){
+ lightLane(0);resetEaves()
  cancelAnimationFrame(actionFrame);actionFrame=0;still()
 }
 $('act').onclick=()=>{
  if(place===21){go(21,false,true,true);$('play').click();return}
+ if(place===28&&time!==2){time=2;update();relight()}
  if(place===24&&leaf!==3)turnSeason(3)
  if(place===25&&leaf!==0)turnSeason(0)
  endAction()
+ if(place===35){if(leaf!==2)turnSeason(2);listen()}
  const at=place
  let last=0,t=0
  function play(now){
   if(place!==at)return
   if(last)t+=Math.min(.16,(now-last)/1000)
   last=now
-  actionFrame=action(at,t)?requestAnimationFrame(play):0
+  actionFrame=(at===28?lightLane(t):at===35?sweep(t):action(at,t))?requestAnimationFrame(play):0
   if(!actionFrame)relight()
   request()
  }
  actionFrame=requestAnimationFrame(play)
 }
-const stops=[5,4,6,7,8,9,10,1,12,17,20,21,22,24]
+const stops=[5,4,6,7,8,9,10,1,12,17,20,21,22,24,28,29,30,31,32,33,34,35]
 $('cats').onclick=()=>go(stops[(stops.indexOf(place)+1)%stops.length])
 const ray=new T.Raycaster()
 let down,animate
@@ -320,8 +369,13 @@ renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY
 renderer.domElement.addEventListener('pointerup',e=>{
  if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return
  down=null
- if(camera===plan){if(clean)clearUI();return}
+ if(clean&&camera===plan){clearUI();return}
  ray.setFromCamera(new T.Vector2(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight),camera)
+ if(!track&&high()&&!clean){
+  const p=pickHouse(ray.ray)
+  if(p)visit(p)
+  return
+ }
  const play=touchCat(animals,ray)
  if(!play){if(clean)clearUI();return}
  animate?.(3)
@@ -339,15 +393,17 @@ document.querySelectorAll('.close').forEach(b=>b.onclick=()=>showPanel(b.parentN
 window.addEventListener('keydown',e=>{
  if(e.target.type==='range'&&e.key.startsWith('Arrow'))return
  if(e.altKey||e.metaKey||e.ctrlKey)return
- if(e.key==='Escape'){if(clean)clearUI();else if(track&&$('card').hidden&&$('panel').hidden)toggleWalk();else showPanel('card',false)}
+ if(e.key==='Escape'){if(clean)clearUI();else if(visiting&&returnMap&&$('card').hidden&&$('panel').hidden)$('top').click();else if(track&&$('card').hidden&&$('panel').hidden)toggleWalk();else showPanel('card',false)}
  if(e.key==='ArrowRight')change(1)
  if(e.key==='ArrowLeft')change(-1)
  if(e.key.toLowerCase()==='h')clearUI()
 })
 window.addEventListener('resize',resize)
-land();const original=buildTown();life();buildWards(original);finish();season(leaf)
+land();const original=buildTown();life();const lots=buildWards(original);register(shopfronts,lots);courtyards(lots.yards,animals);finish();prepare(animals);season(leaf)
 // 离线风物录可以直达一景。没有指定景号时，从望城石开始。
 function enter(){
+ const link=/^#home-(\d+)(?:-([0-4]))?$/.exec(location.hash)
+ if(link&&homes[link[1]-1])return visit(homes[link[1]-1],Number(link[2]??1))
  const index=Number(location.hash.slice(1))-1
  go(Number.isInteger(index)&&views[index]?index:3)
 }

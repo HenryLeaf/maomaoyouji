@@ -1,5 +1,6 @@
 // 沿用两江城的视线漫游。贴地时用迟城的门、街面、石阶和猫眼高度。
 // 只在第一次用到近处碰撞时建立墙体索引。廊柱与树干按实际横截面近似。
+import {floorAt,benchAt} from './rooms.js'
 import {Matrix4,Vector3} from 'three'
 import {ground,tread,eye,pier,stairTop,stairEnd} from './atlas.js'
 
@@ -36,6 +37,8 @@ function obstacles(scene){
 export function surface(x,z){
  if(x>=stairEnd&&x<=stairTop&&Math.abs(z-2)<.51)return tread(x,z)+eye
  if(Math.abs(x-4)<2.85&&z>pier-1.41&&z<pier+.43)return .431+eye
+ const floor=floorAt(x,z)
+ if(floor!==undefined)return floor+eye
  const paving=Math.abs(x-385.5)<2.11&&z< -133.8&&z> -163.4?.058:.026
  return Math.max(0,ground(x,z))+paving+eye
 }
@@ -53,9 +56,11 @@ export function createMover(scene){
   const travel=Math.max(1.6,Math.min(440,distance*.47,(height+1)*1.32))*(fast?3:1)*Math.min(seconds,.1)
   const steps=close?Math.ceil(travel/.11):1
   d.set(right,0,-forward).normalize().applyQuaternion(cam.quaternion).multiplyScalar(travel/steps)
+  const follow=height<.14&&Math.abs(d.y)<travel/steps*.24
   function tryStep(x,y,z){
    if(x< -640||x>1070||z< -970||z>635||y>1420)return false
-   y=Math.max(y,surface(x,z))
+   y=follow?surface(x,z):Math.max(y,surface(x,z))
+   if(close&&benchAt(x,y,z)&&!benchAt(p.x,p.y,p.z))return false
    if(close&&blocked(p,x,y,z))return false
    p.set(x,y,z)
    return true

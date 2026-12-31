@@ -1,7 +1,8 @@
 // 州府远景和街坊近景共用同一批房址。城区外形由地块决定。
 import * as T from 'three'
 import {PI,sin,cos,ground,shore,size} from './atlas.js'
-import {layout} from './districts.js'
+import {shell} from './rooms.js'
+import {lots,coreCount} from './guide.js'
 import {box,put,beam,geo,local,scene,shape,seasonal,detail,outskirts,reseed,C,pick,rand,rnd,tint} from './parts.js'
 import {grassMaterial,elm} from './land.js'
 
@@ -20,6 +21,16 @@ shape.hut=new T.BoxGeometry()
 shape.hamlet=shape.hut
 shape.wood=new T.CylinderGeometry(.63,1,1,5)
 shape.bough=new T.IcosahedronGeometry(1,0)
+// 檐柱不能落在对面人家的门阶或过道上。
+function clearPost(x,z){
+ for(const p of lots.homes){
+  const a=x-p.x,b=z-p.z
+  if(Math.abs(a)>5||Math.abs(b)>5)continue
+  const u=a*cos(p.angle)-b*sin(p.angle),v=a*sin(p.angle)+b*cos(p.angle)
+  if(Math.abs(u)<.36&&Math.abs(Math.abs(v)-p.d*.5)<.91)return false
+ }
+ return true
+}
 function home({x,y,z,w,d,n,angle,row,side:alley},rural=false){
  const kind=Math.abs(Math.floor(5.7*x+13.1*z))%9
  const h=1.23*n+.17,rise=(kind===1?.54:kind===5?1.18:.87)+d*.06
@@ -27,7 +38,8 @@ function home({x,y,z,w,d,n,angle,row,side:alley},rural=false){
  const tile=pick([0x353c41,0x42464b,0x2c313b,0x394047])
  const timber=[0x60422c,0x634638,0x502d20][kind%3]
  local(x,y+.063,z,angle,()=>{
-  put(rural?'hamlet':'hut',0,h*.5-.29,0,w,h+.58,d,color)
+  put(rural?'hamlet':'hut',0,-.29,0,w,.58,d,0x867763)
+  shell(w,d,h,1.212,color)
   put('gable',0,h,0,w,rise,d,color)
   put('ridge',0,h-.018,0,w+.75,rise,d+.98,tile)
   box(0,h-.055,0,w+.72,.105,d+.92,0x44382e)
@@ -53,7 +65,15 @@ function home({x,y,z,w,d,n,angle,row,side:alley},rural=false){
   if(rnd()<.53){
    const side=rnd()>.5?1:-1
    box(0,1.01,side*(d*.5+.43),w*.9,.082,1.04,tile,0,side*.13)
-   for(const s of [-1,1])box(s*w*.4,.43,side*(d*.5+.76),.095,1.04,.095,timber)
+   for(const s of [-1,1]){
+    const v=side*(d*.5+.76)
+    for(const f of [.4,.32,.235]){
+     const u=s*w*f
+     if(!clearPost(x+cos(angle)*u+sin(angle)*v,z+cos(angle)*v-sin(angle)*u))continue
+     box(u,.43,v,.095,1.04,.095,timber)
+     break
+    }
+   }
   }
   for(const s of [-1,1]){
    box(s*w*.5,h*.49,0,.105,h,.106,timber)
@@ -63,7 +83,7 @@ function home({x,y,z,w,d,n,angle,row,side:alley},rural=false){
   const [dw,dh]=size.door,[ww,wh]=size.window
   for(const s of [-1,1]){
    const z=s*(d/2+.018)
-   box(0,dh*.5,z,dw,dh,.058,0x422a1e)
+   box(0,dh+.03,z,dw+.116,.056,.061,timber)
    for(let j=0;j<n;j++)for(const k of [-1,1]){
     const u=w*.31*k,v=.52+j*1.23
     put('light',u,v,z,ww,wh,.052,0xffc175)
@@ -150,15 +170,37 @@ function courtyard({x,y,z,angle,tall,depth,steps}){
     let h=0
     for(let j=0;j<floors;j++){
      const a=w*(1-j*.14),b=d*(1-j*.14)
-     box(0,h+.82,0,a,1.64,b,0xe8d9b7)
+     if(j)box(0,h+.82,0,a,1.64,b,0xe8d9b7)
+     else shell(a,b,1.64,1.53,0xe8d9b7,1.43,1.24)
      for(const side of [-1,1]){
       for(let k=-3;k<=3;k++){
+       if(!j&&Math.abs(k)*a*.159<.833)continue
        const q=a*k*.159
        box(q,h+.8,side*(b*.5+.54),.125,1.62,.125,wood)
-       put('light',q+a*.079,h+.87,side*b*.5,.72,.66,.078,0xffd097)
+       if(k<3&&(j||Math.abs(q+a*.079)>1.13)){
+        const x=q+a*.079,y=h+.87,z=side*(b*.5+.014)
+        put('light',x,y,z,.706,.602,.044,0xffd097)
+        detail(()=>{
+         for(const sign of [-1,1]){
+          box(x+.369*sign,y,z,.053,.706,.123,wood)
+          box(x,y+sign*.322,z,.803,.057,.133,wood)
+         }
+         for(let s=-2;s<=2;s++)box(x+.12*s,y,z,.021,.608,.082,wood)
+         for(const s of [-1,1])box(x,y+s*.161,z,.704,.023,.079,wood)
+        })
+       }
+      }
+      if(!j){
+       for(const t of [-1,1])box(t*.77,.63,side*b*.5,.128,1.26,.16,wood)
+       box(0,1.263,side*b*.5,1.85,.11,.17,wood)
       }
       box(0,h+1.37,side*b*.5,a,.152,.31,wood)
      }
+     detail(()=>{for(const s of [-1,1]){
+      for(let k=-13;k<=13;k++)box(k*(a+1.58)/26,h+1.405,s*(b*.5+.426),.054,.099,1.023,wood,0,.103*s)
+      box(0,h+1.478,s*(b*.5+.92),a+1.988,.109,.12,0x895232)
+      box(0,h+.12,s*(b*.5+.014),a,.206,.061,wood)
+     }})
      box(0,h+1.52,0,a+1.9,.15,b+1.88,ink)
      put('ridge',0,h+1.57,0,a+2.19,2.05,b+2.2,ink)
      if(j===floors-1){
@@ -192,10 +234,10 @@ function courtyard({x,y,z,angle,tall,depth,steps}){
    box(s*5,.29,1,8,.034,1.5,0xe0d6b2)
   }
  })
- for(const s of [-1,1])tree(x+s*5.9,z+3.6,8+s)
+
 }
 export function buildWards(original){
- const lots=layout(original)
+ if(original!==coreCount)throw Error('旧渡街坊户数与全城图不一致')
  reseed(11851)
  outskirts(()=>{
   streets(lots.roads)
