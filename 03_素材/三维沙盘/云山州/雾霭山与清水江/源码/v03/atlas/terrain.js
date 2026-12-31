@@ -1,6 +1,7 @@
 import {valleyLight,wetStone} from './light.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {workshop,lowerStreet} from './architecture.js'
+import {scenicMap} from './scenic-map.js'
 import {quays} from './quays.js'
 import {frames,number,frameFar} from './frames.js'
 import {street as makeStreet,centerline,inset,stair,tread,spacing} from './street.js'
@@ -49,7 +50,11 @@ function height(x,y){
 }
 const terrain=new T.PlaneGeometry(4792,4792,599,599).rotateX(-Math.PI/2).translate(-4,0,-1704)
 const pos=terrain.attributes.position
-for(let i=0;i<pos.count;i++)pos.setY(i,grid[i])
+// Match the town's UVs where the 8 m outer grid meets the detailed quay.
+for(let i=0;i<pos.count;i++){
+ pos.setY(i,grid[i])
+ terrain.attributes.uv.setXY(i,(pos.getX(i)+2400)/4800,(700-pos.getZ(i))/4800)
+}
 // Preserve the summit between raster rows.
 pos.setXYZ(102*600+300,0,2500,-3280)
 const texMap=new T.TextureLoader().load('data:image/jpeg;base64,'+tex,()=>redraw())
@@ -608,11 +613,12 @@ for(let i=0;i<75;i++)mist(rand()*1180-590,658+rand()*82,rand()*860+465,446,132,.
 for(let i=0;i<78;i++)mist((rand()<.5?-1:1)*(141+rand()*645),953+rand()*783,1550+rand()*1550,610,226,.47)
 for(let i=0;i<42;i++)mist(rand()*620-360,1.1+rand()*2,-25-rand()*155,85,5+rand()*10,.22)
 // Orthographic basemap: fill only the inlet cut into the local terrain.
-const inlet=new T.Mesh(new T.PlaneGeometry(28,68),new T.ShaderMaterial({
+const inlet=new T.Mesh(new T.PlaneGeometry(50,68),new T.ShaderMaterial({
  transparent:true,depthWrite:false,
- vertexShader:`varying float y;void main(){y=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying float y;void main(){
- gl_FragColor=vec4(.056,.27,.312,smoothstep(.0,.43,y));
+ vertexShader:`varying vec2 p;void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec2 p;void main(){
+ float edge=smoothstep(0.,.26,min(p.x,1.-p.x));
+ gl_FragColor=vec4(.056,.27,.312,smoothstep(.0,.43,p.y)*edge);
  #include <colorspace_fragment>
  }`
 }))
@@ -817,6 +823,10 @@ for(const i of routeIds){
 picker.onchange=()=>goto(+picker.value)
 const frameStart=first+stops.length
 let frame=null,frameId=0
+const chapter=document.createElement('optgroup')
+chapter.label='山下镇八景'
+frames.forEach(({name},i)=>chapter.append(new Option(number(i)+' · '+name,frameStart+i)))
+picker.append(chapter)
 const shotButtons=frames.map(({name},i)=>{
  const b=document.createElement('button')
  b.innerHTML='<b>'+number(i)+'</b><span>'+name+'</span>'
@@ -851,6 +861,9 @@ const tags=[
 })
 const presets=[
  [0,750,-1680,6140,.28,.69],[0,0,-1704,5950,0,1.569],[0,15,-8,700,.16,.87],[-4,21,-78,261,.21,1.03],[9,3,-7,112,.26,.73],[0,1980,-3100,1650,-.6,.47]]
+// On the scenic layer, fit the subjects from the upper lanterns to the boat.
+// Switch back to the original survey framing with the place-name layer.
+const mapPresets={3:[2,6,-23,105,.23,.96],4:[0,1,-4,39,.26,.82]}
 const scenes=[
  [route[begin+21][0]+2,levels[begin+21]+5,route[begin+21][1],route[begin+54][0],levels[begin+54]+1,route[begin+54][1],61],
  [-16,height(-16,1980)+.32,1980,0,245,250,37],
@@ -862,6 +875,17 @@ const scenes=[
 const $=id=>document.getElementById(id)
 const nav=[...document.querySelectorAll('nav button')],pin=$('pin'),trail=$('trail'),reset=$('reset'),svg=$('leaders')
 let current=frameStart,labels=true,pending=false,dark=false,returnTrip=false,shadowY
+const isTownMap=i=>i===3||i===4
+const mapPins=scenicMap($('scenePins'),svg,ferry.subjects,id=>goto(frameStart+id))
+let scenic=true,savedMap=null,visited=-1
+function showTown(i=3,restore=null){
+ scenic=true
+ goto(i,false,false,restore)
+}
+function backToMap(){
+ const saved=savedMap
+ showTown(saved?.view??3,saved)
+}
 const mark=inset(world,bay)
 const runner=makeStreet(pov,canvas,cx,redraw,streetInfo)
 const place=i=>frames[i-frameStart]?.name || picker.querySelector('option[value="'+i+'"]')?.text || nav[i].textContent
@@ -922,11 +946,20 @@ function clean(value){
  menu(false)
  document.body.classList.toggle('clean',value)
  $('ui').inert=value
+ if(!value&&current<6)redraw()
 }
-$('series').onclick=()=>goto(frame?12:frameStart+frameId)
+$('series').onclick=()=>{
+ if(frame)return backToMap()
+ if(isTownMap(current)&&scenic){
+  scenic=false
+  labels=true
+  return goto(current)
+ }
+ showTown(isTownMap(current)?current:3)
+}
 $('roam').onclick=()=>enterStreet(max(3,min(185,-pov.position.z)),1,false)
 $('maps').onclick=()=>menu($('views').hidden)
-$('mini').onclick=()=>goto(3)
+$('mini').onclick=()=>showTown()
 $('leave').onclick=()=>goto(12)
 $('clear').onclick=()=>clean(true)
 document.addEventListener('pointerdown',e=>{
@@ -936,7 +969,8 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){
   if(document.body.classList.contains('clean'))clean(false)
   else if(!$('views').hidden)menu(false)
-  else if(runner.state.active||frame)goto(12)
+  else if(frame)backToMap()
+  else if(runner.state.active)goto(12)
   return
  }
  if(e.altKey||e.metaKey||e.ctrlKey||e.target.matches('select,input'))return
@@ -983,6 +1017,7 @@ canvas.addEventListener('pointerup',e=>{
  press=null
  if(document.body.classList.contains('clean'))return clean(false)
  if(runner.state.active)return runner.toggle()
+ if(isTownMap(current)&&scenic&&mapPins.pick(e.clientX,e.clientY))return
  const ray=new T.Raycaster()
  const rect=canvas.getBoundingClientRect()
  ray.setFromCamera({x:(e.clientX-rect.left)/rect.width*2-1,y:1-(e.clientY-rect.top)/rect.height*2},camera)
@@ -1045,7 +1080,11 @@ function cullTown(){
   stop.root.visible=stop.enabled && pos.distanceToSquared(stop.root.position)<10**2
  }
  for(const a of animals){
-  a.root.visible=camera===pov && a.root.getWorldPosition(tempPosition).distanceToSquared(pos)<(frame?13:10)**2
+  if(camera===pov)a.root.visible=a.root.getWorldPosition(tempPosition).distanceToSquared(pos)<(frame?13:10)**2
+  else if(isTownMap(current)&&innerHeight*ortho.zoom/(ortho.top-ortho.bottom)>9){
+   const p=a.root.getWorldPosition(tempPosition).project(ortho)
+   a.root.visible=abs(p.x)<1.06&&abs(p.y)<1.06
+  }else a.root.visible=false
  }
  for(const [o,material] of patches){
   // The ridge view needs all three sections: the town, the surveyed south
@@ -1097,6 +1136,10 @@ function redraw(){
  })
 }
 function drawLabels(){
+ if(isTownMap(current)&&scenic){
+  if(!document.body.classList.contains('clean'))mapPins.draw(camera)
+  return
+ }
  let markup='',used=[]
  const bottom=innerHeight-(innerWidth<=680?122:86)
  for(let {p,tag,views,dx,dy} of tags){
@@ -1148,7 +1191,7 @@ function lighting(){
  night.value=dark?1:0
  if(frame)moon.value.set(frameId===7?.27:.11,.317,.94)
  else moon.value.set(-.56,.408,.83)
- ferry.morning.visible=!(frame && frameId===7)
+ ferry.morning.visible=!(frame&&frameId===7 || isTownMap(i)&&visited===7)
  ferry.evening.visible=!ferry.morning.visible
  const density=frame?.fog??[.00082,.00025,.005,.021,.0048,.0016,.021][i-6]??(dark?.082:.048)
  scene.fog=i<6?null:new T.FogExp2(dark?0x24374e:townView?0xb8c6c4:0xbac9d2,density)
@@ -1169,7 +1212,12 @@ function lighting(){
  redraw()
 }
 $('time').onclick=()=>{dark=!dark;lighting()}
-function goto(i,back=false,keepTime=false){
+function goto(i,back=false,keepTime=false,restore=null){
+ if(frames[i-frameStart]&&!frame){
+  savedMap=isTownMap(current)&&scenic?{
+   view:current,position:ortho.position.clone(),target:controls.target.clone(),zoom:ortho.zoom
+  }:null
+ }
  menu(false)
  if(animate)animate(10)
  animate=null;since=null
@@ -1179,9 +1227,22 @@ function goto(i,back=false,keepTime=false){
  returnTrip=back
  current=i
  frame=frames[i-frameStart]
- if(frame)frameId=i-frameStart
+ if(frame)visited=frameId=i-frameStart
+ const onMap=isTownMap(i)&&scenic
+ document.body.classList.toggle('scenic',onMap)
  document.body.classList.toggle('framed',!!frame)
- $('series').setAttribute('aria-pressed',String(!!frame))
+ $('scenePins').hidden=!onMap
+ if(onMap){
+  mapPins.select(visited)
+  for(const {tag} of tags)tag.hidden=true
+ }
+ const series=$('series')
+ series.querySelector('span').textContent=frame?savedMap?.view===4?'渡口图':'镇图':'八景'
+ series.title=frame?'返回'+(savedMap?.view===4?'雾月渡':'山下镇')+'地图':'山下镇八景'
+ series.setAttribute('aria-label',series.title)
+ series.setAttribute('aria-pressed',String(onMap))
+ pin.classList.toggle('on',!onMap&&labels)
+ pin.setAttribute('aria-pressed',String(!onMap&&labels))
  shotButtons.forEach((b,k)=>k===frameId?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'))
  sizeCanvas()
  const stop=stops[i-first],fair=i===12||i===25
@@ -1218,7 +1279,7 @@ function goto(i,back=false,keepTime=false){
  document.querySelector('header small').textContent=frame?'山下镇　/　'+frame.place:'猫猫游记　/　云山州'
  title.textContent=frame?number(frameId)+' · '+frame.name:i<6?['雾霭山与清水江','雾霭山与清水江','清水江沿岸','山下镇','雾月渡','云猫峰'][i]:i===12?'山下镇 · 出山集':place(i)
  $('mini').hidden=i<8||i===11
- $('hint').textContent=i===12?'轻点猫咪或风轮':'拖动旋转　滚轮缩放'
+ $('hint').textContent=onMap?'点景名进入　点「地名」看街巷':i===12?'轻点猫咪或风轮':'拖动旋转　滚轮缩放'
  if(!frame)atStop()
  if(i>=6){
   for(const {tag} of tags)tag.hidden=true
@@ -1234,12 +1295,18 @@ function goto(i,back=false,keepTime=false){
   pov.updateProjectionMatrix()
   controls.target.set(u,t,-v);pov.position.set(a,h,-b)
  }else{
-  const [x,y,z,span,az,el]=presets[i],r=innerWidth/innerHeight
-  const v=span*max(1,(i===2?1.7:1)/r)
+  const [x,y,z,span,az,el]=onMap?mapPresets[i]:presets[i],r=innerWidth/innerHeight
+  const v=span*max(1,(onMap?.68:i===2?1.7:1)/r)
   Object.assign(camera,{left:-v*r/2,right:v*r/2,top:v/2,bottom:-v/2,zoom:1})
   controls.maxZoom=v/32;camera.updateProjectionMatrix()
   controls.target.set(x,y,z)
   camera.position.setFromSphericalCoords(10000,PI/2-el,az).add(controls.target)
+  if(restore){
+   controls.target.copy(restore.target)
+   camera.position.copy(restore.position)
+   camera.zoom=min(restore.zoom,controls.maxZoom)
+   camera.updateProjectionMatrix()
+  }
  }
  controls.update()
  lighting()
@@ -1260,8 +1327,13 @@ function resize(){
  runner.pose()
 }
 controls.addEventListener('change',redraw);window.onresize=resize
-nav.forEach((b,i)=>b.onclick=()=>goto(i))
-pin.onclick=()=>{pin.classList.toggle('on',labels=!labels);redraw()}
+nav.forEach((b,i)=>b.onclick=()=>isTownMap(i)?showTown(i):goto(i))
+pin.onclick=()=>{
+ if(isTownMap(current)&&scenic)return $('series').click()
+ pin.classList.toggle('on',labels=!labels)
+ pin.setAttribute('aria-pressed',String(labels))
+ redraw()
+}
 trail.onclick=()=>{overlay.visible=trail.classList.toggle('on');redraw()}
 reset.onclick=()=>goto(current,returnTrip,true)
-goto(/^#([1-8])$/.test(location.hash)?frameStart+Number(location.hash.slice(1))-1:frameStart)
+goto(/^#([1-8])$/.test(location.hash)?frameStart+Number(location.hash.slice(1))-1:3)

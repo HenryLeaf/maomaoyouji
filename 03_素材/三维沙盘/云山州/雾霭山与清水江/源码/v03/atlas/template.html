@@ -16,7 +16,7 @@ button:focus-visible,select:focus-visible{outline:3px solid #ffb659;outline-offs
 button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 canvas{display:block;cursor:grab}
 canvas:active{cursor:grabbing}
-[hidden],body.clean #ui,body.clean label,body.walk .atlas,body:not(.walk) .street,body:not(.running) #track,body.running #tour,body.running #run{display:none!important}
+[hidden],body.clean #ui,body.clean #leaders,body.clean label,body.walk .atlas,body:not(.walk) .street,body:not(.running) #track,body.running #tour,body.running #run{display:none!important}
 #ui{position:fixed;z-index:3;inset:0;pointer-events:none}
 #ui :is(button,select,nav,section,#tour,#track,.prompt,#mini){pointer-events:auto}
 header{position:absolute;top:var(--space);left:var(--space);display:flex;align-items:center;gap:14px}
@@ -55,6 +55,23 @@ nav button:nth-child(n+7):not(.on){color:var(--rust)}
 label{position:fixed;pointer-events:none;background:#163f39ee;color:var(--paper);border:1px solid #fff6d9bc;letter-spacing:.1em;white-space:nowrap;padding:5px 10px;border-radius:5px;transform:translate(-50%,-100%);font-size:14px;box-shadow:0 2px 10px #12342f29}
 label.visit{pointer-events:auto;cursor:pointer}
 label.visit:hover,label.visit:focus{background:var(--rust)}
+.scenic header{padding:8px 14px 8px 10px;border:1px solid #fff7de99;border-radius:12px;background:#fff9ebf5;box-shadow:var(--shadow)}
+@media(max-width:680px){.scenic header{height:41px;padding:0 10px}}
+#scenePins{--pw:141px;--ph:43px;position:absolute;inset:0;pointer-events:none}
+.scenePin{position:absolute;transform:translate(-50%,-50%);height:var(--ph);width:var(--pw);min-height:0;justify-content:flex-start;gap:10px;padding:0 12px 0 7px;border:1px solid #ffefc4;border-radius:7px;color:#fff7df;background:#143f3bf5;font-size:16px;letter-spacing:.07em;font-weight:600;box-shadow:0 2px 4px #152c2659,0 6px 18px #17272030}
+.scenePin b{font:600 14px/1 Georgia,serif;letter-spacing:.03em;display:grid;place-items:center;height:72%;aspect-ratio:1;border-radius:5px;color:#58331f;background:#f7dfab}
+.scenePin:is(:hover,:focus-visible,[aria-current]){background:#a33e25;color:white}
+#leaders [data-pin]{fill:none;stroke:#fff4d5;stroke-width:2;stroke-linejoin:round;filter:drop-shadow(0 1px 1px #262519b3)}
+#leaders [data-pin] circle{fill:#b33d24;stroke-width:1.5}
+#leaders [data-pin].lit{stroke:#ffcf64;stroke-width:3}
+#leaders [data-pin].lit circle{fill:#862d1b;r:6}
+@media(max-width:900px),(max-height:570px){
+ #scenePins{--pw:118px;--ph:37px}.scenePin{gap:7px;padding:0 5px;font-size:14px}
+}
+@media(max-width:580px),(max-height:410px){
+ #scenePins{--pw:99px;--ph:34px}.scenePin{gap:5px;padding:0 4px;font-size:13px;letter-spacing:.02em}.scenePin b{font-size:12px}
+ #leaders [data-pin]{stroke-width:1.5}
+}
 #loading{position:absolute;inset:45% 0;text-align:center;letter-spacing:.2em}
 @media(max-width:1300px){#hint{display:none}}
 @media(max-width:1060px){#mini svg{width:90px;height:90px}#mini span{font-size:11px;padding:2px 0 5px}#dock{gap:6px}#run,.prompt{padding:0 12px}}
@@ -84,6 +101,7 @@ body.framed{background:#0b1216}
 body.framed canvas{position:fixed;inset:0;margin:auto}
 body.framed #tour,body.framed #mini,body.framed #hint,body.framed #run,body.framed #act,body:not(.framed) #shots{display:none!important}
 #series svg{width:17px}
+@media(max-width:900px),(max-height:520px){#series span{display:inline}#series svg{display:none}}
 #shots{display:flex;align-items:center;gap:2px;pointer-events:auto;background:#102326ed;border:1px solid #f9e5bd4f;color:#f4e5c9;padding:6px;border-radius:12px;box-shadow:0 6px 32px #0005}
 #shots button{min-height:35px;padding:0 12px;letter-spacing:.06em;border-radius:7px;font-size:14px}
 #shots button:hover{background:#ffffff20}
@@ -116,12 +134,13 @@ body.framed #tour,body.framed #mini,body.framed #hint,body.framed #run,body.fram
 <svg id="leaders"></svg>
 <div id="loading">山下镇　·　正在铺开舆图</div>
 <div id="ui">
+<div id="scenePins" role="group" aria-label="地图上的山下镇八景" hidden></div>
 <header>
 <svg class="seal"><use href="#paw"/></svg>
 <div><small>猫猫游记　/　云山州</small><h1>山下镇</h1></div>
 </header>
 <section aria-label="地图工具">
-<button id="series" title="山下镇八景 · 数字键选景，WASD 移动，Q/E 升降" aria-label="山下镇八景"><svg viewBox="0 0 24 24"><path d="M2 8V4h5m10 0h5v4M2 16v4h5m10 0h5v-4M4 16l5-6 4 4 3-3 4 5"/><circle cx="16" cy="8" r="1"/></svg><span>八景</span></button>
+<button id="series" title="山下镇八景" aria-label="山下镇八景"><svg viewBox="0 0 24 24"><path d="M2 8V4h5m10 0h5v4M2 16v4h5m10 0h5v-4M4 16l5-6 4 4 3-3 4 5"/><circle cx="16" cy="8" r="1"/></svg><span>八景</span></button>
 <button id="maps" aria-expanded="false" aria-controls="views" aria-label="切换地图和机位" title="地图和机位"><svg viewBox="0 0 24 24"><path d="m2 5 7-2 6 2 7-2v16l-7 2-6-2-7 2zM9 3v16m6-14v16"/></svg><span>舆图</span></button>
 <button id="pin" class="atlas on">地名</button><button id="trail" class="atlas on">南路</button>
 <button id="time" class="street" title="切换昼夜"><svg viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg><span>夜色</span></button>

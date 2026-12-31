@@ -5,21 +5,24 @@ import * as T from 'three'
 const {sin,cos,PI}=Math
 const oak=0x674634,reed=0xb58453,rope=0xb1966c,slate=0x666363
 export function quays(scene,zone,animals,cx,tread,height){
+ // Locate each map pin on a model, including the two passenger groups that
+ // share the pier. Positions follow the actors when the scene is adjusted.
+ const subjects={}
  const morning=new T.Group(),evening=new T.Group()
  scene.add(morning,evening)
  function cat(x,n,h,coat,pose,yaw,look,size=1,coatlet,hat=false,parent=scene){
   return catModel(parent,animals,{x,y:h,z:-n,coat,pose,size,yaw,look,coatlet,hat,seed:n})
  }
- function street(x,n,...args){cat(cx(n)+x,n,tread(n)+.002,...args)}
+ function street(x,n,...args){return cat(cx(n)+x,n,tread(n)+.002,...args)}
  street(-1.39,9.46,'brown','sit',.06,.74,1,0x64564b)
- street(.53,9.15,'grey','stand',2.9,-.95,.95,0x425565)
+ subjects.steps=street(.53,9.15,'grey','stand',2.9,-.95,.95,0x425565)
  street(1.51,8.13,'brown','stand',3.01,1.46,1,0x6f5d46)
  street(-1.26,5.18,'saddle','sit',.29,.81,.84)
  street(-.78,3.22,'ginger','stand',.31,.88,.8)
  street(.82,4.28,'tortie','stand',3.19,-.9,.86)
- street(1.55,.68,'brown','stand',.18,1.23,1.04)
+ subjects.slip=street(1.55,.68,'brown','stand',.18,1.23,1.04)
  street(.51,13.7,'chestnut','sit',-.48,-.41,.92)
- street(-.91,54.2,'saddle','sit',-.7,.4,.86)
+ subjects.lane=street(-.91,54.2,'saddle','sit',-.7,.4,.86)
  street(.57,57.63,'brown','sit',.31,-.31)
  street(-.72,62.57,'tortie','stand',.86,1.39,.97)
  // Lookout on the west quay, clear of the landing and the route up the street.
@@ -36,7 +39,7 @@ export function quays(scene,zone,animals,cx,tread,height){
    stone(x,8.17,3.37,.12,.12,.58,slate)
   }
   stone(-3.24,8.17,3.54,2.1,.113,.106,slate)
-  cat(-3.37,7.89,3.166,'brown','stand',1.93,1.23,1.23,0x867462)
+  subjects.terrace=cat(-3.37,7.89,3.166,'brown','stand',1.93,1.23,1.23,0x867462)
   // Stone slip on the east of the timber pier.
   for(let j=0;j<10;j++){
    const h=.24+.122*j
@@ -55,7 +58,7 @@ export function quays(scene,zone,animals,cx,tread,height){
   rod([-4.52,3.76,.92],[-4.52,3.76,1.62],.09)
   rod([-4.52,3.76,1.59],[-4.33,3.76,1.59],.035)
   stone(-2.22,3.36,1.06,1.45,2.33,.63,slate)
-  cat(-2.42,3.68,1.375,'grey','sit',3.37,1.29,1.1,0x897460)
+  subjects.berth=cat(-2.42,3.68,1.375,'grey','sit',3.37,1.29,1.1,0x897460)
   finish()
  }
  // Awnings and the open fish market at the south face of the existing shop.
@@ -97,7 +100,7 @@ export function quays(scene,zone,animals,cx,tread,height){
    basket(x+.73,n,.153)
    for(let k=0;k<4;k++)fish(x-.76+k*.355,n,z+.422,(side>0?-1.82:1.12)+random()*.44,.46+random()*.21)
    if(i||side<0)cat(x-.08,n+side*.64,z+.117,['tortie','brown','peach','saddle'][(i+side+1)%4],'sit',0,side===1?-.6:2.8,1.6,0x3e4b49)
-   if(!i&&side>0)cat(x-.14,n-.772,z-.008,'grey','stand',2.23,1.72,1.51,0x615146,true)
+   if(!i&&side>0)subjects.market=cat(x-.14,n-.772,z-.008,'grey','stand',2.23,1.72,1.51,0x615146,true)
    if(i>0)cat(x+.16,n-side*.59,z-.008,i%2?'brown':'grey','stand',side*1.64,1.44,1.04,0x604b38)
   }
   for(let j=0;j<3;j++)cat(15.25+1.78*j,31.44+sin(j)*.19,z-.008,['tux','brown','saddle','chestnut'][j],'stand',j%2?.15:3.23,j%2?1.21:-1.4,.91,0x6c5346)
@@ -152,7 +155,7 @@ export function quays(scene,zone,animals,cx,tread,height){
   const lash=t=>[-.55-t*1.77,-4.14-t*1.22,.51-.32*sin(PI*t)-.15*t]
   for(let i=0;i<21;i++)rod(lash(i/21),lash((i+1)/21),.023,rope)
   // One trip with two passengers on each side of the plank.
-  cat(.012,-3.39,.411,'brown','stand',-1.93,1.38,1.12,0x335953,false,morning)
+  subjects.pier=cat(.012,-3.39,.411,'brown','stand',-1.93,1.38,1.12,0x335953,false,morning)
   cat(-.2,-4.14,.411,'peach','stand',-2.07,1.29,.78,0x41514c,false,morning)
   cat(-1.47,-5.49,.56,'saddle','sit',1.38,1.28,1.03,0x3b504d,false,morning)
   cat(-2.3,n,.294,'grey','sit',1.77,1.5,1.2,0x33353c,false,morning)
@@ -164,7 +167,7 @@ export function quays(scene,zone,animals,cx,tread,height){
    const t=.117+j*.38
    cat(-.012-1.38*t,-4.429-1.082*t,.427+.142*t,['tux','socks','tortie'][j],'stand',-2.48,1.53,.87,[0x353334,0x96343a,0xad955e][j],false,evening)
   }
-  cat(-2.25,n,.294,'peach','sit',1.34,1.64,1.32,0x817056,true,evening)
+  subjects.boat=cat(-2.25,n,.294,'peach','sit',1.34,1.64,1.32,0x817056,true,evening)
   for(const s of [-1,1])oval(-4.67,-5.15,1.48+s*.135,.083,.04,.103,0xe88d36,.12,0,s*.39)
   for(let j=0;j<14;j++){
    const x=.8+sin(4*j)*.44,n=-3.3+cos(2*j)*.36,h=1.21+.59*sin(j*5.3)
@@ -173,5 +176,5 @@ export function quays(scene,zone,animals,cx,tread,height){
   }
   finish()
  }
- return {morning,evening}
+ return {morning,evening,subjects}
 }

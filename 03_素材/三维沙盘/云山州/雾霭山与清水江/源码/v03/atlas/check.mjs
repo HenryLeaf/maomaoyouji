@@ -6,6 +6,7 @@ import {centerline,stair,tread,spacing,streetPoint} from './street.js'
 import {populate,touchCat} from './cats.js'
 import {frames,frameFar} from './frames.js'
 import {quays} from './quays.js'
+import {layoutPins} from './scenic-map.js'
 import {workshop,lowerStreet} from './architecture.js'
 import {town} from './town.js'
 
@@ -19,13 +20,37 @@ assert.equal(animals.filter(a=>a.root.parent===scene).length,8)
 
 const {zone,objects}=workshop(scene,[])
 lowerStreet(zone,cx,tread)
-const {morning,evening}=quays(scene,zone,animals,cx,tread,(_,y)=>stair(y))
+const {morning,evening,subjects}=quays(scene,zone,animals,cx,tread,(_,y)=>stair(y))
 assert.equal(morning.children.length,4)
 assert.equal(evening.children.length,7)
 assert.equal(frames.length,8)
 assert.equal(new Set(frames.map(f=>f.shot.slice(0,3).join())).size,8)
 assert.equal(frames.filter(f=>f.night).length,2)
 scene.updateMatrixWorld(true)
+// Every scenic label belongs to a distinct actor in the shared world.
+const anchors=frames.map(f=>subjects[f.site])
+assert.equal(new Set(anchors).size,frames.length)
+assert.equal(subjects.pier.parent,morning)
+assert.equal(subjects.boat.parent,evening)
+for(const [i,actor] of anchors.entries()){
+ const [x,h,n]=frames[i].shot
+ assert(animals.some(a=>a.root===actor))
+ assert(actor.getWorldPosition(new T.Vector3()).distanceTo(new T.Vector3(x,h,-n))<13)
+}
+// The six waterside locations nearly coincide at town scale. Even in the
+// limiting case, labels must fit above the picker without covering each other.
+const cluster=frames.map((_,id)=>({id,x:160,y:211,inView:true}))
+for(const [width,top,bottom,w,h] of [[320,70,420,99,34],[667,63,240,99,34],[1200,98,592,141,43]]){
+ const pins=layoutPins(cluster,width,top,bottom,w,h)
+ assert.equal(pins.length,frames.length)
+ for(const item of pins){
+  assert(item.left>=w/2 && item.left+w/2<=width)
+  assert(item.center>=top+h/2 && item.center+h/2<=bottom)
+  for(const other of pins)if(other.id!==item.id){
+   assert(Math.abs(item.left-other.left)>=w||Math.abs(item.center-other.center)>=h)
+  }
+ }
+}
 for(const {group} of objects){
  const box=new T.Box3().setFromObject(group)
  assert(!box.isEmpty() && Number.isFinite(box.max.length()))
