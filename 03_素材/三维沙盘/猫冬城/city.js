@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
-import {views} from './views.js'
+import {views as closeViews,riverViews} from './views.js'
+import {createFlight,bindFlight} from './flight.js'
+import {buildBend} from './bend.js'
 const {sin,cos,PI,abs,exp,max,min,hypot}=Math
 const V=T.Vector3, color=c=>new T.Color(c), $=id=>document.getElementById(id)
 let seed=19
@@ -14,7 +16,7 @@ renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 renderer.shadowMap.autoUpdate=false
 const orbit=new OrbitControls(cam,renderer.domElement)
-orbit.minDistance=.35; orbit.maxDistance=370;orbit.maxPolarAngle=PI*.84
+orbit.minDistance=.35; orbit.maxDistance=520;orbit.maxPolarAngle=PI*.84
 const sun=new T.DirectionalLight(),sky=new T.HemisphereLight()
 sun.castShadow=true;sun.shadow.mapSize.setScalar(1536)
 sun.shadow.radius=2.1
@@ -630,8 +632,8 @@ const needled=new T.MeshLambertMaterial({map:needles(true),side:T.DoubleSide,alp
 const dry=needles(false)
 const snowy=needled.map
 shape.bough=new T.PlaneGeometry(1,1)
-function pine(x,z,h,near=false){
- const y=ground(x,z)-.14,turn=x+z
+function pine(x,z,h,near=false,terrain=ground){
+ const y=terrain(x,z)-.14,turn=x+z
  const spread=h*(.375+.076*sin(x*13))
  const crossed=near?4:2
  for(let j=0;j<crossed;j++)
@@ -958,13 +960,38 @@ const skyShader=new T.ShaderMaterial({
 const dome=new T.Mesh(new T.SphereGeometry(1290,40,20),skyShader)
 dome.frustumCulled=false;dome.renderOrder=4;scene.add(dome)
 const dir=[new V(-.63,.416,1),new V(-1,.197,.298),new V(-.12,.278,.96)].map(v=>v.normalize())
-let dragging=false
+// The former street studies and the surveyed valley share one renderer and
+// resource library, but deliberately keep separate terrain and viewpoints.
+const study=new T.Group(),valley=new T.Group()
+const shared=[sun,sun.target,sky,dome]
+const widePlan={value:1}
+study.add(...scene.children.filter(o=>!shared.includes(o)))
+const sources=lanterns.length
+const bend=buildBend({scene,box,put,post,beam,ball,ring,local,only,roof,cat,bowl,lamp,grid,
+ daylight,thaw:summer,time:climate,pine,ridges,world:(x,y,z)=>new V(x,y,z).applyMatrix4(frame)})
+finish()
+lanterns.splice(0,sources)
+const bankGlow=lanternMist(),plumes=new T.Group()
+for(const pos of bend.chimneys){
+ const m=vapour.children[0].clone()
+ m.position.copy(pos);m.position.y+=4.48
+ plumes.add(m)
+}
+scene.add(plumes)
+valley.add(...scene.children.filter(o=>!shared.includes(o)))
+scene.add(study,valley)
+const mainViews=riverViews(bend.sites)
+let views=mainViews,overview=true,seasonIndex=0,dragging=false
+const baseHeight=(x,z)=>overview?max(0,bend.ground(x,z)):ground(x,z)
+const flight=createFlight(cam,orbit,baseHeight)
+const movement=bindFlight(flight,render,light)
 let index=0,mode=0,spring=false,request=0
 // The low sun reaches the upper streets first. Wind scours the open ground;
 // the same broad shadow crosses the roofs, branches and marks in the lane.
 function daylight(shader){
  shader.uniforms.tide=climate
  shader.uniforms.litSnow={value:radiance}
+ shader.uniforms.widePlan=widePlan
  shader.vertexShader='varying vec3 place;\n'+shader.vertexShader.replace('#include <project_vertex>',`
   #include <project_vertex>
   vec4 loc=vec4(transformed,1.);
@@ -973,7 +1000,7 @@ function daylight(shader){
   #endif
   place=(modelMatrix*loc).xyz;
  `)
- shader.fragmentShader='varying vec3 place;uniform sampler2D litSnow;uniform float tide;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+ shader.fragmentShader='varying vec3 place;uniform sampler2D litSnow;uniform float tide,widePlan;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
   vec2 v=place.xz+place.y*vec2(.4,-1.8);
   float u=v.x-.51*v.y+7.*sin(.084*v.y)+3.*cos(.126*v.x);
   float breaks=smoothstep(-.32,.37,cos(u*.062+.57)+.25*sin(u*.125));
@@ -988,14 +1015,17 @@ function daylight(shader){
   float localGrain=sin(62.*place.y+2.*sin(.93*place.x+1.35*place.z)+cos(1.14*place.y+place.z));
   outgoingLight*=1.+(1.-snow)*localGrain*.025*(1.-distanceFade);
   float spill = texture2D(litSnow,.5+vec2(place.x,-place.z)/256.).r;
-  outgoingLight+=vec3(.49,.185,.045)*spill*snow*clamp(tide*.63,0.,1.)*(1.-smoothstep(.0,1.8,place.y));
+  outgoingLight+=(1.-widePlan)*vec3(.49,.185,.045)*spill*snow*clamp(tide*.63,0.,1.)*(1.-smoothstep(.0,1.8,place.y));
   vec3 lightPole=place-vec3(19.,1.26,-13.05);
   lightPole.x=mod(lightPole.x,2.14)-1.07;
   float dl=dot(lightPole,lightPole);
-  outgoingLight+=vec3(1.,.43,.108)*(1.-smoothstep(4.,6.,abs(place.x-19.)))*exp(-2.3*dl)*diffuseColor.rgb*1.45;
+  outgoingLight+=(1.-widePlan)*vec3(1.,.43,.108)*(1.-smoothstep(4.,6.,abs(place.x-19.)))*exp(-2.3*dl)*diffuseColor.rgb*1.45;
   float rim=pow(max(0.,1.-abs(dot(normalize(vViewPosition),normal))),3.);
   outgoingLight+=rim*reflectedLight.directDiffuse*.67;
   outgoingLight+=rim*reflectedLight.indirectDiffuse*.20;
+  // Keep the blue half-tones across sunlit banks and roof snow.
+  float high=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+  if(widePlan>.5&&high>.52)outgoingLight*=(.52+.425*(1.-exp(-2.35*(high-.52))))/high;
   #include <opaque_fragment>`)
 }
 for(const m of [material,banded,groundMat,needled])m.onBeforeCompile=daylight
@@ -1036,7 +1066,7 @@ const grading=new T.ShaderMaterial({
 })
 screen.add(new T.Mesh(new T.PlaneGeometry(2,2),grading))
 function expose(){
- if(dragging){
+ if(dragging||movement.active()){
   renderer.render(scene,cam)
   return
  }
@@ -1059,7 +1089,7 @@ function render(){
 }
 function light(){
  const night=mode===2,gold=mode===1
- halos.opacity=night?.76:gold?.45:.20
+ bankGlow.opacity=halos.opacity=night?.76:gold?.45:.20
  climate.value=mode;summer.value=Number(spring)
  needled.map=spring?dry:snowy
  sky.color.set([0xa2c2ff,0x819aef,0x87acff][mode])
@@ -1071,24 +1101,37 @@ function light(){
  lampLight.color.set(night?0xffeece:0xffdbb2)
  for(const [l,i] of lights)l.intensity=i*(night?1.41:1)
  skyShader.uniforms.mode.value=mode;skyShader.uniforms.direction.value.copy(dir[mode])
- scene.fog=new T.FogExp2([0xa9c4ef,0xc1989f,0x364e78][mode],night?.0038:.0031)
+ scene.fog=new T.FogExp2([0xa9c4ef,0xc1989f,0x364e78][mode],(night?.0038:.0031)*(overview?.55:1))
  for(const bank of banks)bank.visible=!spring
  vapour.visible=mist.visible=!spring
  for(const puff of vapour.children)puff.material.uniforms.ink.value.set(night?0x5d71a3:gold?0xffddcd:0xe9edff)
- for(const m of parts)m.visible=m.userData.season==='both'||m.userData.season===(spring?'thaw':'snow')
+ for(let i=0;i<parts.length;i++){
+  const m=parts[i],s=m.userData.season
+  m.visible=s==='both'||s===(spring?'thaw':'snow')||s==='bloom'&&seasonIndex===2
+ }
+ plumes.visible=seasonIndex===0
+ bend.season(seasonIndex)
  groundMat.map=spring?bareTracks:footprints
  groundMat.color.set(spring?0x9e9d5d:0xeaf3ff)
- const v=orbit.target,d=cam.position.distanceTo(v),r=d>65?102:d>15?54:d>8?23:10
+ const v=orbit.target,d=cam.position.distanceTo(v),r=d>110?195:d>65?102:d>15?54:d>8?23:10
  sun.target.position.copy(v);sun.position.copy(v).addScaledVector(dir[mode],350)
  Object.assign(sun.shadow.camera,{left:-r,right:r,bottom:-r,top:r,near:1,far:765})
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-r*.000003
  sun.shadow.normalBias=r*.00165;renderer.shadowMap.needsUpdate=true
- $('season').textContent=spring?'回到雪季':'看雪化后'
+ for(const [i,b] of [...$('seasons').children].entries()){
+  b.hidden=!overview&&i===2
+  b.setAttribute('aria-pressed',i===seasonIndex)
+ }
+ $('study').textContent=overview?'旧城近景':'返回江弯'
+ $('menu').textContent=overview?'风物录 · 十四景':'近景 · 十八景'
+ $('region').textContent=overview?'猫猫游记　／　江弯试景':'猫猫游记　／　原街区习作'
+ $('all').textContent=overview?'全城':'街区'
  $('desc').textContent=spring&&views[index][6]||views[index][2]
  document.querySelectorAll('#light button').forEach((b,i)=>b.setAttribute('aria-pressed',i===mode))
  render()
 }
 function look(i,reset=true){
+ movement.reset()
  index=(i+views.length)%views.length
  const [title,area,body,eye,aim,fov,,preferred]=views[index]
  if(reset)mode=preferred||0
@@ -1105,27 +1148,48 @@ function look(i,reset=true){
 function resize(){
  cam.aspect=innerWidth/innerHeight
  renderer.setPixelRatio(min(devicePixelRatio,1.65,1900/max(innerWidth,innerHeight)))
- renderer.setSize(innerWidth,innerHeight);look(index,false)
+ renderer.setSize(innerWidth,innerHeight)
+ cam.fov=min(100,views[index][5]+max(0,1.3-cam.aspect)*34)
+ cam.updateProjectionMatrix();render()
 }
-views.forEach(([name],i)=>{
- const b=document.createElement('button');b.textContent=String(i+1).padStart(2,'0')+'　'+name
- b.onclick=()=>look(i);$('list').append(b)
-})
+function showMap(isMap){
+ overview=isMap;widePlan.value=Number(isMap)
+ study.visible=!isMap;valley.visible=isMap
+ views=isMap?mainViews:closeViews
+ if(!isMap&&seasonIndex===2)seasonIndex=1
+ $('list').replaceChildren()
+ views.forEach(([name],i)=>{
+  const b=document.createElement('button');b.textContent=String(i+1).padStart(2,'0')+'　'+name
+  b.onclick=()=>look(i);$('list').append(b)
+ })
+ look(0)
+}
 document.querySelectorAll('#light button').forEach((b,i)=>b.onclick=()=>{mode=i;light()})
-$('season').onclick=()=>{spring=!spring;light()}
+document.querySelectorAll('#seasons button').forEach((b,i)=>b.onclick=()=>{seasonIndex=i;spring=i!==0;light()})
+$('study').onclick=()=>showMap(!overview)
 $('reset').onclick=()=>look(index,false)
 $('all').onclick=()=>look(1)
-$('menu').onclick=()=>{$('list').hidden=!$('list').hidden}
+$('menu').onclick=()=>{
+ $('list').hidden=!$('list').hidden
+ if(!$('list').hidden)$('list').children[index]?.scrollIntoView({block:'nearest'})
+}
 $('next').onclick=()=>look(index+1)
 $('back').onclick=()=>look(index-1)
 $('clear').onclick=()=>document.body.classList.toggle('clean')
 window.onkeydown=e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey)return
  if(e.key==='ArrowLeft')$('back').click()
  if(e.key==='ArrowRight')$('next').click()
  if(e.key.toLowerCase()==='h')$('clear').click()
  if(e.key==='Escape'){$('list').hidden=true;document.body.classList.remove('clean')}
 }
-orbit.addEventListener('change',render)
+orbit.addEventListener('change',()=>{
+ if(dragging){
+  const p=cam.position,lift=baseHeight(p.x,p.z)+.47-p.y
+  if(lift>0){p.y+=lift;orbit.target.y+=lift}
+ }
+ render()
+})
 orbit.addEventListener('start',()=>{dragging=true})
 orbit.addEventListener('end',()=>{dragging=false;light()})
 let down
@@ -1136,4 +1200,4 @@ renderer.domElement.onpointerup=e=>{
  }
 }
 window.addEventListener('resize',resize)
-resize()
+resize();showMap(true)

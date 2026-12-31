@@ -37,10 +37,20 @@ footer,#clear{bottom:24px}nav{right:26px}#clear{right:26px}
 @media(max-width:340px){h1{font-size:18px}footer button{padding:9px 6px}}
 
 
+#guide,#extra{position:fixed;z-index:2;right:26px}
+#guide{top:78px;font:12px/1.5 system-ui;letter-spacing:.4px;text-shadow:0 1px 5px #00192a,0 0 8px #00192a;pointer-events:none}
+#extra{display:flex;bottom:24px;align-items:center;background:#15202ed9;border:1px solid #e8d5ad66;border-radius:6px}
+#clear{position:static;background:none;border:none;box-shadow:none;border-left:1px solid #e8d5ad66;border-radius:0}
+.clean :is(#guide,#extra){display:none}
+#seasons{border:0}nav button[hidden]{display:none}
+@media(max-width:840px){#extra{top:76px;bottom:auto;right:15px}#guide{display:none}nav{right:15px}}
+@media(max-width:620px){header small{display:none}nav{top:9px;right:10px}#extra{top:55px;right:10px}nav button{padding:9px 6px;font-size:12px}#list{max-height:55%}body:has(#list:not([hidden])) article{display:none}}
+@media(max-width:365px){nav button{padding:8px 4px;font-size:11px}header{left:9px}h1{font-size:18px}}
 </style>
-<header><small>猫猫游记　／　北疆</small><h1>猫冬城</h1></header>
-<nav><span id="light"><button>晴昼</button><button>斜阳</button><button>月夜</button></span><button id="season">看雪化后</button></nav>
+<header><small id="region">猫猫游记　／　北疆</small><h1>猫冬城</h1></header>
+<nav><span id="light"><button>晴昼</button><button>斜阳</button><button>月夜</button></span><span id="seasons"><button>长冬</button><button>春深</button><button>盛夏</button></span></nav>
 <article><small id="where"></small><h2 id="title"></h2><p id="desc"></p></article>
 <footer><button id="all">全城</button><button id="back" aria-label="上一景">‹</button><button id="menu">风物录 · 十八景</button><button id="next" aria-label="下一景">›</button><button id="reset">复位</button></footer>
-<button id="clear" title="轻触画面恢复">净览</button><aside id="list" hidden></aside>
+<div id="guide">W A S D　随视线移动　 ·　 Q 下降　E 上升　 ·　 Shift　加速</div>
+<div id="extra"><button id="study">旧城近景</button><button id="clear" title="轻触画面恢复">净览</button></div><aside id="list" hidden></aside>
 <script>/*CITY*/</script></html>
