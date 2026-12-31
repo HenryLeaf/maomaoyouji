@@ -2531,36 +2531,41 @@ function nearestLamp(){
 }
 // Keep manual travel separate from both the orbit camera and guided walk.
 const freeView=-3
-let free,returnView=54,walkingKeys=false
+let returnView=54,walkingKeys=false,ground
 const slopeFloor=(x,y)=>insideSlope(x,y)?sampleSlope(x,y,settled):-Infinity
+const free=walker((x,z,h)=>{
+ ground??=walkable([land,stonesRoad,stairSurface],districts,shapes,slopeFloor,tide)
+ return ground(x,z,h)
+},cam)
+const surveying=()=>current===freeView&&free.p.panDistance>0
+const eastLanding=()=>returnView>=37&&returnView<=48
 function stopKeys(){
- free?.keys.clear()
+ free.keys.clear()
  if(walkingKeys){walkingKeys=false;draw()}
 }
 function freeEye(){
- const {x,z,yaw,pitch}=free.p
+ const {x,z,panDistance}=free.p
  cam.position.x=x;cam.position.z=z
- control.target.set(x+sin(yaw),cam.position.y+Math.tan(pitch),z-cos(yaw))
- cam.lookAt(control.target)
+ cam.getWorldDirection(control.target).multiplyScalar(panDistance||1).add(cam.position)
+ if(panDistance)return
  if(cam.position.distanceToSquared(sun.target.position)>14*14)lightField(cam.position,32)
  if(night)nearestLamp()
  $('#cross').hidden=z<210
 }
-function beginFree(cross=false){
- if(!free)free=walker(walkable([land,stonesRoad,stairSurface],districts,shapes,slopeFloor,tide))
+function beginFree(landNow=false){
  if(current!==freeView)returnView=current
- const eye=cam.position,dir=cam.getWorldDirection(new V())
- const aerial=eye.distanceTo(control.target)>36||current<0||current===44
- const yaw=Math.atan2(dir.x,-dir.z)
- const pitch=max(-.7,min(.7,Math.atan2(dir.y,hypot(dir.x,dir.z))))
- let placed=false
- if(!cross&&!aerial)placed=free.place(eye.x,eye.z,eye.y-.64,yaw,pitch)
- if(!cross&&!placed&&current>=37&&current<=48){
-  const p=route.view(0,1)
-  placed=free.place(p.x,-p.y,p.h-.64,Math.atan2(p.aim[0]-p.x,p.aim[1]-p.y),.24)
+ const eye=cam.position,distance=eye.distanceTo(control.target)
+ if(landNow){
+  if(surveying()&&eastLanding()){
+   const p=route.view(0,1)
+   if(!free.place(p.x,-p.y,p.h-.64,Math.atan2(p.aim[0]-p.x,p.aim[1]-p.y),.24))return
+  }else if(!free.place(.48,130,apron(-130),0,.06))return
+  cam.fov=cam.aspect<1?88:72
+  cam.updateProjectionMatrix()
+ }else if(distance>36||current===44||!free.place(eye.x,eye.z,eye.y-.64)){
+  // Never replace the user's camera with a preset when pressing WASD.
+  free.survey(distance)
  }
- // Distant panoramas and river views have no ground at the camera.
- if(!placed&&!free.place(.48,130,apron(-130),0,.06))return
  current=freeView
  activities(current)
  control.enabled=false
@@ -2569,10 +2574,11 @@ function beginFree(cross=false){
  $('#roam').setAttribute('aria-pressed','true')
  $('#roam').classList.add('on')
  for(const b of [$('#map'),$('#top'),...buttons])b.classList.remove('on')
- cam.fov=cam.aspect<1?88:72;cam.updateProjectionMatrix()
+ $('#cross').hidden=false
+ $('#cross').textContent=surveying()?(eastLanding()?'落到石巷':'落到北岸'):'过江入城'
  cam.position.y=free.p.feet+.64
  freeEye()
- lightField(cam.position,32)
+ if(!surveying())lightField(cam.position,32)
  time(night)
  previous=0
  draw()
@@ -2748,18 +2754,19 @@ function draw(change=true){
   // Omit the river for inland views facing away from the bank.
   const courtyard=[2,3,4,5,6,7,8,9,10,12,13,14,16,52,53].includes(current)&&distance<14
   land.visible=stonesRoad.visible=!courtyard
-  const manual=current===freeView,river=manual&&cam.position.z>98
+  const manual=current===freeView&&!surveying(),river=manual&&cam.position.z>98
   water.visible=(!manual||river)&&!courtyard&&!stroll.active&&(control.target.z>cam.position.z||cam.position.y>150||cam.position.z> -310)
   const street=stroll.active||manual&&cam.position.z<=210
   const closeView=!manual&&distance<13&&current!==26&&current!==30&&current<37
-  const range=street?(stroll.running||walkingKeys?68:130):closeView?133:current===-2?2000:1140
+  const sceneView=surveying()?returnView:current
+  const overview=sceneView===-2
+  const range=street?(stroll.running||walkingKeys?68:130):closeView?133:overview?2000:1140
   haloRange.value=manual?range:2400
   const nearFog=street?.95:current>=0&&current!==26&&current!==30&&current<37?Math.max(0,Math.min(1,(24-distance)/11)):0
-  const overview=current===-2
   water.material.uniforms.plan.value=overview?1:0
   scene.fog.density=overview?.00026:T.MathUtils.lerp(night?.00108:.00078,.019,nearFog)
-  fallRange.value=overview?1700:current===22?970:790
-  rawSlope.visible=current===44
+  fallRange.value=overview?1700:sceneView===22?970:790
+  rawSlope.visible=sceneView===44
   stairSurface.visible=builtSlope.visible=!rawSlope.visible&&!courtyard
   for(const mesh of districts){
    const b=mesh.boundingSphere
@@ -2780,7 +2787,7 @@ function draw(change=true){
 }
 function time(dark){
  if(night!==dark)renderer.shadowMap.needsUpdate=true
- night=dark;halos.visible=dark&&current!==44
+ night=dark;halos.visible=dark&&(surveying()?returnView:current)!==44
  const label=night?'看白昼':'看夜色'
  $('#time span').textContent=$('#time').title=label
  $('#time').setAttribute('aria-label',label)
@@ -2875,7 +2882,8 @@ function resize(){
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))
  renderer.setSize(innerWidth,innerHeight);backdrop.clear()
  if(stroll.active||current===freeView){
-  cam.fov=cam.aspect<1?88:72;cam.updateProjectionMatrix()
+  if(stroll.active)cam.fov=cam.aspect<1?88:72
+  cam.updateProjectionMatrix()
   if(stroll.active)routeEye()
   else freeEye()
   draw()
@@ -2929,18 +2937,23 @@ $('#clear').onclick=clearView
 let startTap
 const screenCanvas=renderer.domElement
 screenCanvas.addEventListener('pointerdown',e=>{
- const view=current===freeView?free.p:stroll
- startTap={x:e.clientX,y:e.clientY,id:e.pointerId,yaw:view.yaw,pitch:view.pitch}
+ startTap={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,id:e.pointerId,yaw:stroll.yaw,pitch:stroll.pitch}
  if(stroll.active||current===freeView)screenCanvas.setPointerCapture(e.pointerId)
 })
 screenCanvas.addEventListener('pointermove',e=>{
- if((!stroll.active&&current!==freeView)||startTap?.id!==e.pointerId)return
+ if(startTap?.id!==e.pointerId)return
  const dx=e.clientX-startTap.x,dy=e.clientY-startTap.y
- if(hypot(dx,dy)<4)return
+ if(!startTap.moved&&hypot(dx,dy)<4)return
+ // A key can take over an ongoing orbit drag. Apply only the movement
+ // since the last pointer event, relative to the current camera.
+ startTap.moved=true
+ const u=e.clientX-startTap.lastX,v=e.clientY-startTap.lastY
+ startTap.lastX=e.clientX;startTap.lastY=e.clientY
  if(current===freeView){
-  free.turn(startTap.yaw+dx*4/innerWidth,startTap.pitch-dy*2/innerHeight)
+  free.turn(free.p.yaw+u*4/innerWidth,free.p.pitch-v*2/innerHeight)
   freeEye();draw();return
  }
+ if(!stroll.active)return
  if(stroll.running)run(false)
  stroll.yaw=startTap.yaw+dx*4/innerWidth
  stroll.pitch=max(-1.2,min(1.2,startTap.pitch+dy*2/innerHeight))
@@ -2949,7 +2962,7 @@ screenCanvas.addEventListener('pointermove',e=>{
 screenCanvas.addEventListener('pointercancel',()=>startTap=null)
 screenCanvas.addEventListener('pointerup',e=>{
  const tap=startTap;startTap=null
- if(tap?.id!==e.pointerId||hypot(e.clientX-tap.x,e.clientY-tap.y)>5)return
+ if(tap?.id!==e.pointerId||tap.moved||hypot(e.clientX-tap.x,e.clientY-tap.y)>5)return
  if(document.body.classList.contains('clean'))return clearView()
  if(!$('#panel').hidden){$('#panel').hidden=true;return}
  if(stroll.active){$('#run').click();return}

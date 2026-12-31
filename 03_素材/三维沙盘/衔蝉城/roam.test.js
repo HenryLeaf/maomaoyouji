@@ -70,3 +70,66 @@ test('tilted boards and triangles use local heights, even across a cell boundary
  close(meshGround(4.5,.1,1.75),1.75)
  assert.equal(meshGround(4.5,3,1.75),null)
 })
+
+test('held keys follow the actual camera after a turn, independent of pitch',()=>{
+ const camera=new T.PerspectiveCamera()
+ const {p,place,advance,keys}=walker(()=>0,camera)
+ place(0,0,0)
+ const forward=new T.Vector3(),right=new T.Vector3()
+ for(const [code,along,across] of [['KeyW',1,0],['KeyS',-1,0],['KeyA',0,-1],['KeyD',0,1]]){
+  keys.clear();keys.add(code)
+  for(const [x,y,z] of [[0,0,-1],[1,0,0],[0,1,1],[-2,-3,1],[1,20,-3]]){
+   camera.lookAt(x,y,z)
+   camera.getWorldDirection(forward).setY(0).normalize()
+   right.setFromMatrixColumn(camera.matrixWorld,0)
+   const start={x:p.x,z:p.z}
+   advance(.1)
+   const delta=new T.Vector3(p.x-start.x,0,p.z-start.z)
+   close(delta.dot(forward),along*.235)
+   close(delta.dot(right),across*.235)
+   close(p.feet,0)
+  }
+ }
+})
+
+test('straight down uses the top of the rotated screen, keeping the original viewpoint',()=>{
+ const camera=new T.PerspectiveCamera()
+ const {p,survey,advance,keys}=walker(()=>assert.fail('no landing during pan'),camera)
+ camera.position.set(12,900,-200)
+ survey(900)
+ close(p.x,12);close(p.z,-200)
+ keys.add('KeyW')
+ for(const yaw of [0,Math.PI/2,2.4,Math.PI]){
+  camera.rotation.set(-Math.PI/2,-yaw,0,'YXZ')
+  const top=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion)
+  const {x,z}=p
+  advance(.05)
+  const delta=new T.Vector3(p.x-x,0,p.z-z).normalize()
+  close(delta.dot(top),1)
+  close(p.feet+.64,900)
+ }
+})
+
+test('keyboard turning takes effect before forward motion in the same frame',()=>{
+ const camera=new T.PerspectiveCamera()
+ const {p,place,advance,keys}=walker(()=>0,camera)
+ place(0,0,0)
+ keys.add('KeyW');keys.add('ArrowLeft')
+ for(let i=0;i<30;i++){
+  const {x,z}=p
+  advance(.05)
+  const delta=new T.Vector3(p.x-x,0,p.z-z).normalize()
+  close(delta.dot(camera.getWorldDirection(new T.Vector3())),1)
+ }
+ assert.ok(p.x<0)
+})
+
+test('starting a pan from a distant orbit does not snap back to the city boundary',()=>{
+ const camera=new T.PerspectiveCamera()
+ camera.position.set(1100,70,950)
+ const {p,survey,advance,keys}=walker(()=>null,camera)
+ survey(1200)
+ keys.add('KeyW')
+ advance(.05)
+ close(p.x,1100);close(p.z,931)
+})

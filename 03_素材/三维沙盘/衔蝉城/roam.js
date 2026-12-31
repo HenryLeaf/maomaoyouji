@@ -1,3 +1,5 @@
+import {PerspectiveCamera,Vector3} from 'three'
+
 // World coordinates, as in Three.js: X east, Y up, Z south. Build the
 // lookup once, on the first walk. No raycasts over the city per frame.
 const {abs,min,max,floor,hypot,sin,cos}=Math
@@ -81,9 +83,35 @@ export function walkable(surfaces,districts,shapes,slope,tide){
  return ground
 }
 
-export function walker(ground){
- const keys=new Set()
- const p={x:0,z:0,feet:0,yaw:0,pitch:0}
+export function walker(ground,camera=new PerspectiveCamera()){
+ const keys=new Set(),view=new Vector3()
+ // Read the rendered camera after each turn, including turns made by
+ // OrbitControls before the first keypress. At the pole use screen right
+ // to recover screen up without normalizing a vanishing forward vector.
+ function forward(){
+  camera.getWorldDirection(view)
+  if(hypot(view.x,view.z)<1e-5){
+   view.setFromMatrixColumn(camera.matrixWorld,0)
+   view.set(view.z,0,-view.x)
+  }
+  view.y=0
+  return view.normalize()
+ }
+ const p={
+  x:0,z:0,feet:0,panDistance:0,
+  get yaw(){
+   const v=forward()
+   return Math.atan2(v.x,-v.z)
+  },
+  get pitch(){
+   camera.getWorldDirection(view)
+   return Math.atan2(view.y,hypot(view.x,view.z))
+  }
+ }
+ function survey(distance){
+  const {x,y,z}=camera.position
+  Object.assign(p,{x,z,feet:y-.64,panDistance:distance})
+ }
  function place(x,z,feet,yaw,pitch=0){
   // Look for a clear spot by the viewpoint when a tripod is above
   // the ground, right up against a wall, or between two steps.
@@ -93,7 +121,8 @@ export function walker(ground){
     for(const dh of [0,-.4,.4,-.8,-1.2,-1.6,-2,-2.4]){
      const y=ground(a,b,feet+dh)
      if(y===null)continue
-     Object.assign(p,{x:a,z:b,feet:y,yaw,pitch})
+     Object.assign(p,{x:a,z:b,feet:y,panDistance:0})
+     if(yaw!==undefined)turn(yaw,pitch)
      return true
     }
    }
@@ -107,19 +136,30 @@ export function walker(ground){
   return true
  }
  function turn(yaw,pitch){
-  p.yaw=yaw;p.pitch=max(-1.36,min(1.36,pitch))
+  const limit=Math.PI/2-1e-6
+  camera.rotation.set(max(-limit,min(limit,pitch)),-yaw,0,'YXZ')
  }
  function advance(seconds){
   const down=code=>Number(keys.has(code))
-  const forward=down('KeyW')-down('KeyS'),side=down('KeyD')-down('KeyA')
+  const ahead=down('KeyW')-down('KeyS'),side=down('KeyD')-down('KeyA')
   const yaw=down('ArrowRight')-down('ArrowLeft'),pitch=down('ArrowUp')-down('ArrowDown')
   if(yaw||pitch)turn(p.yaw+yaw*seconds*1.9,p.pitch+pitch*seconds*1.25)
-  const n=hypot(forward,side)
+  const n=hypot(ahead,side)
   if(!n)return !!(yaw||pitch)
-  const length=seconds*(down('ShiftLeft')||down('ShiftRight')?6:2.35)
-  const count=max(1,Math.ceil(length/.03)),stride=length/(count*n)
-  const dx=(sin(p.yaw)*forward+cos(p.yaw)*side)*stride
-  const dz=(sin(p.yaw)*side-cos(p.yaw)*forward)*stride
+  const speed=p.panDistance?max(2.35,min(380,p.panDistance*.38)):2.35
+  const length=seconds*speed*(down('ShiftLeft')||down('ShiftRight')?6/2.35:1)
+  const count=p.panDistance?1:max(1,Math.ceil(length/.03)),stride=length/(count*n)
+  // Screen right on the ground is forward crossed with world up.
+  const f=forward()
+  const dx=(f.x*ahead-f.z*side)*stride
+  const dz=(f.z*ahead+f.x*side)*stride
+  if(p.panDistance){
+   // Orbit zoom may have placed the eye outside the walking bounds.
+   // Allow it to return gradually without snapping on the first key.
+   p.x=max(min(-900,p.x),min(max(900,p.x),p.x+dx))
+   p.z=max(min(-1000,p.z),min(max(640,p.z),p.z+dz))
+   return true
+  }
   for(let i=0;i<count;i++){
    if(move(dx,dz))continue
    if(abs(dx)>1e-7&&move(dx,0))continue
@@ -128,5 +168,5 @@ export function walker(ground){
   }
   return true
  }
- return {p,keys,place,turn,advance}
+ return {p,keys,place,survey,turn,advance}
 }
