@@ -59,3 +59,4 @@ F57,E25,name,catalog,确认,,花脊城,,S27
 F58,E25,name,catalog,确认,,迎风城,F57,S27
 F59,E21,capital,world,确认,E25,,,S26
 F60,E25,inProvince,world,确认,E21,,,S26
+F61,E19,name,catalog,确认,,泽城,F43,S28
