@@ -1,8 +1,11 @@
-import {grid,heading,streets,flights,wharf} from './streets.js'
+import {oldGrove,exchange,backLane,hamlet,reedBank,loneLanding} from './places.js'
+import {streets,flights,wharf} from './streets.js'
+import {parcels,towers,court} from './districts.js'
+export {parcels}
 import {harbor,cutInlets} from './harbor.js'
-import {front,garden,streetLife,roofPaths,traders} from './neighbors.js'
+import {front,garden,streetLife,streetFronts,roofPaths,traders} from './neighbors.js'
 import {east,west,section,islands,terrainPoint,resolution,coast,ground,radius,bankPoint,settlement,tau} from './basin.js'
-import {cat} from './cats.js'
+import {cat,stroll} from './cats.js'
 import {pierHeight,berths} from './vessels.js'
 import * as T from 'three'
 import {nap,bed,channel,pools,quayOrigin,quayScale,steps,dockEast,dockWest} from './map.js'
@@ -49,7 +52,9 @@ function landscape(){
 }
 function home(site,i){
   const {x,y,z,w,n,angle}=site
-  const shop=i===4||i===1&&n>1,wall=pick(walls),roof=pick(roofs)
+  const shop=i===4||site.shop
+  const wall=i===1?pick([0xeac890,0xc57645,0xd49557,0xffdda1,0xb86039]):pick(walls)
+  const roof=i===1?pick([0x286264,0x377274,0x794431,0xae5130,0x593633]):i===0?pick([0x2c4657,0x3e596d,0x394a58,0x4b6274,0x5e5552]):pick(roofs)
   const height=1.6*n+(shop&&n>1?.3:0),rise=n===1?1.1:shop?1.2:1.3
   const foundation=i===0?6.4:1.65
   local(x,y+.26,z,angle,()=>{
@@ -61,6 +66,13 @@ function home(site,i){
     if(height>1.6*n)box(0,.15,0,w,.3,5,wood)
     if(i<2){
       part('ridge',0,height,0,w+.71,rise,6.12,roof)
+      if(i===1&&shop){
+        box(0,height+rise*.83,0,w*.84,.24,1.08,roof)
+        box(0,height+rise+.045,0,w*.82,.094,.18,dark)
+        for(const a of [-1,1])box(a*(w*.5-.08),height+.36,0,.21,.84,5.3,wall)
+      }else if(i===0&&n>1){
+        box(0,height+rise+.047,0,w*.58,.14,.29,roof)
+      }
       front(i,site,height,rise,roof)
       return
     }
@@ -97,43 +109,24 @@ function grove(x,y,z,h){
     part('crown',x+.2*h*cos(a),y+h*(.65+.075*k),z+.2*h*sin(a),h*.36,h*.32,h*.36,tint,a)
   }
 }
-const towers=[
-  [[565,12,8,19],[330,-78,5,16],[415,248,5,14],[433,-317,4,13],[736,181,4,13],[722,-251,3,13]],
-  [[-475,79,5,17],[-298,-160,4,14],[-539,-117,4,13],[-377,280,3,12]]
-]
-// 按坡向分街坊。石基托起坡屋，留出越岭的树林、宽巷和两座短埠。
-export function parcels(i){
-  const {x,z,w,d,homes}=islands[i]
-  const sites=[]
-  let seed=17011+i
-  function roll(){seed=seed*16807%2147483647;return seed/2147483647}
-  for(let j=-Math.ceil(d*.13);j<=d*.13;j++)for(let k=-Math.ceil(w*.15);k<=w*.15;k++){
-    const [u,v]=grid(i,j,k)
-    if(i===1&&wharf(u,v))continue
-    if(radius(i,u,v)>.981||abs(v)<25&&(i===0?u<89:u> -164))continue
-    if(towers[i].some(([a,b,,width])=>hypot(u-a,v-b)<width*.5+9))continue
-    const y=ground(i,u,v)
-    const slope=hypot(ground(i,u+3,v)-ground(i,u-3,v),ground(i,u,v+3)-ground(i,u,v-3))/6
-    const s=roll(),score=roll()+slope*.29+.043*cos(u*.073)*sin(v*.043)
-    const shop=i===1&&((j+1)%9===0||j%9===0||cos(k*.33+j*.13)>.68)
-    sites.push({x:u,y:y+max(0,slope*2.2),z:v,w:shop?9:s<.44?6:8.35,n:1+Math.floor(roll()**1.43*3),
-      angle:heading(i,j,k),score,j,k,shop,slope})
-  }
-  sites.sort((a,b)=>a.score-b.score)
-  return {homes:sites.slice(0,homes),gardens:sites.slice(homes).map(s=>({...s,garden:true}))}
-}
 function mainIsland(i,land){
   const lots=parcels(i)
   if(typeof document!=='undefined')streets(land,i,lots)
-  flights(i)
+  flights(i,lots)
   for(const site of lots.homes)home(site,i)
   if(i===0)roofPaths(lots.homes)
   else traders(lots.homes)
   for(const site of lots.gardens){
     const {x,z}=site,y=ground(i,x,z)
-    if(!garden(i,site,y)&&rnd()<.58)grove(x,y,z,range(6,15))
+    if(!garden(i,site,y)&&rnd()<(i?.28:.47))grove(x,y,z,i?range(4,9):range(6,16))
   }
-  if(i===1)harbor()
+  for(const [x,z] of lots.groves){
+    const y=ground(i,x,z)
+    if(rnd()<.62)grove(x,y,z,range(9,22))
+    else if(rnd()<.4)part('crown',x,y-.6,z,3.8,range(1.6,4.5),3.8,pick(rock))
+  }
+  if(i===1){harbor();exchange()}
+  else oldGrove()
   for(const [x,z,n,w] of towers[i])lookout(x,ground(i,x,z),z,n,w)
   for(let m=0;m<360;m++){
     const a=tau*m/360,[x,y,z]=coast(i,a),[u,,v]=coast(i,a+tau/360)
@@ -144,30 +137,38 @@ function mainIsland(i,land){
     if(i===0&&a>3.67&&a<5.22&&abs(sin(a*26))>.52){
       part('crown',x,y-1,z,6,range(2,9),7,pick([0x494c46,0x605c50,0x737065]),a)
     }
-    if(m%5||abs(z)<83&&abs(x)<230)continue
+    // 泊位靠近缓岸聚成簇。岩岬、树院望江口和两条渡线让空。
+    if(abs(z)<83&&abs(x)<230||!i&&x<199&&abs(z-court[1])<24)continue
+    const bend=sin(17*a+i)+.6*cos(9*a)
+    if(bend<.14||m%(bend>1?2:3)||!i&&a>3.67&&a<5.22)continue
     local(x,y,z,angle,()=>{
-      const l=range(9,20)
-      box(0,-.55,-l/2,3,.34,l,wood)
-      for(const s of [-1,1])for(let d=1;d<l;d+=4)post(s*1.36,-6,-d,.17,6,dark)
-      lantern(1.36,.11,1-l,.22)
+      const l=range(6,17),width=range(1.8,3.7)
+      for(let j=0;j<10;j++)box(0,-.18-j*.164,-.32*j,width,.34,.33,j%2?wood:0xab623b)
+      box(0,-1.79,-3-l/2,width,.34,l,wood)
+      for(const s of [-1,1])for(let d=3;d<l+3;d+=3.5)post(s*(width*.5-.1),-6,-d,.095,5,dark)
+      lantern(width*.5-.1,-.94,-2-l,.16)
+      if(m%3)cat(.22,-1.62,-2-l,PI+.7*sin(m),.395,undefined,m%4===0)
     })
   }
 }
 function smallIsland(i){
-  const {x,z}=islands[i],{side,sites,paths,bank}=settlement(i)
+  const {x,z}=islands[i],{side,sites:lots,paths,bank}=settlement(i)
+  const sites=i===4?streetFronts(lots):i===5?lots:hamlet(i,lots)
   for(const site of sites){
     if(site.n)home(site,i)
     else tree(site.x,site.y,site.z,range(5,9),pick([blossom,leaf]))
   }
   if(i===5){
     tree(x-6,4,z-1,13,leaf,true)
-    cat(x+4,ground(i,x+4,z+4),z+4,.14,.37)
+    loneLanding(x,z)
+    cat(x+4,ground(i,x+4,z+5),z+5,.14,.37)
     return
   }
   if(i===4){
     box(x,2.97,z,296,2.26,5.8,0xb9a586)
     for(let j=-72;j<=72;j++)box(x+2*j,4.09,z,1.99,.04,4.2,j%3===0?0xc1ab88:0xd0b697)
     streetLife(sites)
+    backLane(sites)
     for(const [u,v,a,s] of [[-138,1,-2,.87],[-138.43,-.23,2.14,1.13],[-132,-1,-.7,1],[-128,1,-1.45,.86],[-115,-.98,2,1.11],[-79,1.32,2.8,.73]]){
       cat(x+u,4.11,z+v,a,s*.38,undefined,u===-132)
     }
@@ -178,6 +179,7 @@ function smallIsland(i){
     const u=x+range(-.86,.86)*islands[i].w,v=z-side*range(14,islands[i].d*.86)
     if(radius(i,u,v)<.89)tree(u,ground(i,u,v),v,range(5,13))
   }
+  reedBank(i)
   const pier=z+bank
   box(x,1.03,pier+side*7,3.6,.38,18,wood)
   for(const k of [-1,1])for(let d=0;d<=15;d+=5)post(x+k*1.55,-4,pier+side*d,.14,5.54,dark)
@@ -201,6 +203,10 @@ export function buildLand(){
     local(x+65*s*quayScale,y,z,PI,()=>quay(s),quayScale)
   }
   shoreDetails()
+  stroll(4.11,[[-523,834.32],[-516,834.28],[-512,834.33],[-511,834],[-512,833.6],[-522,833.64],[-523.87,833.95]],3)
+  stroll(4.11,[[-386.7,833.8],[-382,834.32],[-375,834.22],[-374,833.46],[-381,833.52]],0,.36)
+  stroll(5.85,[[185.1,168.97],[182.63,165],[186,160],[191.63,161.25],[193,166],[190.6,169.77]],4,.39,.305)
+  stroll(8.59,[[-502.2,171.86],[-506,172.3],[-508,173.4],[-504,173.97],[-494,173.37],[-493.24,172.34]],7,.4,.43)
 }
 // 复用上一轮短埠的局部坐标，随老城与商埠转向。两边的廊檐止于各自岸边。
 function quay(s){
@@ -331,10 +337,48 @@ function riverbed(){
         box(u,top-.19,z,.235,.38,3.46,stone)
       }
     }
-    for(let x=dockWest+8;x<dockEast-8;x+=.43){
-      const z=channel(x)+.38+sin(x*8)*.072
-      part('dot',x,bed(x,z)+.008,z,.06,.016,.067,0x825a42)
+    const print=(x,z,a)=>{
+      const h=bed(x,z)+.012
+      local(x,h,z,a,()=>{
+        part('dot',0,0,0,.031,.009,.026,0x785841)
+        for(let j=-1;j<=1;j++)part('dot',j*.025,0,.043-.007*abs(j),.011,.008,.013,0x987159)
+      })
     }
+    for(let j=0;j<880;j++){
+      const x=dockWest+8+j*.22,z=channel(x)+.45+.04*(j%2?1:-1)
+      print(x,z,Math.atan2(-1,channel(x)-channel(x+1)))
+      if(j%4===0)print(x,z-.92+.18*sin(x*.21),1.6)
+    }
+    // 冬水退尽才支起的小棚。爪印从主路分出去，绕开石窝。
+    for(let j=0;j<23;j++){
+      const x=23.14+.084*j+.058*(j%2?1:-1),z=channel(23.14)+.209*j
+      print(x,z,.39)
+      seats.push([x,z])
+    }
+    const h=bed(25.5,7.75)+.083
+    local(25.5,h,7.75,PI,()=>{
+      box(0,-.129,0,3.49,.258,2.08,wood)
+      for(const k of [-1,1]){
+        for(const side of [-1,1])post(k*1.57,0,side*.86,.046,1.52,dark)
+        box(0,1.54,k*.57,3.89,.057,1.22,0x356267,0,k*.26)
+        lantern(k*1.42,1.11,.89,.142)
+      }
+      box(.02,.098,.39,2.92,.196,.44,0xc07143)
+      for(let j=0;j<4;j++){
+        const x=-.31+.33*j
+        post(x,.196,.39,.132,.098,cream)
+        post(x,.294,.39,.113,.009,0xb3662e)
+      }
+      post(-1.04,.19,.36,.246,.226,0x8f4531)
+      part('dot',-1.04,.49,.36,.248,.194,.238,0x363b3c)
+      part('rim',-1.04,.634,.36,.131,.131,.131,dark)
+      post(-1.04,.649,.36,.137,.034,0x7c8175)
+      box(.06,.105,-.12,.81,.21,.49,wood)
+      cat(.06,.21,-.12,.28,.41,0)
+      cat(1.18,.197,.41,-.67,.354,7)
+      cat(-.37,0,.86,PI+.51,.388,6)
+    })
+    for(const x of [24,25,26,27])for(const z of [6.7,7.7,8.7])seats.push([x,z])
     for(const [x,z,radius] of pools){
       const u=x-radius-.38,top=bed(u,z)+.265
       post(u,top-.8,z,.46,.8,0xae9370)
@@ -365,7 +409,7 @@ function riverbed(){
   })
   for(let i=0;i<1200;i++){
     const x=range(west+4,east-4),z=channel(x)+range(-1,1)*section(x).w,h=bed(x,z)
-    if(abs(z-channel(x))<1.9||h< -2.69)continue
+    if(abs(z-channel(x))<1.9||h< -2.69||x<dockWest+1.4||x>dockEast-1.4)continue
     const w=range(.16,.78),d=range(.18,.65)
     if(seats.every(([u,v])=>hypot(x-u,z-v)>max(w,d)+.47)){
       part('pebble',x,h-.11,z,w,range(.14,.35),d,pick(rock),rnd()*PI)
@@ -381,6 +425,7 @@ function shoreDetails(){
       const a=tau*(j+.5)/360
       const [x,,z]=coast(i,a)
       if(i===1&&wharf(x,z))continue
+      if(!i&&x<199&&abs(z-court[1])<8)continue
       if(abs(x)<225&&abs(z)<84)continue
       if(i===0&&a>3.67&&a<5.22)continue
       const [x0,,z0]=coast(i,a-.002),[x1,,z1]=coast(i,a+.002)

@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {part,local,register,surface,detail} from './model.js'
-import {standardCat} from './vessels.js'
+import {part,local,register,surface,detail,group,world,river} from './model.js'
+import {standardCat,bayPassage} from './vessels.js'
 
 const white=0xffefd2,ink=0x312b2a,orange=0xf29a46
 const coats=[
@@ -81,7 +81,7 @@ register('shawl',shawl(),new T.MeshLambertMaterial({side:T.DoubleSide}))
 register('scarf',new T.TorusGeometry(.264,.045,5,18))
 const order=[0,2,1,3,4,6,7,0,5,3,1,4,2,7,6,1,0,3,2]
 let serial=0
-export function cat(x,y,z,yaw,s=1,style,rest=false) {
+export function cat(x,y,z,yaw,s=1,style,rest=false,walking=null,head=null) {
   const j=serial++,i=style??order[j%order.length]
   const cloth=scarves[(j*5+Math.floor(j/6))%scarves.length]
   const [base,mark,paw,left,right]=coats[i]
@@ -93,24 +93,44 @@ export function cat(x,y,z,yaw,s=1,style,rest=false) {
   detail(()=>local(x,y,z,yaw,()=>{
     const piece=(type,x,y,z,w,h,d,c,ry=0,rx=0,rz=0)=>part(type,x*s,y*s,z*s,w*s,h*s,d*s,c,ry,rx,rz)
     const oval=(...p)=>piece('dot',...p)
-    if(rest)oval(0,.26,.236,.243,.211,.27,i===5?base:white)
-    piece('coat',0,pose,-.123,.337*width,pose,.485,tex)
-    if(!rest)oval(0,.51,.113,.273*width,.361,.267,i===5?base:white,0,.31)
-    for(const k of [-1,1]){
-      if(rest)oval(k*.136,.149,.306,.108,.116,.258,base,0,.235)
-      else oval(k*.134,.251,.182,.103,.251,.118,base)
-      oval(k*.134,.079,rest?.485:.247,.104,.08,.155,paw)
+    if(walking){
+      piece('coat',0,.654,-.09,.289*width,.316,.616,tex)
+      // 腿各有独立的肩、胯支点。落地时脚掌向后蹬，收回时抬离地面。
+      for(const side of [-1,1])for(const front of [-1,1]){
+        const leg=new T.Group()
+        leg.position.set(side*.146*s,.65*s,(front*.379-.09)*s)
+        walking.body.add(leg)
+        walking.legs.push({leg,offset:(side<0?PI:0)+(front<0?0:PI*.81)})
+        group(leg,()=>{
+          oval(0,-.214,0,.104,.297,.119,front<0?mark:base)
+          oval(0,-.453,0,.078,.172,.084,base)
+          oval(0,-.577,.032,.089,.073,.123,paw)
+        })
+      }
+      walking.scale=s
+      piece('tail',-.157,1.166,-.623,.71,1,1,tex,0,-1.96)
+      piece('shawl',0,.655,.343,width*.94,.968,1.06,cloth,0,-.14,.044)
+      piece('scarf',0,.718,.339,width,.96,1,cloth,0,.79)
+    }else{
+      if(rest)oval(0,.26,.236,.243,.211,.27,i===5?base:white)
+      piece('coat',0,pose,-.123,.337*width,pose,.485,tex)
+      if(!rest)oval(0,.51,.113,.273*width,.361,.267,i===5?base:white,0,.31)
+      for(const k of [-1,1]){
+        if(rest)oval(k*.136,.149,.306,.108,.116,.258,base,0,.235)
+        else oval(k*.134,.251,.182,.103,.251,.118,base)
+        oval(k*.134,.079,rest?.485:.247,.104,.08,.155,paw)
+      }
+      piece('tail',0,0,0,width,1,rest?1.1:1,tex)
+      oval(.25*width,.072,rest?.374:.34,.073,.071,.075,base)
+      // 一片弧形短披巾随肩背落下，前足处敞开。
+      const fold=rest?.45:.65
+      piece('shawl',0,rest?.36:.54,rest?.13:.1,width*1.04,rest?.92:1,.98+.22*sin(j*2),cloth,0,-.05,.12*cos(j))
+      piece('scarf',0,neck,rest?.213:.12,width*1.08,1.05,1,cloth,0,rest?1.1:1.31)
+      const side=j%2?1:-1
+      oval(side*.201,fold-.08,rest?.32:.31,.064,.072,.066,j%3?0xfabc56:cloth)
     }
-    piece('tail',0,0,0,width,1,rest?1.1:1,tex)
-    oval(.25*width,.072,rest?.374:.34,.073,.071,.075,base)
-    // 一片弧形短披巾随肩背落下，前足处敞开。
-    const fold=rest?.45:.65
-    piece('shawl',0,rest?.36:.54,rest?.13:.1,width*1.04,rest?.92:1,.98+.22*sin(j*2),cloth,0,-.05,.12*cos(j))
-    piece('scarf',0,neck,rest?.213:.12,width*1.08,1.05,1,cloth,0,rest?1.1:1.31)
-    const side=j%2?1:-1
-    oval(side*.201,fold-.08,rest?.32:.31,.064,.072,.066,j%3?0xfabc56:cloth)
-    const scale=kitten?1.09:1,chin=rest?.475:.881
-    local(0,chin*s,(rest?.426:.228)*s,.26*sin(j*3.61),()=>{
+    const scale=kitten?1.09:1,chin=walking?.94:rest?.475:.881
+    const face=()=>{
       piece('head',0,0,0,.325*scale,.277*scale,.283*scale,tex)
       for(const k of [-1,1]){
         const ear=k<0?left:right
@@ -125,6 +145,79 @@ export function cat(x,y,z,yaw,s=1,style,rest=false) {
         oval(k*.057,-.072,.26*scale,.075,.06,.049,i===5?0x554749:white)
       }
       oval(0,-.045,.307*scale,.035,.023,.017,0xc16a61)
-    })
+    }
+    const forward=(walking?.507:rest?.426:.228)*s
+    if(head){
+      head.position.set(0,chin*s,forward)
+      group(head,face)
+    }else local(0,chin*s,forward,walking?0:.26*sin(j*3.61),face)
   }))
+}
+
+// 伏在栈边的两只猫离水道的距离不同。身子压在原处，近船走到跟前才转脸。
+const watchers=[]
+export function watchBay(x,z,yaw,size,style){
+  const body=new T.Group(),head=new T.Group()
+  body.position.set(x,.305,z)
+  body.rotation.y=yaw
+  head.name='watching-bay'
+  body.add(head)
+  river.add(body)
+  group(body,()=>cat(0,0,0,0,size,style,false,null,head))
+  watchers.push({body,head})
+}
+
+// 只让有连续平地的猫巡游。弧长决定脚步，帧率变动不改变速度。
+const walkers=[]
+export function stroll(y,path,style,size=.4,speed=.38){
+  const route=new T.CatmullRomCurve3(path.map(([x,z])=>new T.Vector3(x,y,z)),true)
+  route.arcLengthDivisions=1024
+  const body=new T.Group()
+  body.name='strolling-cat'
+  const rig={body,legs:[],route,speed,length:route.getLength(),pauseAt:12+walkers.length*3}
+  group(body,()=>cat(0,0,0,0,size,style,false,rig))
+  world.add(body)
+  walkers.push(rig)
+  place(rig,0)
+}
+function place({body,route,speed,length,scale,legs,pauseAt},time){
+  // 半秒收步，四爪都落稳后歇一阵，再从上一步接着走。
+  const cycle=2*pauseAt+5,elapsed=time%cycle-pauseAt
+  const ramp=t=>t*t
+  const lost=elapsed<=0?0:elapsed<.5?ramp(elapsed):elapsed<4.5?elapsed-.25:
+    elapsed<5?4.5-ramp(5-elapsed):4.5
+  const stride=Math.min(1,Math.max(0,1-2*elapsed,2*elapsed-9))
+  const distance=(time-Math.floor(time/cycle)*4.5-lost)*speed,t=distance%length/length
+  const d=route.getTangentAt(t),phase=2*PI*distance/(1.46*scale)
+  route.getPointAt(t,body.position)
+  body.rotation.y=Math.atan2(d.x,d.z)
+  const bob=.012*scale*sin(phase*2)*stride
+  body.position.y+=bob
+  for(const {leg,offset} of legs){
+    const step=phase+offset
+    const reach=.36*2/PI*Math.asin(sin(step))*stride
+    leg.rotation.x=-Math.atan2(reach,.58)
+    // 足尖在踝前 0.032 个体长单位，倾斜时补上椭球下缘的高度差。
+    const tilt=sin(leg.rotation.x)
+    const ankle=.577+.032*tilt+Math.hypot(.073,.123*tilt)
+    leg.position.y=scale*(ankle+.133*stride*Math.max(0,cos(step)))-bob
+    leg.scale.y=1/cos(leg.rotation.x)
+  }
+}
+export function advanceCats(time,eye){
+  let near=false
+  const boat=bayPassage(Math.max(0,time-.32))
+  for(const {body,head} of watchers){
+    const dx=boat.x-body.position.x,dz=boat.z-body.position.z
+    const interest=T.MathUtils.smoothstep(23-abs(dx),0,15)
+    head.rotation.y=interest*T.MathUtils.clamp(Math.atan2(dx,dz)-body.rotation.y,-.98,.98)
+    head.rotation.x=-.14*interest
+    if(body.position.distanceTo(eye)<52)near=true
+  }
+  for(const rig of walkers){
+    if(rig.body.position.distanceTo(eye)>32+rig.length)continue
+    place(rig,time)
+    if(rig.body.position.distanceTo(eye)<24)near=true
+  }
+  return near
 }

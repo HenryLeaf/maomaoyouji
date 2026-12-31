@@ -3,12 +3,13 @@ import {support} from './walking.js'
 import {Matrix4,Vector3} from 'three'
 import {islands,ground,radius,east,west} from './basin.js'
 import {waters,bed,steps,dockEast,dockWest} from './map.js'
+import {river} from './model.js'
 
-// 只索引固定墙体和立柱。实例矩阵已包含宅院的旋转和码头的缩放。
+// 浮埠与岸上的柱子共用索引。切换季节只改变浮埠高度，水平位置不变。
 function obstacles(world){
   const cells=new Map(),matrix=new Matrix4()
   const cell=n=>Math.floor(n/16)
-  for(const mesh of world.children){
+  for(const mesh of [...world.children,...river.children]){
     const post=mesh.name==='post'
     if(!post&&mesh.name!=='wall')continue
     for(let j=0;j<mesh.count;j++){
@@ -17,7 +18,7 @@ function obstacles(world){
       const w=Math.hypot(m[0],m[2]),d=Math.hypot(m[8],m[10])
       const a=m[0]/w,b=m[2]/w,hw=w*(post?1:.5)+.18,hd=d*(post?1:.5)+.18
       const r=Math.hypot(hw,hd)
-      const wall={x,z,hw,hd,a,b,top:y+m[5]/2,base:y-m[5]/2}
+      const wall={x,z,hw,hd,a,b,top:y+m[5]/2,base:y-m[5]/2,floating:mesh.parent===river}
       for(let i=cell(x-r);i<=cell(x+r);i++)for(let k=cell(z-r);k<=cell(z+r);k++){
         const id=i+','+k
         if(!cells.has(id))cells.set(id,[])
@@ -29,10 +30,11 @@ function obstacles(world){
     const near=cells.get(cell(x)+','+cell(z))
     if(!near)return false
     return near.some(w=>{
-      if(y>w.top+.1||y<w.base-.3)return false
+      const level=w.floating?river.position.y:0
+      if(y>level+w.top+.1||y<level+w.base-.3)return false
       const inside=(dx,dz)=>Math.abs(dx*w.a+dz*w.b)<w.hw&&Math.abs(dz*w.a-dx*w.b)<w.hd
       // 允许从鼠标环绕误入的模型中退出。
-      return inside(x-w.x,z-w.z)&&(old.y>w.top+.1||old.y<w.base-.3||!inside(old.x-w.x,old.z-w.z))
+      return inside(x-w.x,z-w.z)&&(old.y>level+w.top+.1||old.y<level+w.base-.3||!inside(old.x-w.x,old.z-w.z))
     })
   }
 }

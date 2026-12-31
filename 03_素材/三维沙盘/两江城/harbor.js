@@ -1,7 +1,9 @@
+import {Color} from 'three'
 import {ground,radius} from './basin.js'
 import {inlets} from './streets.js'
-import {cat} from './cats.js'
-import {local,group,river,box,beam,post,part,tile,lantern,leaf,wood,dark,stone,tree,slate,cream,red,detail} from './model.js'
+import {platform} from './walking.js'
+import {cat,watchBay} from './cats.js'
+import {local,group,river,box,beam,post,part,tile,lantern,leaf,wood,dark,stone,tree,slate,cream,red,detail,terrain} from './model.js'
 
 // 只在与港汊相交的三角形上切边，插值岸线的高程。江面和倒影可直接进入。
 export function cutInlets(p,idx,colors){
@@ -45,11 +47,67 @@ export function crate(x,y,z,w=.53){
   box(x,y+w*.36,z,w,w*.72,w*.78,0xc98547)
   for(const k of [-1,1])box(x+w*k*.34,y+w*.36,z,w*.06,w*.75,w*.8,0x76432a)
 }
+// 贴着八角柱的各面插值木色。肩、耳高度露出的浅色木纹向上渐淡。
+function patina(x,z){
+  const p=[],idx=[],tint=[],base=new Color(dark),worn=new Color(0xaa6940)
+  const at=n=>[Math.sin(n*Math.PI/4),Math.cos(n*Math.PI/4)]
+  for(let n=0;n<8;n++){
+    const [a,b]=at(n),[u,v]=at(n+1)
+    for(let i=0;i<=8;i++){
+      const t=i/8,k=n*8+i
+      const grain=.62+.16*Math.sin(k*1.4)+.21*Math.cos(k*4)
+      for(let h=0;h<9;h++){
+        const j=p.length/3
+        p.push(x+.109*(a+t*(u-a)),.367+h*.065,z+.109*(b+t*(v-b)))
+        const fade=Math.sin(h*Math.PI/8)**2*Math.exp(-((h-2.66-Math.cos(k*2.3)*.7)**2)/6)
+        base.clone().lerp(worn,grain*fade).toArray(tint,tint.length)
+        if(i&&h)idx.push(j-10,j-1,j,j-10,j,j-9)
+      }
+    }
+  }
+  terrain(p,idx,tint,river)
+}
+// 与浮埠共用一层地板，柱外留给缆绳。檐口收在泊船的桅杆以内。
+function colonnade(){
+  const center=-623.52
+  for(let j=-5;j<=5;j++){
+    const x=center+j*3.1
+    for(const z of [159.4,160.56]){
+      post(x,.305,z,.108,1.85,dark)
+      post(x,.305,z,.126,.063,wood)
+      post(x,2.01,z,.145,.091,wood)
+      if(j===0&&z>160)patina(x,z)
+    }
+    box(x,2.16,159.98,.19,.136,1.8,wood)
+    if(j<5)beam([x,1.72,160.56],[x+.5,2.12,160.56],.09,dark)
+    if(j>-5)beam([x,1.72,160.56],[x-.5,2.12,160.56],.09,dark)
+    if(j%3===0){
+      box(x+.15,1.44,160.53,.34,.047,.04,wood)
+      post(x+.28,1.277,160.53,.011,.164)
+      lantern(x+.28,1.13,160.53,.1)
+    }
+  }
+  for(const z of [159.4,160.56])box(center,2.09,z,31.6,.17,.16,dark)
+  tile(center,2.22,159.98,32,1.88,.54,slate)
+  for(const x of [-637.48,-609.24])for(let i=0;i<3;i++)crate(x,.305+.475*i,159.93,.66)
+  watchBay(-623.12,160.39,0,.405,0)
+}
 export function harbor(){
-  for(const [a,{start,end,z,half}] of inlets.entries()){
+  for(const [a,{start,end,z,half,basin}] of inlets.entries()){
     const top=ground(1,end,z)+.15
     box(end+.08,(top-5)/2,z,.55,top+5,2*half,stone)
-    local(end,top,z,-Math.PI/2,()=>{
+    if(basin){
+      platform(end+3.5,top,z,7,half*2)
+      box(end+3.5,top-.13,z,7,.26,half*2,wood)
+      for(const k of [-1,1]){
+        for(let j=0;j<13;j++)crate(end+1.21+j%5,top,z+k*(3.97+Math.floor(j/5)),.87)
+        for(const u of [.28,5.98]){
+          post(end+u,top,z+k*2.68,.13,2.8,dark)
+          lantern(end+u,top+1.85,z+k*2.17,.223)
+        }
+      }
+      local(end+3,top+2.67,z,-Math.PI/2,()=>tile(0,0,0,8.53,8.42,1.17,0x386768))
+    }else local(end,top,z,-Math.PI/2,()=>{
       part('wall',0,1.28,-2.83,half*1.66,2.56,5.55,cream)
       tile(0,2.56,-2.54,half*1.88,7.5,1.12,slate)
       box(0,-.07,.77,half*1.8,.16,1.72,wood)
@@ -87,6 +145,25 @@ export function harbor(){
           }
         }
         for(let x=start+8;x<end-16;x+=17)cat(x,.305,edge-side*1.04,side*2.7,.38,undefined,x%2===0)
+        if(basin&&side===-1){
+          colonnade()
+          watchBay(-604.18,166.05,0,.37,6)
+        }
+        if(basin)for(const x of [-642,-604,-582]){
+          local(x,.305,edge-side*1.4,side>0?Math.PI:0,()=>{
+            for(let j=0;j<20;j++)box(0,-.095,.43+j*.31,1.78,.19,.304,j%2?0xb67240:wood)
+            for(const k of [-1,1])for(const d of [1.55,4,6.09])post(.81*k,-.65,d,.062,1.03,dark)
+            crate(.42,0,1.83)
+            if(x!==-604||side!==-1)cat(-.18,0,5.65,.58,.37,undefined,x===-582)
+            // 小吊杆、双滑轮和系缆。
+            post(.63,0,3.61,.094,2.42,dark)
+            beam([.63,.89,3.61],[2.18,2.13,3.61],.108,wood)
+            beam([.63,2.43,3.61],[2.18,2.13,3.61],.031,dark)
+            for(const t of [1.08,2.11])part('rim',2.13,t,3.61,.091,.091,.091,cream)
+            for(const k of [-1,1])post(2.13+.082*k,1.08,3.61,.013,1.03,0xe2b279)
+            for(let j=0;j<4;j++)part('rim',.24,.041+j*.035,4.96,.26,.26,.26,0xd7954f,0,Math.PI/2)
+          })
+        }
       })
       // 上层收货廊外挑，斜撑回石壁，水边的猫在廊影里等船。
       for(let x=start+5,j=0;x<end-16;x+=8,j++){
@@ -130,6 +207,7 @@ export function harbor(){
         box(x,y-.113,edge-side*.93,.23,.22,1.3,wood)
       }
     }
+    if(basin)continue
     const x=start+16.5,h=ground(1,x,z)+.82
     box(x,h-.135,z,2.16,.27,2*half+1.6,dark)
     for(const k of [-1,1]){

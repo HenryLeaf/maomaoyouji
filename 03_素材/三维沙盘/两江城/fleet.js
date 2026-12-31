@@ -2,12 +2,15 @@ import {cat} from './cats.js'
 import * as T from 'three'
 import {nearLand,grade} from './basin.js'
 import {nap,crossing,sailing} from './map.js'
-import {vessels,berths,passengers,deck,gangway,pierHeight} from './vessels.js'
+import {vessels,berths,passengers,deck,gangway,pierHeight,bayPassage} from './vessels.js'
 import {world,river,box,part,post,beam,group,local,lantern,wood,dark,cream,red,pick,range,rnd,terrain} from './model.js'
 const {PI,cos,sin}=Math
 const ferry=new T.Group(), craft=[],ramps=[]
 const colors=[cream,cream,red,0xffbd60,0xef6c37]
 river.add(ferry)
+const bayBoat=new T.Group()
+bayBoat.name='bay-boat'
+river.add(bayBoat)
 
 // 各船型独立放样。甲板、低船帮和底板共用同一断面，靠埠处留平口。
 function hull(kind){
@@ -138,6 +141,19 @@ export function buildFleet(){
   for(const x of [-638,-624,-603])vessel(river,x,87.18,PI/2,'passenger',0xf4c77e,'home')
   for(const x of [-648,-634,-601])vessel(river,x,93.08,PI/2,'skiff')
   vessel(river,-635,125,PI/2,'skiff')
+  // 宿船沿边泊，货船在外，小舟系在横埠上。湾心留出通船的水道。
+  for(const s of [-1,1]){
+    for(const [x,c] of [[-652,0xb74531],[-631,0xf5ce87],[-615,0x449887],[-592,0xdf7836]]){
+      // 有帆的泊位略向外移，最低的帆桁也越过浮廊檐口。
+      const z=173+(x===-631?9.72:10.62)*s
+      vessel(river,x,z,-s*PI/2,x===-631?'cargo':'passenger',c,x===-615?'home':'canopy')
+      group(river,()=>{
+        if(x!==-631)cat(x-s*1.91,deck('passenger'),z,-s*1.27,.383,undefined,x===-615)
+        for(const k of [-1,1])beam([x+k*2,.41,z+s*.71],[x+k*2.7,.327,173+s*12.46],.021,cream)
+      })
+    }
+    for(const x of [-642,-604,-582])vessel(river,x+1.64*s,173+s*7.38,s*PI,'skiff')
+  }
   const spots=[]
   function launch(x,z,yaw,spacing){
     if(Math.hypot(x-nap[0],z-nap[1])<65||nearLand(x,z)||Math.hypot(x-1625,z+339)<280||Math.abs(x)<203&&Math.abs(z)<108)return
@@ -162,6 +178,15 @@ export function buildFleet(){
     river.add(b)
     craft.push({b,x,z,yaw})
   }
+  vessel(bayBoat,0,0,0,'cargo',0xf7d299)
+  group(bayBoat,()=>{
+    const y=deck('cargo')
+    lantern(0,y+5.28,-.78,.14)
+    beam([0,y+5.54,-.58],[0,y+5.54,-.78],.031,wood)
+    post(0,y+5.46,-.78,.012,.08)
+    cat(.19,y+.42,-2.67,-.34,.41,1)
+    cat(-.37,y+.42,-2.22,1.43,.34,0,true)
+  })
   const shapes=new Map()
   for(const [parent,types] of boats)for(const [kind,items] of types){
     if(!shapes.has(kind))shapes.set(kind,hull(kind))
@@ -174,13 +199,17 @@ export function buildFleet(){
   }
   boats.clear()
 }
-export function moveFleet(water,time,t,forward){
+export function moveFleet(water,time,t){
+  const pass=bayPassage(time)
+  bayBoat.position.set(pass.x,0,pass.z)
+  bayBoat.rotation.y=pass.yaw
   ferry.visible=water!==1
   if(ferry.visible){
     const [x,,z]=crossing(water,t)
     ferry.position.set(x,0,z)
     const slope=(water===0?1.8:-16)*PI*sin(2*PI*sailing(t))/(berths[water].x[1]-berths[water].x[0])
-    ferry.rotation.y=-PI/2-Math.atan(slope)+(forward?0:PI)
+    // 两头靠埠，原船退回。乘客和跳板不会在触岸时骤然调头。
+    ferry.rotation.y=-PI/2-Math.atan(slope)
   }
   for(const {plank,w,end,sign} of ramps){
     plank.visible=w===water
