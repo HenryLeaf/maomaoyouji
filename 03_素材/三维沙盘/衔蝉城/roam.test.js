@@ -71,7 +71,7 @@ test('tilted boards and triangles use local heights, even across a cell boundary
  assert.equal(meshGround(4.5,3,1.75),null)
 })
 
-test('held keys follow the actual camera after a turn, independent of pitch',()=>{
+test('on foot, held keys follow the actual camera after a turn, independent of pitch',()=>{
  const camera=new T.PerspectiveCamera()
  const {p,place,advance,keys}=walker(()=>0,camera)
  place(0,0,0)
@@ -92,22 +92,43 @@ test('held keys follow the actual camera after a turn, independent of pitch',()=
  }
 })
 
-test('straight down uses the top of the rotated screen, keeping the original viewpoint',()=>{
+test('flight follows the image centre in 3D, including straight up and straight down',()=>{
  const camera=new T.PerspectiveCamera()
- const {p,survey,advance,keys}=walker(()=>assert.fail('no landing during pan'),camera)
- camera.position.set(12,900,-200)
- survey(900)
- close(p.x,12);close(p.z,-200)
- keys.add('KeyW')
- for(const yaw of [0,Math.PI/2,2.4,Math.PI]){
-  camera.rotation.set(-Math.PI/2,-yaw,0,'YXZ')
-  const top=new T.Vector3(0,1,0).applyQuaternion(camera.quaternion)
-  const {x,z}=p
-  advance(.05)
-  const delta=new T.Vector3(p.x-x,0,p.z-z).normalize()
-  close(delta.dot(top),1)
-  close(p.feet+.64,900)
+ const {p,fly,advance,keys}=walker(()=>0,camera)
+ camera.position.set(12,160,-200)
+ fly()
+ const position=()=>new T.Vector3(p.x,p.feet+.64,p.z)
+ close(position().distanceTo(camera.position),0)
+ for(const [code,axis,sign] of [['KeyW',2,-1],['KeyS',2,1],['KeyD',0,1],['KeyA',0,-1]]){
+  keys.clear();keys.add(code)
+  for(const pitch of [-Math.PI/2,-.7,.3,Math.PI/2]){
+   camera.rotation.set(pitch,-1.2,0,'YXZ')
+   camera.updateMatrixWorld()
+   const direction=new T.Vector3().setFromMatrixColumn(camera.matrixWorld,axis).multiplyScalar(sign)
+   const before=position()
+   advance(.05)
+   close(position().sub(before).normalize().dot(direction),1)
+  }
  }
+})
+
+test('descending slows near a quay and stops above the boards, then S reverses',()=>{
+ const camera=new T.PerspectiveCamera()
+ const ground=walkable([],[boxes([[0,-.05,0,4,.1,4]])],shapes,()=>-Infinity,-6)
+ const {p,fly,advance,keys}=walker(ground,camera)
+ camera.position.set(0,80,0)
+ camera.rotation.set(-Math.PI/2,0,0)
+ fly();keys.add('KeyW')
+ let last=Infinity
+ for(let i=0;i<175;i++){
+  const before=p.feet
+  advance(.05)
+  assert.ok(before-p.feet<=last+1e-6&&p.feet>=0)
+  last=before-p.feet
+ }
+ close(p.feet,0)
+ keys.clear();keys.add('KeyS');advance(.05)
+ assert.ok(p.feet>0)
 })
 
 test('keyboard turning takes effect before forward motion in the same frame',()=>{
@@ -124,12 +145,12 @@ test('keyboard turning takes effect before forward motion in the same frame',()=
  assert.ok(p.x<0)
 })
 
-test('starting a pan from a distant orbit does not snap back to the city boundary',()=>{
+test('starting flight from a distant orbit does not snap back to the city boundary',()=>{
  const camera=new T.PerspectiveCamera()
  camera.position.set(1100,70,950)
- const {p,survey,advance,keys}=walker(()=>null,camera)
- survey(1200)
+ const {p,fly,advance,keys}=walker(()=>0,camera)
+ fly()
  keys.add('KeyW')
  advance(.05)
- close(p.x,1100);close(p.z,931)
+ close(p.x,1100);assert.ok(p.z<950&&p.z>930)
 })

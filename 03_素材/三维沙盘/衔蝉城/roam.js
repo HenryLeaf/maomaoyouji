@@ -49,10 +49,10 @@ export function walkable(surfaces,districts,shapes,slope,tide){
    index(x-dx,z-dz,x+dx,z+dz,'blocks',{x,z,u,v,w,d,base:y-h,top,sx,sz,post})
   }
  }
- function ground(x,z,feet){
-  if(abs(x)>900||z< -1000||z>640)return null
+ function ground(x,z,feet,air=false){
+  if(abs(x)>900||z< -1000||z>640)return air?tide:null
   const cell=cells.get(key(x,z))
-  if(!cell)return null
+  if(!cell)return air?tide:null
   let level=slope(x,-z)
   for(const {v,i,det} of cell.faces){
    const a=x-v[i],b=z-v[i+2]
@@ -77,7 +77,10 @@ export function walkable(surfaces,districts,shapes,slope,tide){
     if(dx<.012&&dz<.012&&!post)level=max(level,top)
    }else ceiling=min(ceiling,base)
   }
-  if(level<tide+.08||level>feet+step||level<feet-.42||ceiling<level+.78)return null
+  if(level>feet+step||ceiling<level+.78)return null
+  // In flight check headroom at the eye, not just over the street below.
+  if(air)return ceiling<feet+.78?null:max(level,tide)
+  if(level<tide+.08||level<feet-.42)return null
   return level
  }
  return ground
@@ -98,7 +101,7 @@ export function walker(ground,camera=new PerspectiveCamera()){
   return view.normalize()
  }
  const p={
-  x:0,z:0,feet:0,panDistance:0,
+  x:0,z:0,feet:0,flying:false,clearance:0,
   get yaw(){
    const v=forward()
    return Math.atan2(v.x,-v.z)
@@ -108,9 +111,16 @@ export function walker(ground,camera=new PerspectiveCamera()){
    return Math.atan2(view.y,hypot(view.x,view.z))
   }
  }
- function survey(distance){
+ function fly(){
   const {x,y,z}=camera.position
-  Object.assign(p,{x,z,feet:y-.64,panDistance:distance})
+  let floor=ground(x,z,y-.64,true)
+  if(floor===null&&place(x,z,y-.64)){
+   p.flying=true
+   return
+  }
+  floor??=y-.64
+  const feet=max(y-.64,floor)
+  Object.assign(p,{x,z,feet,flying:true,clearance:feet-floor})
  }
  function place(x,z,feet,yaw,pitch=0){
   // Look for a clear spot by the viewpoint when a tripod is above
@@ -121,7 +131,7 @@ export function walker(ground,camera=new PerspectiveCamera()){
     for(const dh of [0,-.4,.4,-.8,-1.2,-1.6,-2,-2.4]){
      const y=ground(a,b,feet+dh)
      if(y===null)continue
-     Object.assign(p,{x:a,z:b,feet:y,panDistance:0})
+     Object.assign(p,{x:a,z:b,feet:y,flying:false,clearance:0})
      if(yaw!==undefined)turn(yaw,pitch)
      return true
     }
@@ -129,10 +139,18 @@ export function walker(ground,camera=new PerspectiveCamera()){
   }
   return false
  }
- function move(dx,dz){
-  const y=ground(p.x+dx,p.z+dz,p.feet)
-  if(y===null)return false
-  p.x+=dx;p.z+=dz;p.feet=y
+ function move(dx,dz,dy=0){
+  const x=p.x+dx,z=p.z+dz
+  const feet=p.feet+dy
+  // Stay within the model. A zoomed-out orbit can already be outside
+  // these limits, so let it move back in without snapping the camera.
+  if(p.flying&&(abs(x)>max(900,abs(p.x))||z<min(-1000,p.z)||z>max(640,p.z)||feet>max(1400,p.feet)))return false
+  // Don't descend through a thin floor or climb through a low ceiling.
+  const floor=ground(x,z,max(feet,p.feet),p.flying)
+  if(floor===null)return false
+  p.x=x;p.z=z
+  p.feet=p.flying?max(floor,feet):floor
+  p.clearance=p.feet-floor
   return true
  }
  function turn(yaw,pitch){
@@ -146,27 +164,28 @@ export function walker(ground,camera=new PerspectiveCamera()){
   if(yaw||pitch)turn(p.yaw+yaw*seconds*1.9,p.pitch+pitch*seconds*1.25)
   const n=hypot(ahead,side)
   if(!n)return !!(yaw||pitch)
-  const speed=p.panDistance?max(2.35,min(380,p.panDistance*.38)):2.35
+  const speed=min(380,2.35+.85*p.clearance)
   const length=seconds*speed*(down('ShiftLeft')||down('ShiftRight')?6/2.35:1)
-  const count=p.panDistance?1:max(1,Math.ceil(length/.03)),stride=length/(count*n)
-  // Screen right on the ground is forward crossed with world up.
-  const f=forward()
-  const dx=(f.x*ahead-f.z*side)*stride
-  const dz=(f.z*ahead+f.x*side)*stride
-  if(p.panDistance){
-   // Orbit zoom may have placed the eye outside the walking bounds.
-   // Allow it to return gradually without snapping on the first key.
-   p.x=max(min(-900,p.x),min(max(900,p.x),p.x+dx))
-   p.z=max(min(-1000,p.z),min(max(640,p.z),p.z+dz))
-   return true
+  const count=max(1,Math.ceil(length/(p.clearance>100?1:.03)))
+  const stride=length/(count*n)
+  if(p.flying){
+   // Local -Z passes through the image centre. Use all three components
+   // after rotation, so even a vertical view can travel along that ray.
+   view.set(side,0,-ahead).applyQuaternion(camera.quaternion)
+  }else{
+   const f=forward()
+   view.set(f.x*ahead-f.z*side,0,f.z*ahead+f.x*side)
   }
+  const {x:dx,y:dy,z:dz}=view.multiplyScalar(stride)
   for(let i=0;i<count;i++){
-   if(move(dx,dz))continue
-   if(abs(dx)>1e-7&&move(dx,0))continue
-   if(abs(dz)>1e-7&&move(0,dz))continue
+   if(move(dx,dz,dy))continue
+   // Slide along a wall without counting the vertical displacement twice.
+   if(abs(dx)>1e-7&&move(dx,0,dy))continue
+   if(abs(dz)>1e-7&&move(0,dz,dy))continue
+   if(abs(dy)>1e-7&&move(0,0,dy))continue
    break
   }
   return true
  }
- return {p,keys,place,survey,turn,advance}
+ return {p,keys,place,fly,turn,advance}
 }

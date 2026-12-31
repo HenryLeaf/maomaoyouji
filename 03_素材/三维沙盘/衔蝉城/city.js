@@ -2533,39 +2533,56 @@ function nearestLamp(){
 const freeView=-3
 let returnView=54,walkingKeys=false,ground
 const slopeFloor=(x,y)=>insideSlope(x,y)?sampleSlope(x,y,settled):-Infinity
-const free=walker((x,z,h)=>{
+const free=walker((x,z,h,air)=>{
  ground??=walkable([land,stonesRoad,stairSurface],districts,shapes,slopeFloor,tide)
- return ground(x,z,h)
+ return ground(x,z,h,air)
 },cam)
-const surveying=()=>current===freeView&&free.p.panDistance>0
+const surveying=()=>current===freeView&&free.p.clearance>12
 const eastLanding=()=>returnView>=37&&returnView<=48
 function stopKeys(){
  free.keys.clear()
  if(walkingKeys){walkingKeys=false;draw()}
 }
 function freeEye(){
- const {x,z,panDistance}=free.p
+ const {x,z,feet,clearance}=free.p
  cam.position.x=x;cam.position.z=z
- cam.getWorldDirection(control.target).multiplyScalar(panDistance||1).add(cam.position)
- if(panDistance)return
+ cam.getWorldDirection(control.target).multiplyScalar(max(1,clearance)).add(cam.position)
+ const high=surveying(),overWater=feet-clearance<tide+.08
+ $('#cross').hidden=!high&&!overWater&&z<210
+ const landing=high?(eastLanding()?'落到石巷':'落到北岸'):'过江入城'
+ if($('#cross').textContent!==landing)$('#cross').textContent=landing
+ $('#foot').hidden=high||overWater
+ if(high)return
  if(cam.position.distanceToSquared(sun.target.position)>14*14)lightField(cam.position,32)
  if(night)nearestLamp()
- $('#cross').hidden=z<210
+}
+function travelMode(){
+ const flying=free.p.flying
+ $('#foot').textContent=flying?'贴地走':'随视线飞'
+ $('#travel span').textContent=(flying?'沿视线移动':'贴地移动')+'　拖动转向　Shift 加速'
+ cam.position.y=free.p.feet+.64
+ freeEye()
+ draw()
+}
+$('#foot').onclick=()=>{
+ const {x,z,feet,clearance,flying}=free.p
+ if(flying){
+  if(!free.place(x,z,feet-clearance))return
+ }else free.fly()
+ travelMode()
 }
 function beginFree(landNow=false){
  if(current!==freeView)returnView=current
- const eye=cam.position,distance=eye.distanceTo(control.target)
  if(landNow){
+  const flying=free.p.flying&&!surveying()
   if(surveying()&&eastLanding()){
    const p=route.view(0,1)
    if(!free.place(p.x,-p.y,p.h-.64,Math.atan2(p.aim[0]-p.x,p.aim[1]-p.y),.24))return
   }else if(!free.place(.48,130,apron(-130),0,.06))return
+  free.p.flying=flying
   cam.fov=cam.aspect<1?88:72
   cam.updateProjectionMatrix()
- }else if(distance>36||current===44||!free.place(eye.x,eye.z,eye.y-.64)){
-  // Never replace the user's camera with a preset when pressing WASD.
-  free.survey(distance)
- }
+ }else free.fly()
  current=freeView
  activities(current)
  control.enabled=false
@@ -2574,10 +2591,7 @@ function beginFree(landNow=false){
  $('#roam').setAttribute('aria-pressed','true')
  $('#roam').classList.add('on')
  for(const b of [$('#map'),$('#top'),...buttons])b.classList.remove('on')
- $('#cross').hidden=false
- $('#cross').textContent=surveying()?(eastLanding()?'落到石巷':'落到北岸'):'过江入城'
- cam.position.y=free.p.feet+.64
- freeEye()
+ travelMode()
  if(!surveying())lightField(cam.position,32)
  time(night)
  previous=0
@@ -2587,7 +2601,7 @@ function advanceFree(dt){
  const moving=free.advance(dt)
  const goal=free.p.feet+.64
  const offset=goal-cam.position.y
- cam.position.y=abs(offset)<.002?goal:mix(cam.position.y,goal,1-Math.exp(-dt*24))
+ cam.position.y=free.p.flying||abs(offset)<.002?goal:mix(cam.position.y,goal,1-Math.exp(-dt*24))
  freeEye()
  return moving||cam.position.y!==goal
 }
@@ -2756,10 +2770,10 @@ function draw(change=true){
   land.visible=stonesRoad.visible=!courtyard
   const manual=current===freeView&&!surveying(),river=manual&&cam.position.z>98
   water.visible=(!manual||river)&&!courtyard&&!stroll.active&&(control.target.z>cam.position.z||cam.position.y>150||cam.position.z> -310)
-  const street=stroll.active||manual&&cam.position.z<=210
-  const closeView=!manual&&distance<13&&current!==26&&current!==30&&current<37
+  const street=stroll.active||manual&&cam.position.z<=210&&free.p.feet-free.p.clearance>=tide+.08
+  const closeView=current!==freeView&&distance<13&&current!==26&&current!==30&&current<37
   const sceneView=surveying()?returnView:current
-  const overview=sceneView===-2
+  const overview=sceneView===-2&&cam.position.y>170
   const range=street?(stroll.running||walkingKeys?68:130):closeView?133:overview?2000:1140
   haloRange.value=manual?range:2400
   const nearFog=street?.95:current>=0&&current!==26&&current!==30&&current<37?Math.max(0,Math.min(1,(24-distance)/11)):0

@@ -122,6 +122,7 @@ kbd{font:600 12px system-ui;letter-spacing:.08em;color:var(--gold)}
  #travel{padding:4px 5px 4px 10px;gap:4px}#travel span{display:none}
  #travel button{font-size:12px;height:30px;padding:0 9px}
 }
+@media(max-width:385px){#travel kbd{display:none}#travel button{padding:0 6px}}
 @media(max-width:490px) and (pointer:coarse),(max-width:330px){#roam{display:none}}
 </style>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
@@ -157,7 +158,8 @@ kbd{font:600 12px system-ui;letter-spacing:.08em;color:var(--gold)}
   <button hidden class="primary" id="action"></button>
  </div>
  <section hidden id="travel" class="glass" aria-label="自由漫游">
-  <kbd>WASD</kbd><span>随视线移动　拖动转向　Shift 快跑</span>
+  <kbd>WASD</kbd><span>沿视线移动　拖动转向　Shift 加速</span>
+  <button id="foot">贴地走</button>
   <button id="cross" class="primary">过江入城</button>
   <button id="return">回原景 · Esc</button>
  </section>
