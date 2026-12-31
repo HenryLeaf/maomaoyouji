@@ -58,6 +58,19 @@ function residents(w,l,t=.5){
       styles.push(m.instanceColor.getX(j))
     }
   })
+  if(w===1){
+    assert.ok(counts.pebble>0)
+    scene.traverseVisible(m=>{
+      if(m.name!=='pebble')return
+      for(let j=0;j<m.count;j++){
+        const matrix=new Matrix4()
+        m.getMatrixAt(j,matrix)
+        const center=new Vector3().setFromMatrixPosition(matrix)
+        const radius=matrix.getMaxScaleOnAxis()
+        for(const p of places)assert.ok(Math.hypot(p.x-center.x,p.z-center.z)>radius+.6,'碎石侵入猫的落脚处')
+      }
+    })
+  }
   assert.equal(counts.head,counts.coat)
   assert.equal(counts.shawl,counts.coat)
   assert.equal(counts.tail,counts.coat)

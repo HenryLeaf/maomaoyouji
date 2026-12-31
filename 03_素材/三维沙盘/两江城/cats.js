@@ -64,7 +64,7 @@ function shawl(){
   const p=[],ix=[]
   for(let j=0;j<=3;j++)for(let k=0;k<=12;k++){
     const a=(k-6)*.253,t=j/3
-    p.push(.36*sin(a),.31*cos(a)-t*.058,.08-.37*t-.135*t*cos(a))
+    p.push(.36*sin(a),.322*cos(a)-t*.045,.08-.37*t-.135*t*cos(a))
     if(j&&k){
       const l=p.length/3-1
       ix.push(l-14,l-13,l,l-14,l,l-1)

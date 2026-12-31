@@ -120,6 +120,7 @@ const shapes={
   dot:new T.SphereGeometry(1,7,5), tip:new T.ConeGeometry(1,1,6),
   rim:new T.TorusGeometry(1,.11,6,16), window:new T.SphereGeometry(1,8,5)
 }
+shapes.pebble=shapes.crown
 const materials={flame:glow,light:glow,roof:snow,wall:sash,window:glow}
 let parent=world, frame=new T.Matrix4()
 const batches=new Map(), tmp=new T.Object3D()

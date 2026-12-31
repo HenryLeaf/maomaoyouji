@@ -104,9 +104,15 @@ function start(){
     const ratio=camera.aspect
     const fit=index===0||index===views.length-1
     const dist=fit?Math.max(1,(index===views.length-1?1.15:.58)/ratio):1
-    const pos=eye.map((v,i)=>aim[i]+(v-aim[i])*Math.min(1.63,dist))
+    const catScene=catViews.includes(views[index].title)
+    const portrait=catScene&&ratio<.7
+    const scale=portrait?Math.min(1.44,.66/ratio):Math.min(1.63,dist)
+    const pos=eye.map((v,i)=>aim[i]+(v-aim[i])*scale)
     if(index===0&&ratio<.8)pos[1]*=1.43
-    look(pos,aim,Math.min(83,fov+(ratio<.93?fit?16:12:0)))
+    // 低窗里不能向后穿墙，稍偏向窗沿的猫。
+    if(portrait&&views[index].title==='临江低窗'){
+      look(eye,[-59,4.54,7.65],76)
+    }else look(pos,aim,Math.min(83,fov+(ratio<.93?fit?16:12:0)))
   }
   function jump(i,defaults=true){
     tour=running=false

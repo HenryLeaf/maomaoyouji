@@ -183,18 +183,28 @@ function riverbed(){
     if(x>-66&&z>-26)idx.push(k-106,k-105,k,k-106,k,k-1)
   }
   terrain(p,idx,c)
+  // 先排猫，再放碎石。保留原来的采样顺序，船只和街坊的位置不随避让改变。
+  const stones=[],seats=[]
+  function sit(x,z,...pose){
+    seats.push([x,z])
+    cat(x,bed(x,z),z,...pose)
+  }
   for(let i=0;i<570;i++){
     const x=range(-60,60),z=range(-19,19),h=bed(x,z)
     if(abs(z-channel(x))<2.1||h<-.8||h>1.78)continue
-    part('crown',x,h-.19,z,range(.37,1.74),range(.26,.79),range(.46,1.48),pick(rock),rnd()*PI)
+    stones.push([x,h-.19,z,range(.37,1.74),range(.26,.79),range(.46,1.48),pick(rock),rnd()*PI])
   }
   group(winter,()=>{
     for(let x=-64;x<=64;x+=.73){
       const z=channel(x)+.6+sin(x*4)*.13
       part('dot',x,bed(x,z)+.02,z,.11,.037,.128,0x825a42)
     }
-    for(const [x,z] of pools){
-      cat(x-3.9,bed(x-3.9,z),z,PI/2,.92)
+    for(const [x,z,radius] of pools){
+      // 水窝沿较陡，四足与盘尾都落在同一块平石上。
+      const u=x-radius-.64,top=bed(u,z)+.4
+      seats.push([u,z])
+      post(u,top-1,z,.81,1,0xae9370)
+      cat(u,top,z,PI/2,.92)
       for(let j=0;j<3;j++){
         const a=x+range(-1,1),b=z+range(-.6,.6)
         ball(a,.014,b,.38,.061,.12,0x748755)
@@ -203,7 +213,7 @@ function riverbed(){
     }
     for(const x of [-58,-53,-51,-37,-31,-28,-15,-8,1,8,10,26,29,35,48,52,61]){
       const z=channel(x)-range(.77,2.1)
-      cat(x,bed(x,z),z,pick([-1.5,1.5]),range(.7,1.12),undefined,x%3===0)
+      sit(x,z,pick([-1.5,1.5]),range(.7,1.12),undefined,x%3===0)
     }
   })
   group(feast,()=>{
@@ -211,7 +221,7 @@ function riverbed(){
       const y=bed(x,z)
       for(let j=0;j<10;j++){
         const a=j*full/10+range(-.052,.052),r=range(2.62,3.44),u=x+r*sin(a),v=z+r*cos(a)
-        if(j!==8&&bed(u,v)>.45)cat(u,bed(u,v),v,PI+a+range(-.34,.34),range(.64,1.18),undefined,j%5===0)
+        if(j!==8&&bed(u,v)>.45)sit(u,v,PI+a+range(-.34,.34),range(.64,1.18),undefined,j%5===0)
         beam([x+1.04*sin(a),y,z+1.04*cos(a)],[x,y+.68,z],.19,dark)
         part('flame',x+.38*sin(a),y+.83,z+.38*cos(a),.38,range(.94,2),.38,pick([gold,0xff6422,0xffb12a]),a,-.21)
       }
@@ -219,6 +229,12 @@ function riverbed(){
       light.position.set(x,y+1.7,z);feast.add(light)
     }
   })
+  for(const stone of stones){
+    const [x,,z,w,,d]=stone
+    if(seats.every(([u,v])=>hypot(x-u,z-v)>max(w,d)+.93)){
+      part('pebble',...stone)
+    }
+  }
 }
 function closeBanks(){
   for(const s of [-1,1]){
