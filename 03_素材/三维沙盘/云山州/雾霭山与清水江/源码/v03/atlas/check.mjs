@@ -4,9 +4,9 @@ import {readFileSync} from 'node:fs'
 import * as T from 'three'
 import {centerline,stair,tread,spacing,streetPoint} from './street.js'
 import {populate,touchCat} from './cats.js'
-import {frames} from './frames.js'
+import {frames,frameFar} from './frames.js'
 import {quays} from './quays.js'
-import {workshop,lowerStreet,skyline} from './architecture.js'
+import {workshop,lowerStreet} from './architecture.js'
 import {town} from './town.js'
 
 const world=JSON.parse(readFileSync(new URL('./data.json',import.meta.url),'utf8'))
@@ -19,7 +19,6 @@ assert.equal(animals.filter(a=>a.root.parent===scene).length,8)
 
 const {zone,objects}=workshop(scene,[])
 lowerStreet(zone,cx,tread)
-skyline(zone)
 const {morning,evening}=quays(scene,zone,animals,cx,tread,(_,y)=>stair(y))
 assert.equal(morning.children.length,4)
 assert.equal(evening.children.length,7)
@@ -36,6 +35,25 @@ for(const {shot,name} of frames){
  assert(fov>20 && fov<75 && shot.every(Number.isFinite))
  const ray=new T.Raycaster(new T.Vector3(x,h,-y),new T.Vector3(u-x,v-h,y-n).normalize(),0,.35)
  assert.equal(ray.intersectObjects(objects.map(o=>o.group)).length,0,name+' lens obstruction')
+}
+
+// The street camera must reach the actual summit in terrain.js. Check the
+// vertical crop, atmospheric transmission and the line through the eaves.
+{
+ const frame=frames[0]
+ assert(frame.mountain)
+ const [x,h,y,u,v,n,fov]=frame.shot
+ const eye=new T.PerspectiveCamera(fov,16/9,.075,frameFar(frame,false))
+ eye.position.set(x,h,-y)
+ eye.lookAt(u,v,-n)
+ eye.updateMatrixWorld()
+ const summit=new T.Vector3(0,2500,-3280)
+ const p=summit.clone().project(eye)
+ assert(Math.abs(p.x)<.4 && p.y>.1 && p.y<.9 && p.z<1,'summit out of frame')
+ const distance=summit.distanceTo(eye.position)
+ assert(Math.exp(-((distance*frame.fog)**2))>.5,'summit lost in fog')
+ const ray=new T.Raycaster(eye.position,summit.sub(eye.position).normalize(),eye.near,distance)
+ assert.equal(ray.intersectObjects(objects.map(o=>o.group)).length,0,'summit blocked by street geometry')
 }
 
 // Sample both the model's stair spacing and the moving eye between treads.

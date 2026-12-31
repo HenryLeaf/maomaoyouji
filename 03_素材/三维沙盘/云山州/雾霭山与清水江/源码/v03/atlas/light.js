@@ -37,7 +37,7 @@ export function valleyLight(renderer,field){
  const uniforms={
   image:{value:target.texture},depth:{value:target.depthTexture},noiseField:{value:field},
   res:{value:new T.Vector2()},clip:{value:new T.Vector2()},inv:{value:new T.Matrix4()},
-  eye:{value:new T.Vector3()},dusk:{value:0},shot:{value:0}
+  eye:{value:new T.Vector3()},dusk:{value:0},shot:{value:0},mountain:{value:false}
  }
  const mat=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
   vertexShader:`varying vec2 at;void main(){at=uv;gl_Position=vec4(position.xy,0.,1.);}`,
@@ -48,6 +48,7 @@ export function valleyLight(renderer,field){
    uniform vec3 eye;
    uniform mat4 inv;
    uniform float dusk,shot;
+   uniform bool mountain;
    float n(vec2 p){return texture2D(noiseField,p/256.).r;}
    float cloud(vec2 p){return .53*n(p)+.28*n(p*2.13)+.13*n(p*4.24)+.06*n(p*9.3);}
    float dist(float d){return clip.x*clip.y/(clip.y-d*(clip.y-clip.x));}
@@ -78,6 +79,8 @@ export function valleyLight(renderer,field){
     float stream=exp(-abs(dir.y+.062)*7.);
     if(dusk<.5){
      float shaft=(shot==6.?.32:.91)*halo*(.55+.49*cloud(vec2(dir.x*18.+dir.y*6.,dir.y*.9)));
+     // Keep the upper ridge clear of the near-street light shaft.
+     if(mountain)shaft*=1.-.68*smoothstep(.28,.58,dir.y);
      float hill=smoothstep(26.,82.,d)*(1.-smoothstep(.22,.55,dir.y+fog*.12));
      float air=(.15+shaft*.35+hill*.22)*farBank*(.15+fog);
      air+=.15*stream*smoothstep(2.,18.,d)*fog;
@@ -98,7 +101,7 @@ export function valleyLight(renderer,field){
    }
   `})
  pass.add(new T.Mesh(new T.PlaneGeometry(2,2),mat))
- return (scene,camera,dark,index)=>{
+ return (scene,camera,dark,index,mountain=false)=>{
   const size=renderer.getDrawingBufferSize(uniforms.res.value)
   target.setSize(size.x,size.y)
   renderer.setRenderTarget(target)
@@ -108,6 +111,7 @@ export function valleyLight(renderer,field){
   uniforms.eye.value.copy(camera.position)
   uniforms.dusk.value=+dark
   uniforms.shot.value=index
+  uniforms.mountain.value=mountain
   renderer.setRenderTarget(null)
   renderer.render(pass,ortho)
  }

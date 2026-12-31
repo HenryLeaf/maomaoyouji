@@ -3,7 +3,7 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {grain} from './detail.js'
-const {sin,cos,PI,abs}=Math
+const {sin,cos,PI}=Math
 const beam=0x452e24,tile=0x2c3036,oak=0x674333,wall=0x948476
 export function workshop(scene,lights){
  const shapes={
@@ -98,51 +98,13 @@ export function workshop(scene,lights){
     g.setIndex(index);g.computeVertexNormals()
     group.add(new T.Mesh(g,fabric))
    }
-   for(const child of group.children)child.castShadow=child.receiveShadow=r<200&&child.material!==luminous
+   for(const child of group.children)child.castShadow=child.receiveShadow=child.material!==luminous
    scene.add(group)
    objects.push({x,n,r,group})
   }
   return {block,piece,stone,oval,rod,lantern,roof,sheet,finish,random}
  }
  return {zone,objects}
-}
-
-// Set the high roofs above the trail's bend. Keep the trail open on the east.
-export function skyline(zone){
- const {block,roof,rod,piece,sheet,finish,random}=zone(2,350,620)
- function hall(x,n,h,w,count){
-  const d=w*.63,level=w*.18
-  block(x,n,h*.5,w*1.18,d*1.14,h,0x56535a)
-  for(let k=0;k<count;k++){
-   const size=w*(1-k*.105),y=h+level*k
-   block(x,n,y+level*.45,size,d,level,0x49312b)
-   block(x,n,y+level*.03,size*1.08,d*1.09,level*.17,0x363239)
-   for(let j=-4;j<=4;j++){
-    block(x+size*.117*j,n-d*.502,y+level*.46,.017*w,.018*w,level,beam)
-    if(j%3===1)block(x+size*.117*j+.03*w,n-d*.51,y+level*.52,.018*w,.024*w,level*.24,0xb9602e)
-   }
-   roof(x,n,y+level*.93,size*1.34,d*1.41,level*(k===count-1?1.31:.55),false,k===count-1?.55:.22)
-  }
-  const top=h+level*(count+1.15)
-  rod([x,n,top-level],[x,n,top+level*.42],w*.024,tile)
-  for(const s of [-1,1]){
-   const a=x+s*w*.66,b=n-d*.45
-   rod([a,b,h],[a,b,h+level*2],w*.011,beam)
-   sheet(4,2,(u,v)=>[a+u*level*.91,b+.22*sin(6*u),h+level*(1.96-.57*v-.26*u)],0x9e542f)
-  }
- }
- for(let k=0;k<3;k++)for(const s of [-1,1]){
-  hall(2+s*(27+21*k),328-k*25,115-k*13,25-3*k,2)
-  hall(1+s*(56+20*k),392-29*k,124-k*9,23,1)
- }
- hall(4,346,126,59,4)
- hall(-4,307,101,31,2)
- for(let i=0;i<100;i++){
-  const side=i%2?1:-1,n=226+random()*180
-  const x=side*(61+random()*112),h=n*(.22+random()*.123)+abs(x)*.065
-  piece('leaf',x,n,h*.34,48,74,h*1.16,0x353e43,i)
- }
- finish()
 }
 
 // Two-storey timber galleries over the water and the lower flights of stairs.

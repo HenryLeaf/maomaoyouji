@@ -1,8 +1,8 @@
 import {valleyLight,wetStone} from './light.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
-import {workshop,skyline,lowerStreet} from './architecture.js'
+import {workshop,lowerStreet} from './architecture.js'
 import {quays} from './quays.js'
-import {frames,number} from './frames.js'
+import {frames,number,frameFar} from './frames.js'
 import {street as makeStreet,centerline,inset,stair,tread,spacing} from './street.js'
 import {populate,touchCat,watch} from './cats.js'
 import {grain} from './detail.js'
@@ -400,7 +400,6 @@ const animals=[],fairCats=new T.Group()
 scene.add(fairCats)
 populate(scene,fairCats,animals,cx,tread)
 const {zone,objects}=workshop(scene,lightpoints)
-skyline(zone)
 lowerStreet(zone,cx,tread)
 const ferry=quays(scene,zone,animals,cx,tread,height)
 for(let j=0;j<55;j++){
@@ -650,10 +649,10 @@ const water=new T.Mesh(new T.PlaneGeometry(870,426),new T.ShaderMaterial({
 }))
 water.rotation.x=-PI/2;water.position.set(0,.055,151);atmosphere.add(water)
 // World-space stone, shadow and shafts of light follow the relief as the camera orbits.
-const mountainMode={value:0}
+const mountainMode={value:0},cragMode={value:0}
 for(const mat of [crags,local]){
  mat.onBeforeCompile=s=>{
- s.uniforms.field={value:field};s.uniforms.mode=mountainMode
+ s.uniforms.field={value:field};s.uniforms.mode=mat===crags?cragMode:mountainMode
  s.vertexShader='varying vec3 loc;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nloc=position;')
  s.fragmentShader='varying vec3 loc; uniform float mode; uniform sampler2D field;\n'+s.fragmentShader.replace('#include <color_fragment>',`
  #include <color_fragment>
@@ -1041,7 +1040,7 @@ function cullTown(){
  const pos=camera.position
  const close=streetHaze.value
  // Most geometry in a basket, iris or shaving is already subpixel at 20 m.
- for(const {x,n,r,group} of objects)group.visible=camera===pov ? hypot(x-pos.x,n+pos.z)<r : r<200 && (current===3||current===4)
+ for(const {x,n,r,group} of objects)group.visible=camera===pov ? hypot(x-pos.x,n+pos.z)<r : (current===3||current===4)
  for(const stop of stops){
   stop.root.visible=stop.enabled && pos.distanceToSquared(stop.root.position)<10**2
  }
@@ -1049,7 +1048,10 @@ function cullTown(){
   a.root.visible=camera===pov && a.root.getWorldPosition(tempPosition).distanceToSquared(pos)<(frame?13:10)**2
  }
  for(const [o,material] of patches){
-  if(frame)o.visible=material===local?o.geometry.boundingBox.distanceToPoint(pos)<(dark?50:132):dark&&o.geometry===terrain
+  // The ridge view needs all three sections: the town, the surveyed south
+  // trail and the outer grid containing the summit, 3.28 km to the north.
+  if(frame?.mountain)o.visible=true
+  else if(frame)o.visible=material===local?o.geometry.boundingBox.distanceToPoint(pos)<(dark?50:132):dark&&o.geometry===terrain
   else if(!close)o.visible=true
   else if(material===local)o.visible=o.geometry.boundingBox.distanceToPoint(pos)<(current===12||current===9?88:43)
   else o.visible=o.geometry===groundPatch && pos.z<-118
@@ -1086,7 +1088,7 @@ function redraw(){
   const y=-camera.position.z
   if(renderer.shadowMap.enabled && runner.state.active && abs(shadowY-y)>6)shadows()
   cullTown()
-  if(frame)paint(scene,camera,dark,frameId)
+  if(frame)paint(scene,camera,dark,frameId,frame.mountain)
   else renderer.render(scene,camera)
   $('loading').hidden=true
   if(current<6)drawLabels()
@@ -1148,7 +1150,7 @@ function lighting(){
  else moon.value.set(-.56,.408,.83)
  ferry.morning.visible=!(frame && frameId===7)
  ferry.evening.visible=!ferry.morning.visible
- const density=frame?[.0017,.0019,.024,.005,.015,.035,.102,.007][frameId]:[.00082,.00025,.005,.021,.0048,.0016,.021][i-6]??(dark?.082:.048)
+ const density=frame?.fog??[.00082,.00025,.005,.021,.0048,.0016,.021][i-6]??(dark?.082:.048)
  scene.fog=i<6?null:new T.FogExp2(dark?0x24374e:townView?0xb8c6c4:0xbac9d2,density)
  hemi.intensity=i<6?1.85:dark?.53:townView?1.48:.97
  hemi.color.set(dark?0xb1cfff:0xd5e6ff)
@@ -1198,8 +1200,11 @@ function goto(i,back=false,keepTime=false){
   o.material.opacity=o.userData.alpha*(i===7?.34*T.MathUtils.smoothstep(abs(o.position.x),180,510):1)
  }
  market.visible=fair;fairCats.visible=fair
- for(let o of paths)o.visible=i!==7
+ const showTerrain=!frame||!!frame.mountain
+ for(let o of paths)o.visible=i!==7&&showTerrain
  mountainMode.value=frame?9:i===12?9:i===11?6:i
+ // Keep the original rocky ridge material above the town's masonry.
+ cragMode.value=frame?.mountain?6:mountainMode.value
  // Local street views are fully obscured by haze long before the ridge.
  const close=!!stop || i===9 || i===12
  for(let [o,material] of patches){
@@ -1207,7 +1212,7 @@ function goto(i,back=false,keepTime=false){
  }
  for(let [o,key] of districts)o.visible=!close || key!=='far'
  for(const [o,mat] of lanes)o.material=i>=6?pavement:mat
- forest.visible=!close&&!frame
+ forest.visible=!close&&showTerrain
  nav.forEach((b,j)=>b.classList.toggle('on',j===i))
  document.body.classList.toggle('walk',i>=6)
  document.querySelector('header small').textContent=frame?'山下镇　/　'+frame.place:'猫猫游记　/　云山州'
@@ -1221,7 +1226,7 @@ function goto(i,back=false,keepTime=false){
   const [a,h,b,u,t,v,fov]=frame?.shot??stop?.shot??scenes[i===12?3:i-6]
   mark(a,b)
   pov.near=i===7?6:stop ? .024:.075
-  pov.far=frame&&!dark?650:close?(stop?55:111):9500
+  pov.far=frame?frameFar(frame,dark):close?(stop?55:111):9500
   pov.aspect=frame?16/9:innerWidth/innerHeight
   // Preserve the horizontal span of the toy track and the three cats in portrait.
   const aspectFloor=({12:1.08,25:1.16,26:1.38,13:1.23,15:1.04,16:1.11,17:1.08,19:1.17,22:1.14})[i]??.82
