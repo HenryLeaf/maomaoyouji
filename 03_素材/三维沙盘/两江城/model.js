@@ -22,9 +22,9 @@ const lambert = new T.MeshLambertMaterial()
 export const glow = new T.MeshBasicMaterial()
 const sash=new T.MeshLambertMaterial({emissive:0xff9d36})
 const snow=new T.MeshLambertMaterial()
-function texture(draw) {
+function texture(draw,w=256,h=128) {
   const c=document.createElement('canvas')
-  c.width=256;c.height=128
+  c.width=w;c.height=h
   const ctx=c.getContext('2d')
   draw(ctx)
   const t=new T.CanvasTexture(c)
@@ -36,31 +36,55 @@ function texture(draw) {
 function facade(lit) {
   return texture(c=>{
     const paint=(color,x,y,w,h)=>{
-      c.fillStyle=color;c.fillRect(x,y,w,h)
+      c.fillStyle=lit?'black':color;c.fillRect(x,y,w,h)
     }
-    const timber=lit?'black':'#773d29'
-    paint(lit?'black':'#fff2ce',0,0,256,128)
-    for(let i=0;i<4;i++){
-      let x=i*64
-      paint(timber,x+6,23,52,68)
-      paint(lit?'#fff1b8':'#663e32',x+10,28,44,58)
-      for(let k=0;k<5;k++) paint(timber,x+15+k*8,28,2,58)
-      paint(timber,x+9,47,48,4)
-      paint(timber,x+9,68,48,3)
-      paint(timber,x-4,0,8,128)
+    for(let row=0;row<6;row++){
+      c.save();c.translate(0,row*256)
+      const wood=['#773d29','#6d3722','#5b3228','#764730','#674135','#703523'][row]
+      const bays=[4,5,3,6,4,5][row],size=768/bays
+      paint(row===1?'#d8bc91':'#fff2d2',0,0,768,256)
+      paint(wood,0,0,768,23);paint(wood,0,231,768,25)
+      for(let i=0;i<bays;i++){
+        const x=i*size
+        paint(wood,x-6,0,12,256)
+        if((i+row*2)%5===3){
+          if(row%2)for(let j=0;j<7;j++)paint(wood,x+8+j*(size-16)/7,22,(size-16)/7-2,208)
+          continue
+        }
+        const y=row%2?47:38,h=row%2?93:118
+        const open=(i*row+row)%4===2
+        paint(wood,x+16,y-8,size-32,h+16)
+        c.fillStyle=lit?(open?'#ff9e45':'#ffe9ac'):open?'#322f29':row%2?'#f3d7a5':'#f0deb8'
+        c.fillRect(x+23,y,size-46,h)
+        const panes=row%3===0?5:3
+        for(let k=1;k<panes;k++){
+          if(open&&k>1)continue
+          paint(wood,x+21+(size-46)*k/panes,y,4,h)
+        }
+        paint(wood,x+20,y+15,size-40,4)
+        if(!open)paint(wood,x+20,y+h-18,size-40,4)
+        paint(wood,x+6,y+h+7,size-12,7)
+        if(row%3===1)for(let j=1;j<=5;j++)paint('#ab6c49',x+7,152+j*13,size-14,11)
+      }
+      if(!lit){
+        const g=c.createLinearGradient(0,0,0,224)
+        g.addColorStop(0,'#251922bf');g.addColorStop(.6,'#4330240a');g.addColorStop(1,'#69462722')
+        c.fillStyle=g;c.fillRect(0,0,768,256)
+      }
+      c.restore()
     }
-    paint(timber,0,0,256,16)
-    paint(timber,0,94,256,6)
-    paint(lit?'black':'#51352b',0,115,256,13)
-    if(!lit){
-      const g=c.createLinearGradient(0,0,0,108)
-      g.addColorStop(0,'#2e231dd9');g.addColorStop(1,'#43302400')
-      paint(g,0,0,256,128)
-    }
-  })
+  },768,1536)
 }
 export function prepareMaterials(){
   sash.map=facade(false);sash.emissiveMap=facade(true)
+  sash.onBeforeCompile=shader=>{
+    shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      float row=mod(floor(instanceMatrix[3].x*1.7+instanceMatrix[3].z*2.1),6.);
+      vMapUv.y=(row+.014+.972*uv.y) / 6.;
+      vEmissiveMapUv.y=vMapUv.y;
+    `)
+  }
   snow.map=texture(c=>{
   c.fillStyle='#d8e1e0';c.fillRect(0,0,256,128)
   for(let i=0;i<256;i+=8){
@@ -123,6 +147,21 @@ const shapes={
 shapes.pebble=shapes.crown
 const materials={flame:glow,light:glow,roof:snow,ridge:snow,wall:sash,window:glow}
 let parent=world, frame=new T.Matrix4()
+let fine=null
+const blocks=new Map()
+// 近处才画窗板、摊面和门阶。合批前按街坊分组，远望仍保留房屋、树冠与篷面。
+export function detail(fn){
+  const was=fine
+  fine={}
+  fn()
+  fine=was
+}
+export function visibility(eye){
+  for(const block of blocks.values()){
+    const {x,z}=block.userData
+    block.visible=eye.y<220&&Math.hypot(x-eye.x,z-eye.z)<132
+  }
+}
 const batches=new Map(), tmp=new T.Object3D()
 export function local(x,y,z,angle,fn,scale=1) {
   const saved=frame
@@ -141,9 +180,24 @@ function emit(type,c) {
   const matrix=frame.clone().multiply(tmp.matrix),e=matrix.elements
   if(!e.every(Number.isFinite)||matrix.determinant()<=0) throw Error('模型坐标有误 '+type)
   // 按街区合批。近景时，镜后和两侧的大多数屋舍都无需绘制。
-  const tile = parent===world ? Math.floor(e[12]/320)+','+Math.floor(e[14]/320) : ''
-  const key=[parent.id,tile,type].join('/')
-  if(!batches.has(key)) batches.set(key,{parent,type,items:[]})
+  let container=parent
+  if(fine&&parent===world){
+    // 同一只猫或同一座摊子共用一个可见范围，跨街坊边界也一起出现。
+    if(!fine.block){
+      const i=Math.floor(e[12]/64),j=Math.floor(e[14]/64),id=i+','+j
+      if(!blocks.has(id)){
+        const block=new T.Group()
+        block.userData={x:i*64+32,z:j*64+32}
+        world.add(block)
+        blocks.set(id,block)
+      }
+      fine.block=blocks.get(id)
+    }
+    container=fine.block
+  }
+  const tile = container===world ? Math.floor(e[12]/240)+','+Math.floor(e[14]/240) : ''
+  const key=[container.id,tile,type].join('/')
+  if(!batches.has(key)) batches.set(key,{parent:container,type,items:[]})
   batches.get(key).items.push([matrix,new T.Color(c)])
 }
 export function part(type,x,y,z,w,h,d,c,yaw=0,rx=0,rz=0) {

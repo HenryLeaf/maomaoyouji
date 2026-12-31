@@ -1,11 +1,12 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
-import {scene,world,finish,prepareMaterials} from './model.js'
+import {scene,world,finish,prepareMaterials,visibility} from './model.js'
 import {createMover,closeView} from './navigation.js'
 import {setLight,frameLight} from './atmosphere.js'
 import {buildLand} from './land.js'
 import {buildFleet,moveFleet} from './fleet.js'
 import {views,waters,crossing,quayPoint,dockWest,dockEast} from './map.js'
+import {vessels,gangway} from './vessels.js'
 
 const $=id=>document.getElementById(id)
 const paths={
@@ -61,7 +62,7 @@ function start(){
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
   const slider=$('progress').querySelector('input')
   const pins=[]
-  const catViews=['等船的猫','屋顶晒台','逛船','临江低窗','街岛','荫下小睡','石窝','篝火宴']
+  const catViews=['等船的猫','屋顶晒台','逛船','临江低窗','街岛','街尾树院','屋脊小路','荫下小睡','石窝','篝火宴']
   const number=n=>String(n).padStart(2,'0')
   function menu(open){
     if(open)stop()
@@ -85,7 +86,8 @@ function start(){
     if(view.title==='等船的猫'&&water!==0)note='平水时，猫在短埠上等船。'
     if(view.title==='逛船'&&water!==0)note='开舱会要等两江水势都稳下来。'
     $('place').textContent=tour?w.trip:roaming?'自由漫游':view.title
-    $('description').textContent=tour?w.note:roaming?
+    const trip=water===0?`船长 ${vessels.ferry.length} 米，宽 ${vessels.ferry.width} 米。四只猫分坐两头，船中留给 ${gangway.width*100} 厘米宽的跳板。`:w.note
+    $('description').textContent=tour?trip:roaming?
       'W 沿视线前进，S 后退。点复位回到「'+view.title+'」。':note
     $('ride').innerHTML=tour?icon(running?'pause':'play')+(running?'停一停':step>=1?'再来一次':'继续'):icon(water===1?'paw':'boat')+w.trip
     $('exit').hidden=$('progress').hidden=!tour
@@ -113,19 +115,23 @@ function start(){
       const finish=Math.max(0,1-(x-dockWest)/8)
       look([eyeX+finish*2.4,y+1.23-finish*.46,z+.41],[x-5,next[1]+.55,next[2]+finish*5],61)
     }
-    else look([x+3.6,y+3.6,z+(water===0?-8.9:8.9)],[x-1.4,y+.78,z],56)
+    else{
+      const side=water===0?1:-1
+      const scale=Math.max(1,1.05/camera.aspect)
+      look([x-1.49*scale,y+.32+2.07*scale,z+side*3.23*scale],[x+.12,y+.32,z],56)
+    }
     slider.value=Math.round(step*1000)
   }
   function reset(){
     stop();roaming=false
     if(tour)return follow()
     let {eye,aim,fov}=views[index]
-    if(views[index].title==='荫下小睡'){
+    if(['荫下小睡','栈房水巷'].includes(views[index].title)){
       eye=[eye[0],eye[1]+waters[water].y,eye[2]]
       aim=[aim[0],aim[1]+waters[water].y,aim[2]]
     }
     const ratio=camera.aspect
-    const fit=index===0||views[index].title==='江盆'||index===views.length-1
+    const fit=index===0||['江盆','两江合流'].includes(views[index].title)
     const dist=fit?Math.max(1,(index===0?1.45:1.08)/ratio):1
     const catScene=catViews.includes(views[index].title)
     const portrait=catScene&&ratio<.7
@@ -180,7 +186,7 @@ function start(){
       el.hidden=true
       if(!labels||tour||camera.position.y<190||document.body.classList.contains('clean'))continue
       if(small&&el.textContent==='内湾渡口')continue
-      if(river&&index!==views.length-1&&views[index].title!=='江盆')continue
+      if(river&&!['江盆','两江合流'].includes(views[index].title))continue
       const v=p.clone().project(camera)
       if(v.z>1||v.z< -1)continue
       const x=(1+v.x)*innerWidth/2,y=(1-v.y)*innerHeight/2-23
@@ -220,7 +226,7 @@ function start(){
         const dy=waters[n].y-waters[water].y
         water=n
         if(tour)follow()
-        else if(views[index].title==='荫下小睡'){
+        else if(['荫下小睡','栈房水巷'].includes(views[index].title)){
           camera.position.y+=dy;controls.target.y+=dy;controls.update()
         }
       }
@@ -354,6 +360,7 @@ function start(){
       camera.lookAt(controls.target)
     }
     if(changed){
+      visibility(camera.position)
       const near=Math.max(.036,Math.min(12,camera.position.distanceTo(controls.target)*.003))
       if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix()}
       locate()

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Matrix4, Vector3, PerspectiveCamera} from 'three'
+import {Matrix4, Vector3, PerspectiveCamera, Raycaster} from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {createMover} from './navigation.js'
 import {coast,islands,radius,west,east,mid,section,settlement,terrainPoint,resolution,grade,bankPoint} from './basin.js'
@@ -8,6 +8,9 @@ import {views, waters, crossing, bed, pools,dockEast,dockWest} from './map.js'
 import {scene, world, finish, feast, summer, winter} from './model.js'
 import {buildLand,parcels} from './land.js'
 import {buildFleet, moveFleet} from './fleet.js'
+import {standardCat,vessels,berths,gangway,deck} from './vessels.js'
+import {inlets} from './streets.js'
+import {support} from './walking.js'
 import {setLight} from './atmosphere.js'
 
 test('风物录机位互异且有限',()=>{
@@ -93,6 +96,102 @@ test('平水短渡与春水绕行线都留出船体吃水',()=>{
 buildLand()
 buildFleet()
 finish()
+
+const close=(a,b,tol=.0001)=>assert.ok(Math.abs(a-b)<tol,a+' 与 '+b+' 不符')
+test('四类船的实物长宽与吃水符合器物表，实例与父节点都没有拉伸',()=>{
+  const specs={skiff:[2,.62,.08],ferry:[3.6,1.15,.18],passenger:[6.4,1.8,.25],cargo:[8,2.1,.35]}
+  setLight(0,0)
+  moveFleet(0,0,.5,true)
+  scene.updateMatrixWorld(true)
+  for(const [kind,[length,width,draft]] of Object.entries(specs)){
+    const hulls=scene.getObjectsByProperty('name','boat-'+kind)
+    assert.ok(hulls.length)
+    for(const m of hulls){
+      m.geometry.computeBoundingBox()
+      const bounds=m.geometry.boundingBox,size=bounds.getSize(new Vector3())
+      close(size.x,width)
+      close(size.z,length)
+      close(bounds.min.y,-draft)
+      const matrix=new Matrix4()
+      for(let j=0;j<m.count;j++){
+        m.getMatrixAt(j,matrix)
+        const scale=new Vector3().setFromMatrixScale(matrix.premultiply(m.matrixWorld))
+        for(const axis of scale)close(axis,1)
+      }
+    }
+  }
+})
+
+test('四只渡船猫落在甲板上，坐高、舱口与上下船通道按猫尺检查',()=>{
+  const boat=scene.getObjectByName('boat-ferry').parent
+  const heads=boat.getObjectByName('head'),bodies=boat.getObjectByName('coat')
+  assert.equal(bodies.count,4)
+  const matrix=new Matrix4()
+  for(let i=0;i<bodies.count;i++){
+    bodies.getMatrixAt(i,matrix)
+    const {x,y,z}=new Vector3().setFromMatrixPosition(matrix)
+    close(y-matrix.elements[5],deck('ferry'))
+    const room=standardCat.length/2
+    assert.ok(Math.abs(z)>gangway.width/2+room)
+    assert.ok(Math.abs(x)+room<.89*vessels.ferry.width/2*(1-.95*(z/1.8)**4))
+    heads.getMatrixAt(i,matrix)
+    const top=matrix.elements[13]+matrix.elements[5]-deck('ferry')
+    if(i===0)close(top,.315)
+    assert.ok(top<1.25*standardCat.shoulder)
+  }
+  assert.ok(gangway.width>standardCat.length)
+  assert.ok(vessels.passenger.door>standardCat.length&&vessels.passenger.headroom>1.55*standardCat.shoulder)
+})
+
+test('两岸跳板落在埠头与渡船平口上，船走前收好，冬桥时撤去',()=>{
+  const ramps=scene.getObjectsByProperty('name','gangway')
+  const hull=scene.getObjectByName('boat-ferry')
+  const down=new Vector3(0,-1,0)
+  const at=(p,targets)=>new Raycaster(p.clone().addScaledVector(down,-.12),down,0,.2).intersectObjects(targets,false)[0]?.point.y
+  for(const w of [0,2]){
+    setLight(w,0)
+    const docks=(w===0?summer:world).children.filter(c=>c.name==='box')
+    for(const t of [0,1]){
+      moveFleet(w,0,t,true)
+      scene.updateMatrixWorld(true)
+      const {x,sign}=berths[w]
+      const ramp=ramps.find(r=>r.visible&&r.position.x===x[t])
+      const board=ramp.getObjectByName('box'),m=new Matrix4()
+      board.getMatrixAt(0,m)
+      const size=new Vector3().setFromMatrixScale(m)
+      close(size.x,.45);close(size.y,.04);close(size.z,1.8)
+      for(const k of [-.49,.49]){
+        const point=d=>new Vector3(k*size.x,-size.y,sign*d).applyMatrix4(ramp.matrixWorld)
+        const base=point(0),end=point(size.z)
+        close(at(base,docks),base.y)
+        close(at(end,[hull]),end.y)
+      }
+      const folded=t===0?.04:.96
+      moveFleet(w,0,folded,true)
+      assert.ok(Math.abs(ramp.rotation.x)>1.45)
+      assert.deepEqual(crossing(w,folded),crossing(w,t))
+    }
+  }
+  moveFleet(1,0,0,true)
+  assert.ok(!hull.parent.visible&&ramps.every(r=>!r.visible))
+})
+
+test('两条水巷切开商埠地表，巷尾及两侧仍是陆地，浮埠跟随水位',()=>{
+  const land=scene.getObjectByName('island-1')
+  const hit=(x,z)=>new Raycaster(new Vector3(x,30,z),new Vector3(0,-1,0)).intersectObject(land).length>0
+  for(const {z,end,half} of inlets){
+    assert.ok(hit(end+1,z))
+    for(let x=-650;x<end;x+=9){
+      assert.ok(!hit(x,z))
+      for(const k of [-1,1]){
+        assert.ok(hit(x,z+k*(half+.5)))
+        assert.ok(!hit(x,z+k*(half-.5)))
+      }
+    }
+    for(const w of [0,1,2])close(support(-640,z+half-1,5,w),waters[w].y+.305+.36)
+  }
+})
+
 function residents(w,l,t=.5){
   setLight(w,l)
   moveFleet(w,0,t,true)
@@ -135,6 +234,12 @@ function residents(w,l,t=.5){
 test('各水位有八种花色和完整披挂，那一户独住；冬夜才聚到火边',()=>{
   for(const w of [0,1,2]){
     const day=residents(w,0)
+    const street=islands[4]
+    const cats=day.places.filter(p=>radius(4,p.x,p.z)<1)
+    for(let i=0;i<4;i++){
+      const left=street.x-148+i*74
+      assert.ok(cats.filter(p=>p.x>=left&&p.x<left+74).length>=4,'街岛有一段街太空')
+    }
     assert.equal(summer.visible,w===0)
     assert.equal(winter.visible,w===1)
     assert.ok(!feast.visible)
@@ -158,6 +263,17 @@ function walking(title){
   const move=createMover(camera,controls,world)
   return {eye:camera.position,aim:controls.target,move,controls}
 }
+
+test('从屋脊沿短板走到邻家再接下一段，桥下仍可通行',()=>{
+  const {eye,move}=walking('屋脊小路')
+  for(let j=0;j<60;j++){
+    const h=support(eye.x,eye.z,eye.y,0)
+    assert.ok(h>62&&eye.y>=h-.001)
+    assert.equal(support(eye.x,eye.z,60,0),-Infinity)
+    move(1,0,false,.1,0)
+  }
+  assert.ok(eye.x>624)
+})
 
 test('WASD 与镜头同向，直行和斜行等速，帧率不改变步速',()=>{
   for(const title of ['江心群岛','两江合流','街岛']){
