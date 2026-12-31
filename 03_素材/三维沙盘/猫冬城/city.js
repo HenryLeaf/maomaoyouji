@@ -16,7 +16,7 @@ renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 renderer.shadowMap.autoUpdate=false
 const orbit=new OrbitControls(cam,renderer.domElement)
-orbit.minDistance=.35; orbit.maxDistance=520;orbit.maxPolarAngle=PI*.84
+orbit.minDistance=.35; orbit.maxDistance=870;orbit.maxPolarAngle=PI*.84
 const sun=new T.DirectionalLight(),sky=new T.HemisphereLight()
 sun.castShadow=true;sun.shadow.mapSize.setScalar(1536)
 sun.shadow.radius=2.1
@@ -34,6 +34,17 @@ const shape={
  lip:new T.TorusGeometry(1,.046,6,24),glow:new T.SphereGeometry(1,10,8),
  paper:new T.BoxGeometry(),shade:new T.PlaneGeometry()
 }
+// A single solid infill meets both slopes of the gable without stepped gaps.
+const gable=new T.Shape()
+gable.moveTo(-.5,0);gable.lineTo(.5,0);gable.lineTo(0,1);gable.closePath()
+shape.gable=new T.ExtrudeGeometry(gable,{depth:1,bevelEnabled:false}).translate(0,0,-.5).rotateY(Math.PI/2)
+shape.hip=new T.ConeGeometry(Math.SQRT1_2,1,4).rotateY(Math.PI/4).translate(0,.5,0).toNonIndexed()
+shape.hip.computeVertexNormals()
+const windows={}
+for(const key of ['shut','lit','evening']){
+ shape[key]=shape.paper
+ windows[key]=new T.MeshBasicMaterial()
+}
 const lightPaper=new T.MeshBasicMaterial(),lampLight=new T.MeshBasicMaterial()
 const material=new T.MeshLambertMaterial()
 const canvas=document.createElement('canvas');canvas.width=canvas.height=64
@@ -42,7 +53,8 @@ grad.addColorStop(0,'rgba(23,13,25,.69)');grad.addColorStop(1,'rgba(24,13,25,0)'
 ctx.fillStyle=grad;ctx.fillRect(0,0,64,64)
 const shade=new T.MeshBasicMaterial({map:new T.CanvasTexture(canvas),transparent:true,depthWrite:false})
 const batch=new Map(),parts=[],dummy=new T.Object3D()
-let frame=new T.Matrix4(),season='both'
+let frame=new T.Matrix4(),season='both',close=false
+function detail(fn){const previous=close;close=true;fn();close=previous}
 function local(x,y,z,angle,fn){
  const save=frame
  frame=save.clone().multiply(new T.Matrix4().makeRotationY(angle).setPosition(x,y,z))
@@ -53,7 +65,7 @@ function emit(type,c){
  dummy.updateMatrix()
  const m=frame.clone().multiply(dummy.matrix),e=m.elements
  if(!e.every(Number.isFinite)||m.determinant()<=0)throw Error('模型尺寸不合法 '+type)
- const key=[type,season,Math.floor(e[12]/48),Math.floor(e[14]/48)].join(':')
+ const key=[type,season,Math.floor(e[12]/48),Math.floor(e[14]/48),Number(close)].join(':')
  if(!batch.has(key))batch.set(key,[])
  batch.get(key).push([m,color(c)])
 }
@@ -70,11 +82,11 @@ function beam(a,b,w,c,d=w){
 }
 function finish(){
  for(const [k,data] of batch){
-  const [type,s]=k.split(':')
-  const m=new T.InstancedMesh(shape[type],({coil:banded,sweep:banded,bough:needled,glow:lampLight,paper:lightPaper,shade})[type]||material,data.length)
+  const [type,s,,,short]=k.split(':')
+  const m=new T.InstancedMesh(shape[type],({coil:banded,sweep:banded,bough:needled,glow:lampLight,paper:lightPaper,shade})[type]||windows[type]||material,data.length)
   data.forEach(([mat,c],i)=>{m.setMatrixAt(i,mat);m.setColorAt(i,c)})
   m.castShadow=m.receiveShadow=m.material===material||m.material===banded||type==="bough"
-  m.computeBoundingSphere();m.userData.season=s;parts.push(m);scene.add(m)
+  m.computeBoundingSphere();m.userData.season=s;m.userData.detail=short==="1";parts.push(m);scene.add(m)
  }
  batch.clear()
 }
@@ -317,6 +329,9 @@ const ridges=new T.ShaderMaterial({
   float base=smoothstep(-2.,40.,y);
   c=mix(mix(vec3(.648,.735,.857),vec3(.278,.324,.3),thaw),c,base);
   float haze=(1.-exp(-.00124*d))*(1.-.59*hill);
+  float cloud=sin(point.x*.012+sin(point.z*.037))+cos(point.z*.029);
+  haze+=.35*smoothstep(460.,790.,d)*exp(-pow(abs(y-72.-cloud*7.)/16.,2.));
+  haze=min(haze,.98);
   haze+=.08*exp(-abs(y-29.)*.051);
   vec3 air=clockLight<.5?vec3(.86,.90,.98):vec3(.99,.70,.565);
   if(clockLight>1.5){c=c*vec3(.36,.45,.64);air=vec3(.18,.288,.49);}
@@ -389,30 +404,7 @@ function windowFrame(x,h,z,w=1.22,d=1.13){
  box(x,h-d*.5-.085,z+.097,w+.34,.094,.33,oak)
  only('snow',()=>box(x,h-d*.5-.001,z+.17,w+.26,.082,.154,powder))
 }
-// Frost on two facing bay windows. The round patch is transparent, so
-// moving to one side reveals a different part of the cat behind the pane.
-const pane=document.createElement('canvas')
-pane.width=768;pane.height=512
-const ice=pane.getContext('2d')
-const fogging=ice.createRadialGradient(384,195,77,384,195,133)
-fogging.addColorStop(0,'rgba(216,238,255,0)')
-fogging.addColorStop(.49,'rgba(207,229,242,.25)')
-fogging.addColorStop(.86,'rgba(180,212,235,.91)')
-fogging.addColorStop(1,'rgba(192,222,242,.98)')
-ice.fillStyle=fogging;ice.fillRect(0,0,768,512)
-ice.globalCompositeOperation='source-atop'
-ice.strokeStyle='#f3f9ff61'
-const oldSeed=seed
-for(let i=0;i<3800;i++){
- const x=range(0,768),y=range(0,512),size=range(1,13)
- ice.beginPath()
- for(let j=0;j<6;j++){ice.moveTo(x,y);ice.lineTo(x+size*sin(j*PI/3),y+size*cos(j*PI/3))}
- ice.stroke()
-}
-seed=oldSeed
-const frost=new T.CanvasTexture(pane)
-frost.colorSpace=T.SRGBColorSpace
-const mist=new T.MeshBasicMaterial({map:frost,transparent:true,depthWrite:false})
+// An open aperture in an opaque paper lattice. The pane swings out, never transparent.
 let frostEye
 function bay(w,d,fur){
  const x=w*.263,y=1.31,z=d*.5
@@ -430,14 +422,17 @@ function bay(w,d,fur){
 
    box(0,.62,.46,1.6,.11,1.04,powder)
    box(0,-.515,.978,1.64,.097,.133,powder)
-   for(const s of [-1,1]){
-    box(.542*s,0,.875,.265,.923,.017,0xb3cddd)
-   }
   })
-  const sheet=new T.Mesh(new T.PlaneGeometry(1.38,.915),mist)
-  sheet.applyMatrix4(frame.clone().multiply(new T.Matrix4().makeTranslation(0,0,.89)))
-  scene.add(sheet)
-  if(!frostEye)frostEye=sheet.position.clone()
+  for(const side of [-1,1]){
+   box(.539*side,0,.89,.29,.915,.037,oak)
+   put('paper',.539*side,0,.919,.242,.86,.032,0xd09c5d)
+   box(.539*side,.087,.938,.279,.041,.041,bark)
+  }
+  const tilt=1.12
+  box(0,.455-.45*cos(tilt),.92+.45*sin(tilt),.76,.905,.067,oak,0,-tilt)
+  put('paper',0,.455-.45*cos(tilt)-.038,.92+.45*sin(tilt)+.02,.695,.81,.035,0xe3c493,0,-tilt)
+  for(const side of [-1,1])beam([.387*side,-.37,.92],[.375*side,.09,1.69],.031,bark)
+  if(!frostEye)frostEye=new V(0,0,.94).applyMatrix4(frame)
  })
 }
 
@@ -959,16 +954,17 @@ const skyShader=new T.ShaderMaterial({
 })
 const dome=new T.Mesh(new T.SphereGeometry(1290,40,20),skyShader)
 dome.frustumCulled=false;dome.renderOrder=4;scene.add(dome)
-const dir=[new V(-.63,.416,1),new V(-1,.197,.298),new V(-.12,.278,.96)].map(v=>v.normalize())
+const winterSky=[new V(-.63,.416,1),new V(-1,.197,.298),new V(-.12,.278,.96)].map(v=>v.normalize())
 // The former street studies and the surveyed valley share one renderer and
 // resource library, but deliberately keep separate terrain and viewpoints.
 const study=new T.Group(),valley=new T.Group()
 const shared=[sun,sun.target,sky,dome]
+const dir=winterSky.map(d=>d.clone())
 const widePlan={value:1}
 study.add(...scene.children.filter(o=>!shared.includes(o)))
 const sources=lanterns.length
 const bend=buildBend({scene,box,put,post,beam,ball,ring,local,only,roof,cat,bowl,lamp,grid,
- daylight,thaw:summer,time:climate,pine,ridges,world:(x,y,z)=>new V(x,y,z).applyMatrix4(frame)})
+ daylight,detail,thaw:summer,time:climate,pine,ridges,world:(x,y,z)=>new V(x,y,z).applyMatrix4(frame)})
 finish()
 lanterns.splice(0,sources)
 const bankGlow=lanternMist(),plumes=new T.Group()
@@ -980,7 +976,7 @@ for(const pos of bend.chimneys){
 scene.add(plumes)
 valley.add(...scene.children.filter(o=>!shared.includes(o)))
 scene.add(study,valley)
-const mainViews=riverViews(bend.sites)
+const mainViews=riverViews(bend.sites,bend.ground,bend.blocks)
 let views=mainViews,overview=true,seasonIndex=0,dragging=false
 const baseHeight=(x,z)=>overview?max(0,bend.ground(x,z)):ground(x,z)
 const flight=createFlight(cam,orbit,baseHeight)
@@ -990,6 +986,7 @@ let index=0,mode=0,spring=false,request=0
 // the same broad shadow crosses the roofs, branches and marks in the lane.
 function daylight(shader){
  shader.uniforms.tide=climate
+ shader.uniforms.stove={value:new V(...bend.sites[3].slice(1)).add(new V(0,1.9,-1.65))}
  shader.uniforms.litSnow={value:radiance}
  shader.uniforms.widePlan=widePlan
  shader.vertexShader='varying vec3 place;\n'+shader.vertexShader.replace('#include <project_vertex>',`
@@ -1000,7 +997,7 @@ function daylight(shader){
   #endif
   place=(modelMatrix*loc).xyz;
  `)
- shader.fragmentShader='varying vec3 place;uniform sampler2D litSnow;uniform float tide,widePlan;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+ shader.fragmentShader='varying vec3 place;uniform vec3 stove;uniform sampler2D litSnow;uniform float tide,widePlan;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
   vec2 v=place.xz+place.y*vec2(.4,-1.8);
   float u=v.x-.51*v.y+7.*sin(.084*v.y)+3.*cos(.126*v.x);
   float breaks=smoothstep(-.32,.37,cos(u*.062+.57)+.25*sin(u*.125));
@@ -1012,8 +1009,19 @@ function daylight(shader){
   vec3 tint=vec3(.82,.907,1.);
   outgoingLight=reflectedLight.directDiffuse*openSky+reflectedLight.indirectDiffuse*mix(tint,vec3(1.),.7*breaks);
   outgoingLight*=.963+.077*soft+.023*wind*snow;
+  float plank=place.y*5.;
+  float seam=1.-smoothstep(.055,.57,fwidth(plank));
+  float board=smoothstep(.41,.49,abs(fract(plank)-.5));
+  float wood=smoothstep(.008,.056,diffuseColor.r-diffuseColor.b)*(1.-snow);
+  outgoingLight*=1.-.29*wood*seam*board;
   float localGrain=sin(62.*place.y+2.*sin(.93*place.x+1.35*place.z)+cos(1.14*place.y+place.z));
-  outgoingLight*=1.+(1.-snow)*localGrain*.025*(1.-distanceFade);
+  outgoingLight*=1.+(1.-snow)*localGrain*.052*(1.-distanceFade);
+  if(widePlan>.5){
+
+   vec3 halo=place-stove;
+   float glow=exp(-max(0.,abs(halo.x)-6.5)-.73*abs(halo.z)-.51*abs(halo.y));
+   outgoingLight+=vec3(.74,.36,.12)*glow*(.05+.29*step(1.5,tide))*sqrt(diffuseColor.rgb);
+  }
   float spill = texture2D(litSnow,.5+vec2(place.x,-place.z)/256.).r;
   outgoingLight+=(1.-widePlan)*vec3(.49,.185,.045)*spill*snow*clamp(tide*.63,0.,1.)*(1.-smoothstep(.0,1.8,place.y));
   vec3 lightPole=place-vec3(19.,1.26,-13.05);
@@ -1055,7 +1063,7 @@ const grading=new T.ShaderMaterial({
    glow+=max(light-.58,vec3(0.));
   }
   vec3 col=texture2D(photo,st).rgb;
-  col*=1.-.066*occ;
+  col*=1.-.062*occ*(1.-smoothstep(84.,285.,depth));
   col+=glow*.026;
   col=pow(max(col,vec3(0.)),vec3(.461));
   col=col*1.058-.031+.009*vec3(.5,.55,1.);
@@ -1077,6 +1085,7 @@ function expose(){
  renderer.render(scene,cam)
  renderer.setRenderTarget(null)
  renderer.render(screen,lens)
+ document.getElementById('loading')?.remove()
 }
 
 
@@ -1089,57 +1098,93 @@ function render(){
 }
 function light(){
  const night=mode===2,gold=mode===1
- bankGlow.opacity=halos.opacity=night?.76:gold?.45:.20
+ const unlit=night?0x28416a:gold?0x78677a:0x768291
+ windows.shut.color.set(unlit)
+ windows.evening.color.set(gold?0xf1ce9a:unlit)
+ windows.lit.color.set(night?0xffe3bf:gold?0xfaddbc:0x9c9790)
+ bankGlow.opacity=halos.opacity=night?.76:gold?.4:0
  climate.value=mode;summer.value=Number(spring)
  needled.map=spring?dry:snowy
  sky.color.set([0xa2c2ff,0x819aef,0x87acff][mode])
  sky.groundColor.set(spring?0xad987f:0xc2d0fb)
- sky.intensity=[1.41,1.10,.434][mode]
+ sky.intensity=[1.49,1.13,.49][mode]
  sun.color.set([0xffdfb2,0xffb673,0x98c7ff][mode])
  sun.intensity=[6.4,6.85,1.25][mode]
  lightPaper.color.set(night?0xffdfb7:gold?0xebcfa7:0xb4926e)
- lampLight.color.set(night?0xffeece:0xffdbb2)
+ lampLight.color.set(night?0xffeece:gold?0xffdbb2:0x984026)
  for(const [l,i] of lights)l.intensity=i*(night?1.41:1)
+ dir[0].set(-.63,overview?[.416,1.08,1.8][seasonIndex]:.416,1).normalize()
  skyShader.uniforms.mode.value=mode;skyShader.uniforms.direction.value.copy(dir[mode])
- scene.fog=new T.FogExp2([0xa9c4ef,0xc1989f,0x364e78][mode],(night?.0038:.0031)*(overview?.55:1))
+ scene.fog=new T.FogExp2([0xa9c4ef,0xc1989f,0x364e78][mode],(night?.0038:.0031)*(overview?(index===1?.22:.54):1))
  for(const bank of banks)bank.visible=!spring
- vapour.visible=mist.visible=!spring
+ vapour.visible=!spring
  for(const puff of vapour.children)puff.material.uniforms.ink.value.set(night?0x5d71a3:gold?0xffddcd:0xe9edff)
  for(let i=0;i<parts.length;i++){
   const m=parts[i],s=m.userData.season
   m.visible=s==='both'||s===(spring?'thaw':'snow')||s==='bloom'&&seasonIndex===2
+  if(m.userData.detail)m.visible&&=m.boundingSphere.distanceToPoint(cam.position)<53
  }
  plumes.visible=seasonIndex===0
  bend.season(seasonIndex)
  groundMat.map=spring?bareTracks:footprints
  groundMat.color.set(spring?0x9e9d5d:0xeaf3ff)
- const v=orbit.target,d=cam.position.distanceTo(v),r=d>110?195:d>65?102:d>15?54:d>8?23:10
+ const v=orbit.target,d=cam.position.distanceTo(v),r=d>125?290:d>65?124:d>15?64:d>8?39:d>5?21:11
  sun.target.position.copy(v);sun.position.copy(v).addScaledVector(dir[mode],350)
  Object.assign(sun.shadow.camera,{left:-r,right:r,bottom:-r,top:r,near:1,far:765})
- sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-r*.000003
- sun.shadow.normalBias=r*.00165;renderer.shadowMap.needsUpdate=true
+ sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-r*.0000018
+ sun.shadow.normalBias=r*.00115;renderer.shadowMap.needsUpdate=true
  for(const [i,b] of [...$('seasons').children].entries()){
   b.hidden=!overview&&i===2
   b.setAttribute('aria-pressed',i===seasonIndex)
  }
  $('study').textContent=overview?'旧城近景':'返回江弯'
- $('menu').textContent=overview?'风物录 · 十四景':'近景 · 十八景'
+ $('menu').textContent=overview?'风物录 · 廿四景':'近景 · 十八景'
  $('region').textContent=overview?'猫猫游记　／　江弯试景':'猫猫游记　／　原街区习作'
  $('all').textContent=overview?'全城':'街区'
  $('desc').textContent=spring&&views[index][6]||views[index][2]
  document.querySelectorAll('#light button').forEach((b,i)=>b.setAttribute('aria-pressed',i===mode))
  render()
 }
+// Portrait frames are composed in the same world. Do not snap a free
+// camera back to a preset when the browser hides its address bar.
+const seatedEye=new V(),seatedAim=new V()
+function lensAngle(){
+ const fov=views[index][5]
+ if(overview&&index===1&&cam.aspect<1.25){
+  return min(103,2*Math.atan(.585/cam.aspect)*180/PI)
+ }
+ if(overview&&index===2)return min(106,max(fov+max(0,1.3-cam.aspect)*34,2*Math.atan(.585/cam.aspect)*180/PI))
+ return min(100,fov+max(0,1.3-cam.aspect)*34)
+}
+function frameView(){
+ const [,,,eye,aim]=views[index]
+ cam.position.set(...eye);orbit.target.set(...aim)
+ if(views[index][1]==='东街 · 隔巷'){cam.position.add(frostEye);orbit.target.add(frostEye)}
+ const narrow=1-smooth(.54,1.04,cam.aspect)
+ if(overview&&index===1){
+  cam.position.y+=128*narrow
+  cam.position.z-=182*narrow
+ }else if(overview&&index===2){
+  // Move along the lip of the gallery until the cat and the ridge fit together.
+  cam.position.x-=.96*narrow
+  cam.position.z-=2.02*narrow
+  orbit.target.z-=2.17*narrow
+  orbit.target.y-=.29*narrow
+ }else if(overview&&index===14){
+  cam.position.x+=.78*narrow
+  cam.position.z+=1.09*narrow
+  cam.position.y+=.1*narrow
+ }else if(!overview&&(index===0||index===13))orbit.target.x+=.625*narrow
+ cam.fov=lensAngle()
+ cam.updateProjectionMatrix();orbit.update()
+ seatedEye.copy(cam.position);seatedAim.copy(orbit.target)
+}
 function look(i,reset=true){
  movement.reset()
  index=(i+views.length)%views.length
- const [title,area,body,eye,aim,fov,,preferred]=views[index]
+ const [title,area,,,,,,preferred]=views[index]
  if(reset)mode=preferred||0
- cam.position.set(...eye);orbit.target.set(...aim)
- if(area==='东街 · 隔巷'){cam.position.add(frostEye);orbit.target.add(frostEye)}
- cam.fov=min(100,fov+max(0,1.3-cam.aspect)*34)
- if(cam.aspect<.8&&(index===0||index===13))orbit.target.x+=.625
- cam.updateProjectionMatrix();orbit.update()
+ frameView()
  $('title').textContent=title;$('where').textContent=String(index+1).padStart(2,'0')+'　／　'+area
  $('list').hidden=true
  ;[...$('list').children].forEach((b,j)=>b.classList.toggle('on',j===index))
@@ -1149,8 +1194,12 @@ function resize(){
  cam.aspect=innerWidth/innerHeight
  renderer.setPixelRatio(min(devicePixelRatio,1.65,1900/max(innerWidth,innerHeight)))
  renderer.setSize(innerWidth,innerHeight)
- cam.fov=min(100,views[index][5]+max(0,1.3-cam.aspect)*34)
- cam.updateProjectionMatrix();render()
+ if(cam.position.distanceToSquared(seatedEye)<1e-8&&orbit.target.distanceToSquared(seatedAim)<1e-8){
+  frameView();light()
+ }else{
+  cam.fov=lensAngle()
+  cam.updateProjectionMatrix();render()
+ }
 }
 function showMap(isMap){
  overview=isMap;widePlan.value=Number(isMap)

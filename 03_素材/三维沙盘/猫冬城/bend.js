@@ -1,8 +1,11 @@
+import {lot,inside,intersects,alleys} from './lots.js'
+import {settle} from './houses.js'
+import {neighbours,teaRoom,winterLane,roofWalk,riverMist} from './lanes.js'
 import * as T from 'three'
 import {river,routes,sites} from './atlas.js'
 
 const {sin,cos,PI,min,max,hypot,abs,exp}=Math
-const X=u=>(u-600)*.34,Z=v=>(v-340)*.34
+const scale=.58,X=u=>(u-600)*scale,Z=v=>(v-340)*scale
 const smooth=(a,b,v)=>T.MathUtils.smoothstep(v,a,b)
 const hill=(v,w)=>exp(-((v/w)**2))
 const bark=0x4b3029,clay=0x985336,oak=0x73412c,ink=0x362628,rock=0x736360,snow=0xf6faff
@@ -20,11 +23,11 @@ function sample(line,t){
 function valley(){
  const line=path(river.replace(/^M-65 836/,'M-810 1610 Q-405 958 -65 836')+' Q-320 -37 -930 -880')
  const lengths=line.getTotalLength(),spine=[],cells=new Map()
- for(let i=0;i<lengths;i+=3){
+ for(let i=0;i<lengths;i+=3.3){
   const [x,z]=sample(line,i),[a,b]=sample(line,i+1)
   const l=hypot(a-x,b-z)
   if(!l)continue
-  spine.push([x,z,(b-z)/l,(x-a)/l,i*.34])
+  spine.push([x,z,(b-z)/l,(x-a)/l,i*scale])
   const u=Math.floor(x/32),v=Math.floor(z/32)
   for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){
    const key=(u+j)*1024+v+k
@@ -34,7 +37,7 @@ function valley(){
  }
  function distance(x,z){
   const list=cells.get(Math.floor(x/32)*1024+Math.floor(z/32))
-  let best=64*64
+  let best=80*80
   if(list)for(let i=0;i<list.length;i++){
    const p=list[i],a=x-p[0],b=z-p[1]
    best=min(best,a*a+b*b)
@@ -43,21 +46,24 @@ function valley(){
  }
  function contour(x,z){
   const d=distance(x,z)+.55*sin(x*.34+z*.2)+.33*cos(z*.5-x*.26)
-  const ridge=12.8*hill(z+9-4*sin(.033*x),44)*smooth(-235,-125,x)*(1-smooth(82,188,x))
-  const outer=smooth(108,242,hypot(x*.83,z))
+  const ridge=26*hill(z+9-8*sin(.023*x),78)*smooth(-347,-184,x)*(1-smooth(132,274,x))
+  const outer=smooth(165,300,hypot(x*.46,z))
   const wave=sin(x*.047+z*.013)*cos(z*.036)+.34*sin(x*.098+z*.085)
-  const land=2.8+ridge+9*hill(x+124,55)*hill(z+13,46)+wave+outer*(12+7*wave+5*sin(x*.03))
-  return -3+4.6*smooth(11,21,d)+(land-1.6)*smooth(18,49,d)
+  const folds=4*hill(x-101,46)*hill(z-44,28)+6*hill(x+61,37)*hill(z-27,33)
+    -4.1*hill(x+17,37)*hill(z+31,38)+5*hill(x-139,40)*hill(z+24,52)
+  const shoulder=8.7*hill(x+34,19)*hill(z-56,22)+4.6*hill(x-166,34)*hill(z+1,41)
+  const land=3.1+ridge+folds+shoulder+11*hill(x+211,64)*hill(z+19,55)+1.42*wave+outer*(12+7*wave+5*sin(x*.03))
+  return -3+5*smooth(17,31,d)+(land-2)*smooth(26,85,d)
  }
- // Benches cut into the hill at the well, houses, boat sheds and lane wall.
- const levels=[[416,468,13,5],[619,243,5,4.6],[380,259,3,2.6],[599,296,8,6],
-  [415,313,3,3],[890,347,5.5,4],[743,502,5,2.4],[219,296,5,3.9]]
+ // Bench widths are in house units, not SVG units.
+ const levels=[[422,468,15,5],[619,246,6,5.6],[380,259,3,2.6],[599,303,9,7],
+  [420,309,3,3],[890,347,6,5],[743,502,11,6.5],[219,296,5,3.9]]
   .map(([u,v,w,l])=>[X(u),Z(v),w,l,contour(X(u),Z(v))])
  function ground(x,z){
   let h=contour(x,z)
   for(const [a,b,w,l,y] of levels){
    const u=abs(x-a),v=abs(z-b)
-   if(u<w+5&&v<l+4)h+=(y-h)*(1-smooth(w,w+5,u))*(1-smooth(l,l+4,v))*smooth(17,21,distance(x,z))
+   if(u<w+5&&v<l+4)h+=(y-h)*(1-smooth(w,w+5,u))*(1-smooth(l,l+4,v))*smooth(24,30,distance(x,z))
   }
   return h
  }
@@ -87,8 +93,8 @@ function stream(scene,spine,thaw,time){
  for(let i=0;i<spine.length;i++){
   const [x,z,nx,nz,t]=spine[i]
   for(let j=-1;j<=1;j+=2){
-   positions.push(x+nx*21*j,0,z+nz*21*j)
-   tex.push(t,j*21)
+   positions.push(x+nx*34*j,0,z+nz*34*j)
+   tex.push(t,j*34)
   }
   const a=i*2
   if(i)indices.push(a-2,a-1,a,a,a-1,a+1)
@@ -105,13 +111,13 @@ function stream(scene,spine,thaw,time){
   float x=along.x,v=along.y;
   float h=sin(x*.22+v*2.7+2.*cos(x*.37-v*.25))+.6*cos(x*.75-v*2.4)+.3*sin(v*6.+sin(x*1.7));
   float edge=abs(v+sin(x*.26)*.48+cos(x*.083)*1.24)+h*.28;
-  float lead=(1.-smoothstep(32.,70.,abs(p.x+93.)))*smoothstep(36.,51.,p.z);
-  float ice=thaw>.5?0.:smoothstep(-.14,.14,edge+1.-lead*5.4);
+  float lead=(1.-smoothstep(54.,118.,abs(p.x+144.)))*smoothstep(84.,109.,p.z);
+  float ice=thaw>.5?0.:smoothstep(-.14,.14,edge+1.-lead*8.4);
   float haze=1.-exp(-.0000025*dot(cameraPosition-p,cameraPosition-p));
   float rim=pow(1.-abs(normalize(cameraPosition-p).y),3.);
   vec3 blue=mix(vec3(.072,.295,.335),vec3(.18,.535,.55),smoothstep(0.,15.,abs(v)));
   blue+=rim*vec3(.35,.34,.36)+.018*h+.27*smoothstep(1.6,1.87,h);
-  vec3 sheet=mix(vec3(.27,.55,.67),vec3(.76,.89,.93),smoothstep(0.,7.,edge+1.-lead*5.4));
+  vec3 sheet=mix(vec3(.27,.55,.67),vec3(.76,.89,.93),smoothstep(0.,7.,edge+1.-lead*8.4));
   sheet+=.011*h+.031*sin(x*.052+sin(v*.6+cos(x*.42)))+.04*rim;
   vec3 c=mix(blue,sheet,ice);
   if(time>.5)c=mix(c*vec3(.88,.68,.72),vec3(1.,.64,.36),rim*.61);
@@ -131,49 +137,93 @@ export function buildBend(kit){
  const pick=values=>values[Math.floor(random()*values.length)]
  const height=(u,v)=>ground(X(u),Z(v))
  const sites3=sites.map(([name,u,v])=>[name,X(u),height(u,v),Z(v)])
+ const end=sites3[4],angle=-.32
+ const station=(i,d=3.15)=>{
+  const x=end[1]-sin(angle)*i*d,z=end[3]-cos(angle)*i*d
+  return [x,ground(x,z),z]
+ }
+ // Cut a narrow level bed underneath the sloping aisle. Outside its last
+ // post the snow rejoins the same hillside, so no corner of the mat is buried.
+ const decks=Array.from({length:13},(_,i)=>station(i)[1])
+ function bed(x,z){
+  const dx=x-end[1],dz=z-end[3]
+  const lateral=abs(dx*cos(angle)-dz*sin(angle))
+  const forward=-dx*sin(angle)-dz*cos(angle)
+  const h=ground(x,z)
+  if(lateral>4.34||forward< -2.81||forward>40.18)return h
+  const t=max(0,min(12,forward/3.15))
+  const i=min(11,Math.floor(t))
+  const deck=T.MathUtils.lerp(decks[i],decks[i+1],t-i)
+  const weight=(1-smooth(2.36,4.34,lateral))*smooth(-2.8,-.24,forward)*(1-smooth(38,40.18,forward))
+  return T.MathUtils.lerp(h,min(h,deck-.29),weight)
+ }
  const groundMat=new T.MeshLambertMaterial({side:T.DoubleSide})
- const map=grid(352,324,(a,b)=>{
-  const stretch=t=>t*(169+87*t*t+330*t**10)
-  const x=stretch(2*a-1),z=stretch(2*b-1)
-  return [x,ground(x,z)-.012,z]
+ const map=grid(466,350,(a,b)=>{
+  const stretch=t=>t*(236+78*t*t+377*t**10)
+  const x=stretch(2*a-1),z=stretch(2*b-1)*.82
+  return [x,bed(x,z)-.012,z]
  },groundMat)
  const xyz=map.geometry.attributes.position,uv=[]
- for(let i=0;i<xyz.count;i++)uv.push(.5+xyz.getX(i)/440,.5-xyz.getZ(i)/440)
+ for(let i=0;i<xyz.count;i++)uv.push(.5+xyz.getX(i)/600,.5-xyz.getZ(i)/600)
  map.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- const lanes=routes.flatMap(s=>s.split(/ (?=M)/)).map(path)
+ const streets=[...routes,...alleys]
+ const lanes=streets.flatMap(s=>s.split(/ (?=M)/)).map(path)
  const roadPoints=lanes.flatMap(l=>{
   const n=l.getTotalLength(),points=[]
   for(let t=0;t<n;t+=3)points.push(sample(l,t))
   return points
  })
- const nearRoad=(x,z,r)=>roadPoints.some(([a,b])=>(a-x)**2+(b-z)**2<r*r)
+ const roadCells=new Map()
+ for(const p of roadPoints){
+  const id=Math.floor(p[0]/16)*1024+Math.floor(p[1]/16)
+  for(const a of [-1024,0,1024])for(const b of [-1,0,1]){
+   const key=id+a+b
+   if(!roadCells.has(key))roadCells.set(key,[])
+   roadCells.get(key).push(p)
+  }
+ }
+ const nearbyRoad=(x,z)=>roadCells.get(Math.floor(x/16)*1024+Math.floor(z/16))||[]
+ const nearRoad=(x,z,r)=>nearbyRoad(x,z).some(([a,b])=>(a-x)**2+(b-z)**2<r*r)
  const homes=[]
  function streetMap(winter){
   const c=document.createElement('canvas')
-  c.width=c.height=2048
-  const g=c.getContext('2d'),scale=2048/440
-  g.fillStyle=winter?'#dfebf7':'#8d9c58';g.fillRect(0,0,c.width,c.height)
-  g.setTransform(scale,0,0,scale,1024,1024)
-  for(let i=0;i<18000;i++){
+  c.width=c.height=3072
+  const g=c.getContext('2d'),factor=3072/600
+  g.fillStyle=winter?'#dfebf7':'#788b53';g.fillRect(0,0,c.width,c.height)
+  g.setTransform(factor,0,0,factor,1536,1536)
+  for(let i=0;i<31500;i++){
    g.fillStyle=winter?'rgba(255,255,255,.075)':i%2?'rgba(228,200,90,.1)':'rgba(36,84,60,.1)'
    g.beginPath()
-   g.ellipse((random()-.5)*440,(random()-.5)*440,random()*5+.1,random()*2+.1,random(),0,2*PI)
+   g.ellipse((random()-.5)*600,(random()-.5)*600,random()*5+.1,random()*2+.1,random(),0,2*PI)
    g.fill()
   }
   for(const [x,z,w,d,a] of homes){
+   const grad=g.createRadialGradient(x,z,1,x,z,w*.96)
+   grad.addColorStop(0,'#1c243e75');grad.addColorStop(1,'#1c243e00')
+   g.fillStyle=grad;g.fillRect(x-w,z-w,2*w,2*w)
    g.save();g.translate(x,z);g.rotate(-a)
    g.fillStyle='#10243944';g.fillRect(-w*.58,-d*.65,w*1.16,d*1.3);g.restore()
   }
-  g.scale(.34,.34);g.translate(-600,-340)
+  g.scale(scale,scale);g.translate(-600,-340)
   g.lineCap='round';g.lineJoin='round'
-  for(const [i,p] of routes.entries()){
+  for(const [i,p] of streets.entries()){
    const curve=new Path2D(p)
-   for(const [j,w] of [13,10,6].entries()){
-    g.strokeStyle=(winter?['#647a943b','#97aabcba','#ced9e3']:['#6d644552','#946f50db','#debd85'])[j]
-    g.lineWidth=w*(i===0?1.35:i>6?.72:1)
+   for(const [j,w] of [8,6,4].entries()){
+    g.strokeStyle=(winter?['#647a943b','#97aabcba','#ced9e3']:['#6d644552','#946f50db','#c2a576'])[j]
+    g.lineWidth=w*(i===0?1.29:i>=routes.length?.5:i>6?.7:1)
     g.stroke(curve)
    }
   }
+  g.setTransform(factor,0,0,factor,1536,1536)
+  // Worn door approaches. The warm-season route goes round the south end.
+  for(const [[x,z],[u,v]] of approaches){
+   g.beginPath();g.moveTo(x,z);g.quadraticCurveTo((x+u)*.5+.25,(z+v)*.5,u,v)
+   g.strokeStyle=winter?'#9dabb960':'#b5996fad';g.lineWidth=.89;g.stroke()
+  }
+  g.translate(X(743),Z(502))
+  g.beginPath();g.moveTo(-5,-.78);g.bezierCurveTo(-2,0,-3,6.45,0,6.6)
+  g.bezierCurveTo(3.2,6.8,2.1,1.8,5,1.1);g.moveTo(0,6.6);g.lineTo(.15,10.3)
+  g.lineWidth=1.16;g.strokeStyle=winter?'#a6b8c155':'#d4b587';g.stroke()
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
   return tex
  }
@@ -182,14 +232,14 @@ export function buildBend(kit){
  for(let k=0;k<3;k++){
   const hills=grid([310,512,984][k],[28,42,80][k],(u,t)=>{
    const a=u*2*PI,delta=Math.atan2(sin(a+1.285),cos(a+1.285))
-   const r=[245,380,570][k]+t*[185,270,462][k]+12*sin(a*7)+20*sin(a*4)
+   const r=[328,412,570][k]+t*[185,270,462][k]+12*sin(a*7)+20*sin(a*4)
    const x=sin(a)*r,z=cos(a)*r
    const peak=max(0,1-abs(t-.62+.08*noise(x*.008,z*.008))*2.32)
    const south=.41+.59*smooth(-.98,.23,cos(a))
    const massif=hill(delta,.187)+.5*hill(delta+.32,.16)+.26*hill(delta-.26,.16)
    const h=[25,69,103][k]*south+[5,31,147][k]*massif
    const fold=relief(x*.012,z*.012)
-   const channel=k===2?1:smooth(19,54,distance(x,z))
+   const channel=k===2?1:.08+.92*smooth(19,96,distance(x,z))
    return [x,-6+h*peak**1.28*(1+.49*fold)*channel,z]
   },ridges)
   hills.receiveShadow=false
@@ -197,7 +247,7 @@ export function buildBend(kit){
  const chimneys=[]
  function window(x,y,z,w=1.12,h=1){
   box(x,y,z,w+.19,h+.23,.16,ink)
-  put('paper',x,y,z+.095,w,h,.055,pick([0xffbd76,0xffd293,0xe59954]))
+  put('lit',x,y,z+.095,w,h,.055,pick([0xffbd76,0xffd293,0xe59954]))
   box(x,y,z+.14,.067,h,.052,oak)
   box(x,y+.1,z+.14,w,.052,.056,oak)
   box(x,y-h*.5-.12,z+.14,w+.3,.12,.39,oak)
@@ -207,77 +257,27 @@ export function buildBend(kit){
   box(x,y+h*.5,z,.55,h,.59,rock);box(x,y+h,z,.79,.18,.8,ink)
   if(random()<.43)chimneys.push(kit.world(x,y+h,z))
  }
- function lodge(x,z,w,d,a,n,detail=false){
-  const base=ground(x,z),wall=2.54*n,r=d*(.3+.1*random()),tone=pick([0x6b3d31,0x8e5338,0xa26042,0x774131,0x855238])
-  homes.push([x,z,w,d,a])
-  local(x,base,z,a,()=>{
-   const levels=[-1,1].flatMap(i=>[-1,1].map(j=>ground(x+i*w*.5*cos(a)+j*d*.5*sin(a),z-i*w*.5*sin(a)+j*d*.5*cos(a))-base))
-   const y=max(0,...levels)*.42,lo=min(-.3,...levels)-.28
-   box(0,(lo+y+.32)/2,0,w+.12,y+.32-lo,d+.13,rock)
-   local(0,y,0,0,()=>{
-    box(0,wall*.5+.14,0,w,wall-.27,d,tone)
-    for(let i=0;i<6;i++)box(0,wall+r*(i+.5)/6,0,w,r/6+.03,d*(1-i/6),tone)
-    roof(w+1.04,d+1.27,wall,r+.38,.32,detail)
-    if(random()<.83)stack(-w*.29,wall,-.4,r+1.34)
-    for(const side of [0,PI]){
-     local(0,0,0,side,()=>{
-      for(let j=0;j<n;j++){
-       for(const s of [-1,1]){
-        const u=s*w*.279
-        if(detail)window(u,1.43+j*2.54,d/2,1.51)
-        else {
-         const v=1.43+j*2.54
-         put('paper',u,v,d/2+.03,w*.2,.95,.08,pick([0xf2ac6c,0xf7ce9a,0xe38647]))
-         box(u,v,d/2+.09,.07,1,.055,ink)
-         box(u,v-.5,d/2+.1,w*.21,.12,.29,oak)
-        }
-       }
-       box(0,j*2.54+.43,d/2,w+.12,.17,.23,ink)
-      }
-      for(let j=0;j<n;j++){
-       const y=1.47+j*2.54
-       box(w*.5,y,0,.11,1.48,1.69,ink)
-       put('paper',w*.5+.08,y,0,.05,1.13,1.34,0xffbf78)
-       box(w*.5+.12,y,0,.1,1.14,.07,oak)
-       box(w*.5+.12,y+.12,0,.1,.07,1.37,oak)
-       box(w*.5+.16,y-.63,0,.36,.14,1.8,oak)
-       only('snow',()=>box(w*.5+.18,y-.53,0,.32,.088,1.77,snow))
-      }
-      box(w*.5+.04,wall-.14,0,.21,.22,d+.18,ink)
-      for(const j of [-1,1])box(w*.5+.03,wall*.5,j*(d*.5-.05),.18,wall,.19,oak)
-     })
-    }
-    box(0,.93,d*.5+.26,1.19,1.86,.62,ink)
-    box(0,.79,d*.5+.6,.88,1.55,.09,oak)
-    box(0,1.97,d*.5+.51,1.96,.17,1.49,ink,0,.23)
-    only('snow',()=>box(0,2.08,d*.5+.51,2,.19,1.51,snow,0,.23))
-    if(detail)lamp(.72,1.58,d*.5+.67,.17)
-   })
-  })
+ // Reserve actual footprints, not circular clearings around attractions.
+ const open=(x,z)=>hill(x-31,20)*hill(z-53,13)>.41
+ const parcels=[]
+ function reserve(i,w,d,dx=0,dz=0,yaw=0){
+  parcels.push(lot(sites3[i][1]+dx,sites3[i][3]+dz,w,d,yaw))
  }
- const open=(x,z)=>hill(x-18,23)*hill(z-35,17)>.28
- const reserve=[10,8,7,15,11,11,16,10,7,10,11]
- const free=(x,z,r)=>sites3.every(([,a,,b],i)=>hypot(x-a,z-b)>reserve[i]+r)
- for(const path of lanes){
-  const length=path.getTotalLength()
-  for(let t=3;t<length;t+=20+random()*6){
-   const [x,z]=sample(path,t),[u,v]=sample(path,t+1)
-   const angle=Math.atan2(z-v,u-x)
-   for(const side of [-1,1]){
-    const s=side*(6+random()*1.82),a=x+s*sin(angle),b=z+s*cos(angle)
-    if(a< -125||a>126||open(a,b)||!free(a,b,2)||distance(a,b)<26||nearRoad(a,b,5.3))continue
-    if(a< -17&&a> -99&&abs(b-36+(.293*(a+21)))<8)continue
-    if(homes.some(([m,n])=>hypot(a-m,b-n)<9.9))continue
-    lodge(a,b,5.8+random()*1.64,4.6+random()*1.24,angle+(s>0?PI:0),random()<.36?2:1)
-   }
-  }
- }
- for(let i=0;i<3200;i++){
-  const x=random()*600-300,z=random()*470-235
-  if(distance(x,z)<20||free(x,z,1)===false||nearRoad(x,z,4)||open(x,z))continue
-  if(x> -116&&x<120&&z> -61&&z<71&&random()<.74)continue
-  if(x< -19&&x> -158&&abs(z-36+.293*(x+21))<10)continue
-  if(homes.some(([a,b])=>hypot(a-x,b-z)<6))continue
+ reserve(0,29,19);reserve(1,10,9,0,Z(296)-Z(319))
+ reserve(2,6,6,-4,3.4);reserve(3,18,13,0,-5.1)
+ reserve(4,11,9);reserve(4,6,40,-sin(angle)*19,-cos(angle)*19,angle)
+ reserve(5,24,15);reserve(6,28,13,-2);reserve(7,13,12,0,3)
+ reserve(8,8,6,0,-1);reserve(9,14,12);reserve(10,7,6)
+ const free=(x,z,r)=>parcels.every(h=>!inside(h,x,z,r))
+ const approaches=[],glints=[]
+ const neighbourhood={...kit,ground,distance,random,pick,sites3,homes,chimneys,glints,stack,window,approaches}
+ const {lodge,blocks}=settle(neighbourhood,{lanes,nearbyRoad,parcels,sample,open})
+ for(let i=0;i<5350;i++){
+  const x=random()*760-380,z=random()*600-300
+  if(distance(x,z)<32||free(x,z,1)===false||nearRoad(x,z,4)||open(x,z))continue
+  if(x> -225&&x<220&&z> -79&&z<113&&random()<.40)continue
+  if(x< -36&&x> -195&&abs(z-62+.293*(x+36))<13)continue
+
   if(sin(x*.14+z*.046)+cos(z*.124)-.32*sin(x*.066-z*.11)<-.43)continue
   pine(x,z,3.9+random()*9,false,ground)
  }
@@ -288,15 +288,24 @@ export function buildBend(kit){
  }
  // The sunny hillside remains open. A few neighbours have found the sheltered patch.
  site(0,(x,y,z)=>{
-  for(let j=0;j<9;j++){
-   const a=3.1*cos(j*2.4)*Math.sqrt(j),b=2.75*sin(j*2.4)*Math.sqrt(j)
-   cat(a,ground(x+a,z+b)-y+.018,b,random()*PI,pick(fur),j%3?'sleep':'sit')
+  for(const [a,b,r,i,pose] of [[-9,3,.4,3,'sit'],[-1,2,1,1,'sleep'],[.04,2.36,-1,0,'sleep'],[1.8,1,2,4,'loaf'],[3,-4,0,2,'sleep'],[6,-.7,2.2,1,'sit'],[-5,-4,-1.8,3,'sleep']]){
+   cat(a,ground(x+a,z+b)-y+.018,b,r,fur[i],pose)
   }
   only('bloom',()=>{
-   for(let i=0;i<450;i++){
-    const a=random()*47-22,b=random()*27-13
+   for(let i=0;i<950;i++){
+    const a=random()*34-17,b=random()*21-10.5
     if(nearRoad(x+a,z+b,2.3))continue
-    put('lump',a,ground(x+a,z+b)-y+.095,b,.116,.13,.11,pick([0xffed96,0xe7efff,0xffb32f]))
+    const col=pick([0xffed96,0xe7efff,0xffb32f])
+    const h=ground(x+a,z+b)-y
+    const tall=.167+.097*cos(a*1.19+b*9)
+    kit.detail(()=>{
+     put('fir',a,h+tall*.36,b,.034,tall*1.43,.031,0x667835)
+     for(let j=0;j<4;j++){
+      const t=1.571*j+31*a
+      put('lump',a+sin(t)*.057,h+tall,b+cos(t)*.057,.044,.026,.065,col,t)
+     }
+     put('lump',a,h+tall+.016,b,.047,.035,.047,0xf6ae4a)
+    })
    }
   })
  })
@@ -318,7 +327,13 @@ export function buildBend(kit){
    post(0,.62,0,1.13,.12,oak)
    for(let i=-3;i<=3;i++)box(i*.3,.757,0,.29,.08,2.17-.094*i*i,clay)
    box(0,.85,0,.74,.14,.14,ink)
-   for(const u of [-1.4,1.4])post(u,0,0,.12,2.9)
+   for(const u of [-1.4,1.4]){
+    post(u,-.33,0,.12,4.3)
+    beam([u,2.52,-1.85],[u,2.52,1.85],.18,bark)
+    for(const s of [-1,1])beam([u,2.52,s*1.84],[u,3.97,0],.14,oak)
+   }
+   beam([-1.9,4,0],[1.9,4,0],.16,bark)
+   post(-1.1,2.13,0,.017,.38)
    beam([-1.6,2.52,0],[1.6,2.52,0],.22,ink)
    roof(4,3.75,2.56,1.45,.21)
    lamp(-1.1,1.99,0,.17)
@@ -327,32 +342,49 @@ export function buildBend(kit){
  })
  // The kitchen, with the high row of lit windows above two roofs.
  site(3,(x,y,z)=>{
-  local(0,ground(x,z-6.2)-y,-6.2,0,()=>{
+  local(0,ground(x,z-5.8)-y,-5.8,0,()=>{
    box(0,1.15,0,14,6.9,8,clay)
    for(let i=-3;i<=3;i++)window(i*1.95,2.95,4,1.28,1.71)
    roof(16.1,10,4.62,3.13,.43)
    box(0,7.72,0,10,2.44,2.94,oak)
    for(let i=-3;i<=3;i++)window(i*1.26,8.09,1.46,.74,.85)
    roof(11,4.32,8.92,1.64,.29)
+   // Back and side faces of the monitor keep their timber framing.
+   for(const side of [-1,1]){
+    local(7*side,0,0,side*PI/2,()=>{
+     for(const dx of [-2.85,2.85])window(dx,2.7,0,1.31,1.77)
+    })
+    put('gable',side*5.05,4.62,0,3.86,2.5,8,clay)
+   }
+   local(0,0,0,PI,()=>{
+    for(let i=-3;i<=3;i++){window(i*1.95,2.95,4,1.28,1.71);window(i*1.26,8.09,1.46,.74,.85)}
+   })
    for(const i of [-1,1]){stack(i*5.36,4.3,-.33,6.88);stack(i*3.6,3.7,-2,4.75)}
-   for(let j=0;j<5;j++)for(let k=-9;k<=9;k++)box(k*.65+(j%2)*.24,.28+.26*j,4.14,.635,.24,.4,j%2?0x96462b:0xae5731)
+   for(let j=0;j<5;j++)for(let k=-10;k<=10;k++)box(k*.65+(j%2)*.18,.28+.26*j,4.09,.642,.25,.29,(j+k*3)%5?0x883c26:0x9d5230)
    box(0,.07,4.82,13.7,.21,1.55,rock)
-   for(let j=0;j<6;j++)cat((j-2.5)*1.23,.18,4.79,random()*PI,fur[j%5],j%3?'sleep':'loaf')
+   for(let i=-5;i<=5;i++)box(i*1.21,.166,4.91,1.2,.06,1.38,i%2?0x827673:0x7f7266)
+   for(const [a,b,r,i,pose] of [[-4.8,4.99,-.43,0,'sleep'],[-2.52,4.86,-.76,1,'sleep'],[-1.65,5.18,-1.8,2,'sleep'],[1.61,4.99,-1.04,3,'loaf'],[2.94,4.89,-.55,4,'sleep'],[5.85,4.92,-.38,1,'sit']]){
+    only('snow',()=>cat(a,.196,b,r,fur[i],pose))
+   }
+   only('thaw',()=>cat(2.94,.196,4.89,-.55,fur[4],'sleep'))
+   for(let i=-3;i<=3;i++)glints.push([kit.world(i*1.95,2.34,4.18),0,1.48,1])
+   for(const side of [-1,1])local(side*7,0,0,side*PI/2,()=>{
+    box(0,1.3,.08,2.67,2.67,.38,ink);box(0,1.04,.29,1.75,2.09,.1,oak)
+    for(const j of [-1,1])post(j*1.25,-.5,1.35,.105,2.96)
+    roof(3.6,3.73,2.48,1.23,.21)
+    lamp(-1.2,1.95,.83)
+   })
   })
  })
  // The long market descends in small timber bays. The last bay is open to the southwest.
- const end=sites3[4],angle=-.34
- const station=(i,d=3.15)=>{
-  const x=end[1]-sin(angle)*i*d,z=end[3]-cos(angle)*i*d
-  return [x,ground(x,z),z]
- }
  for(let j=0;j<12;j++){
   const [x,y,z]=station(j),[,v]=station(j+1)
   local(x,y,z,angle,()=>{
    const h=v-y
+   if(j===11)for(const s of [-1,1])post(1.78*s,h-.6,-3.15,.133,3.96)
    for(let i=0;i<9;i++){
-    const top=.31+i*h/9
-    box(0,top-.44,-(i+.5)*.35,4,.88,.345,i%2?0x9a694a:0x885236)
+    const top=.31+(j===0&&i<4?0:i*h/9)
+    box(0,top-1.19,-(i+.5)*.35,4,2.38,.349,i%2?0x9a694a:0x885236)
    }
    for(const s of [-1,1]){
     post(1.78*s,-.46,0,.133,3.92)
@@ -361,13 +393,27 @@ export function buildBend(kit){
      box(1.85,1.74+h*.46,-1.57,.16,2.5,3.15,oak)
      only('snow',()=>{
       box(1.32,.91+h*.47,-1.52,.89,.19,2.72,clay)
-      for(let i=-1;i<=1;i++)bowl(1.26,1.01+h*.47,-1.52+.52*i,.205,i?0x897f5b:0x477480)
+      if(j%3===1){
+       for(let i=0;i<2;i++){
+        post(1.31,1.01+h*.47,-2+i*.98,.35,.5,0x986544)
+        for(let r=0;r<4;r++)kit.ring(1.31,1.11+h*.47+r*.11,-2+i*.98,.357,0xc39755)
+       }
+      }else if(j%3===0){
+       for(let i=-1;i<=1;i++)box(1.34,1.08+h*.47,-1.58+i*.68,.62,.14,.54,i?0x8e4935:0x536e73)
+       cat(1.24,1.15+h*.47,-1.62,-1.45,0xddaa6e,'loaf')
+      }else for(let i=-1;i<=1;i++)bowl(1.26,1.01+h*.47,-1.52+.52*i,.205,i?0x897f5b:0x477480)
      })
     }
    }
    beam([-2.14,3,0],[2.14,3,0],.23,ink)
-   local(0,h*.5+.35,-1.57,PI/2,()=>roof(3.31,4.78,3,1.37,.23,false))
-   if(j%3===1)lamp(-1.62,2.26,-.4,.195)
+   for(const s of [-1,1])beam([s*2.42,3.13,0],[0,4.53,0],.19,ink)
+   beam([0,3,0],[0,4.53,0],.14,oak)
+   beam([0,4.56,0],[0,4.56+h,-3.15],.16,ink)
+   post(0,3,0,.063,1.41,oak)
+   if(j%3===1){
+    post(-1.62,2.44,-.4,.014,.68+h*.13)
+    lamp(-1.62,2.26,-.4,.195)
+   }
    if(!j){
     box(-1.12,.35,-.62,1.43,.08,1.17,0xc8904c)
     for(let i=0;i<17;i++)box(-1.73+i*.075,.398,-.62,.046,.015,1.08,0xe2b26b)
@@ -375,21 +421,8 @@ export function buildBend(kit){
    }
   })
  }
- site(5,(x,y,z)=>{
-  for(let i=-6;i<=6;i++){
-   const a=i*.71,h=ground(x+a,z)-y
-   box(a,h+.34,0,.714,1.64,.51,rock)
-   only('snow',()=>{
-    box(a,h+1.22,0,.74,.21,.62,snow)
-   })
-  }
-  only('snow',()=>{
-   for(const side of [-1,1])for(const a of [-2.65,0,2.65]){
-    put('bank',a,-.053,side*.49,2.83,1.27,2.36+side*.28+.14*sin(a),snow)
-   }
-   cat(.04,1.33,0,.23,0x874334)
-  })
- })
+ const snowLane=[neighbours(neighbourhood,lodge),...winterLane(neighbourhood),
+  ...roofWalk(neighbourhood,station,angle),riverMist(neighbourhood,spine)]
  function skiff(x,y,z,a,red=false){
   local(x,y,z,a,()=>{
    for(let j=-8;j<=8;j++){
@@ -421,7 +454,10 @@ export function buildBend(kit){
      if(j===0&&s===1)park()
      else only('snow',park)
     }
-    if(j===1)cat(.12,.21,3.8,-.75,0xe2b569)
+    if(j===1){
+     cat(.12,.21,3.8,-.75,0xe2b569)
+     only('snow',()=>cat(1.5,1.31,2.12,2.38,0x423432,'loaf'))
+    }
    })
   }
  })
@@ -430,31 +466,83 @@ export function buildBend(kit){
   const [x,z]=sample(boatpath,t),[u,v]=sample(boatpath,t+1)
   only('thaw',()=>skiff(x,-.125,z,Math.atan2(u-x,v-z),t===1360))
  }
- lodge(X(619),Z(246),9,5.6,PI,1,true)
- site(7,(x,y,z)=>{
-  box(0,-.93,-1.86,7.8,2.12,2.12,oak)
-  for(let i=-6;i<=6;i++)box(i*.59,.126,-1.95,.577,.05,2.4,clay)
-  box(1,.31,-1.92,1.34,.38,.93,ink)
-  bowl(1,.51,-1.92,.27,0x7a9596)
-  cat(-.56,.156,-2.14,-2.58,0xdfa76c,'loaf')
- })
+ teaRoom(neighbourhood)
+ // The edge of an older bank of stone. A short run of boards survives
+ // away from the drift. The northward view stays entirely open.
  site(8,(x,y,z)=>{
-  for(let i=0;i<5;i++){
-   const a=i-2
-   box(a,-.48,-1,.98,1.21,2.57,rock)
+  for(let i=-3;i<=2;i++){
+   const north=-2.51+.16*cos(i*3.23),south=.32+.25*sin(i*2.11)
+   const t=i===-3?-.072:.054+.008*sin(i*2)
+   const width=i===-3?.71:.982
+   box(i,t-.64,(south+north)/2,width,1.28,south-north,[0x887871,0x746c6a,0x786f6c][(i+3)%3])
+   if(i<0||i===2)only('snow',()=>{
+    const h=i<0?.096-.046*i:.054
+    box(i,t+h*.5,(south+north)/2,width+.017,h,south-north+.046,snow)
+   })
   }
-  cat(.91,.14,-1.43,PI,0xeea047)
- })
- lodge(X(890),Z(347),9.6,7.23,.08,3,true)
- site(9,()=>{
-  box(0,7.2,0,7.3,2.65,6.3,oak)
-  for(const a of [0,PI/2,PI,3*PI/2])local(0,0,0,a,()=>{
-   for(let j=-1;j<=1;j++)window(j*1.45,11.32,2.24,.82,1.11)
+  for(let i=0;i<7;i++){
+   box(.51,.096,-2.16+.291*i,1.91,.074,.278,i%3===1?0x83523b:0x764935)
+   for(const a of [-.32,1.34])post(a,.133,-2.16+.291*i,.014,.006,ink)
+  }
+  only('snow',()=>{
+   for(let i=0;i<9;i++){
+    const a=1.34+.47*cos(.5*i)+(i%2?-.084:.084),b=-.09+i*.208
+    const h=i<2?.135:ground(x+a,z+b)-y+.002
+    if(i===1||i===2)continue
+    kit.ball(a,h,b,.051,.009,.048,0x97a4bc)
+    for(const side of [-1,0,1])kit.ball(a+.043*side,h,b-.065+.016*abs(side),.019,.01,.024,0x939fb1)
+   }
   })
-  box(0,9.46,0,5.74,5.44,4.44,oak)
-  roof(7.42,6.36,12.1,3,.27)
-  stack(2,11.85,0,3.48)
+  cat(.91,.135,-1.43,PI,0xeea047)
  })
+ lodge(X(890),Z(347),10.8,9.5,.0,3,true,{type:"porch",flat:true})
+ site(9,()=>{
+  box(0,11,0,5.62,8.1,5.62,oak)
+  for(const [level,span] of [[10.9,10.2],[15.4,8.2]]){
+   box(0,level-2.77,0,span-.65,.38,span-.65,ink)
+   for(const a of [0,PI/2,PI,3*PI/2])local(0,level,0,a,()=>{
+    const edge=span/2-.53
+    for(const side of [-1,1])post(side*edge,-2.66,edge,.127,2.85,oak)
+    for(let j=-4;j<=4;j++)post(j*edge/5,-2.66,edge,.047,.65,clay)
+    box(0,-2,edge,edge*2,.1,.14,clay)
+    for(let j=-1;j<=1;j++)window(j*1.54,-1.35,2.83,1.12,1.46)
+    for(const s of [-1,1])beam([s*edge,-.61,edge],[s*(edge-.72),0,edge],.13,ink)
+    box(0,-.15,edge,span,.21,.24,ink)
+   })
+   const peak=span*.36
+   put('hip',0,level,0,span+.64,peak,span+.64,0x39394a)
+   only('snow',()=>put('hip',0,level+.23,0,span+.76,peak,span+.76,snow))
+   for(const a of [-1,1])for(const b of [-1,1]){
+    const t=span*.5+.38
+    beam([a*t,level+.03,b*t],[0,level+peak+.05,0],.16,oak)
+   }
+  }
+  post(0,18.06,0,.12,.89,ink)
+  kit.ball(0,18.76,0,.19,.25,.19,0xc0854d)
+  cat(2.19,8.32,3.57,.08,0xe4ae86)
+ })
+ // On the lower east bank, short runs of dwellings stop at the high-water shelf.
+ const east=path('M878 212 Q976 244 986 324 T968 451 Q954 484 893 516')
+ for(let t=0;t<east.getTotalLength();t+=10.4+random()*3.5){
+  const [x,z]=sample(east,t),[u,v]=sample(east,t+1)
+  const a=Math.atan2(z-v,u-x),w=4.1+random()*2.6,d=3.6+random()
+  const h=lot(x,z,w+1.15,d+1.7,a)
+  if(distance(x,z)<34+h.r||parcels.some(p=>intersects(h,p))||nearRoad(x,z,4.46))continue
+  parcels.push(h)
+  blocks.push(lodge(x,z,w,d,a,random()<.22?2:1))
+  let closest,dist=1e6
+  for(const p of roadPoints){
+   const l=hypot(p[0]-x,p[1]-z)
+   if(l<dist){dist=l;closest=p}
+  }
+  approaches.push([[x,z],closest])
+ }
+ for(let i=0;i<720;i++){
+  const x=136+random()*125,z=-81+random()*197
+  if(distance(x,z)<30||!free(x,z,1.98)||nearRoad(x,z,1.52)||x>246)continue
+  if(sin(x*.116)+cos(z*.077)<.49)continue
+  pine(x,z,3+random()*6,false,ground)
+ }
  // Two small, high-resolution prints on the actual slope, without floating decals.
  const paws=document.createElement('canvas')
  paws.width=2048;paws.height=1024
@@ -479,17 +567,36 @@ export function buildBend(kit){
    g.restore();side=-side
   }
  }
+ // R = late lights, G = households that have already gone to sleep.
+ const glow=document.createElement('canvas')
+ glow.width=glow.height=1536
+ const light=glow.getContext('2d')
+ light.setTransform(2.56,0,0,2.56,768,768);light.fillStyle='#000';light.fillRect(-300,-300,600,600)
+ light.globalCompositeOperation='lighter'
+ for(const [p,yaw,w,key] of glints){
+  light.save();light.translate(p.x,p.z);light.rotate(-yaw)
+  light.scale(w*.74+.54,2.13)
+  const tint=key===1?'255,0,0':'0,255,0'
+  const fade=light.createRadialGradient(0,0,.03,0,0,1.69)
+  for(const [u,a] of [[0,1],[.53,.39],[1,0]])fade.addColorStop(u,'rgba('+tint+','+a+')')
+  light.fillStyle=fade;light.fillRect(-1.7,0,3.4,1.7);light.restore()
+ }
+ const pools=new T.CanvasTexture(glow)
  const prints=new T.CanvasTexture(paws)
  prints.anisotropy=4
  const winter=streetMap(true),green=streetMap(false)
  groundMat.map=winter
  groundMat.onBeforeCompile=shader=>{
   daylight(shader)
+  shader.uniforms.nearby={value:pools}
   shader.uniforms.imprint={value:prints}
   shader.uniforms.melt=thaw
   shader.uniforms.here={value:[3,4].map(i=>new T.Vector2(sites3[i][1],sites3[i][3]))}
-  shader.fragmentShader='uniform sampler2D imprint;uniform vec2 here[2];uniform float melt;\n'+
+  shader.fragmentShader='uniform sampler2D nearby,imprint;uniform vec2 here[2];uniform float melt;\n'+
    shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec2 patchUV=.5+vec2(place.x,-place.z)/600.;
+   vec2 reach=texture2D(nearby,patchUV).rg;
+   outgoingLight+=vec3(.55,.224,.057)*(reach.r+(1.-step(1.5,tide))*reach.g)*max(0.,tide-.69)*(.35+.65*snow);
    if(melt<.5){
     for(int i=0;i<2;i++){
      vec2 uv=(place.xz-here[i])/16.+.5;
@@ -502,7 +609,8 @@ export function buildBend(kit){
    #include <opaque_fragment>`)
  }
 
- return {ground,sites:sites3,chimneys,season(s){
+ return {ground:bed,sites:sites3,chimneys,blocks,season(s){
+  for(const bank of snowLane)bank.visible=!s
   groundMat.map=s?green:winter
   groundMat.color.set(s===1?0xffe8cc:0xffffff)
  }}

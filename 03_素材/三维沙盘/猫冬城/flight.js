@@ -25,9 +25,9 @@ export function createFlight(camera,orbit,floor){
   vec.setLength(stride/steps)
   for(let i=0;i<steps;i++){
    eye.add(vec)
-   eye.x=Math.max(-285,Math.min(285,eye.x))
-   eye.z=Math.max(-242,Math.min(242,eye.z))
-   eye.y=Math.max(floor(eye.x,eye.z)+.47,Math.min(380,eye.y))
+   eye.x=Math.max(-445,Math.min(445,eye.x))
+   eye.z=Math.max(-330,Math.min(330,eye.z))
+   eye.y=Math.max(floor(eye.x,eye.z)+.47,Math.min(655,eye.y))
   }
   // A large aerial orbit must not send the next mouse drag through town.
   const height=eye.y-floor(eye.x,eye.z)

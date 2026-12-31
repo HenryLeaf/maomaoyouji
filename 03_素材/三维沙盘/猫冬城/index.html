@@ -46,11 +46,26 @@ footer,#clear{bottom:24px}nav{right:26px}#clear{right:26px}
 @media(max-width:840px){#extra{top:76px;bottom:auto;right:15px}#guide{display:none}nav{right:15px}}
 @media(max-width:620px){header small{display:none}nav{top:9px;right:10px}#extra{top:55px;right:10px}nav button{padding:9px 6px;font-size:12px}#list{max-height:55%}body:has(#list:not([hidden])) article{display:none}}
 @media(max-width:365px){nav button{padding:8px 4px;font-size:11px}header{left:9px}h1{font-size:18px}}
+
+#loading{position:fixed;inset:0;z-index:8;background:linear-gradient(#142536,#293e53);color:#fff4d7;display:grid;place-content:center;text-align:center;padding:24px;line-height:2.2}
+#loading span{letter-spacing:.32em;font-size:28px}
+#loading small{letter-spacing:.14em;color:#b9cbdc}
+#list{overscroll-behavior:contain;max-height:min(68%,calc(100vh - 175px))}
+#list button{border-radius:3px;letter-spacing:.04em}
+@media(max-height:460px){#list{max-height:calc(100vh - 120px)}}
 </style>
+<div id="loading" role="status"><span>猫冬城</span><small>正在铺开寒爪江两岸的街巷…</small><noscript>请在支持 WebGL 2 的浏览器中启用 JavaScript。</noscript></div>
 <header><small id="region">猫猫游记　／　北疆</small><h1>猫冬城</h1></header>
 <nav><span id="light"><button>晴昼</button><button>斜阳</button><button>月夜</button></span><span id="seasons"><button>长冬</button><button>春深</button><button>盛夏</button></span></nav>
 <article><small id="where"></small><h2 id="title"></h2><p id="desc"></p></article>
-<footer><button id="all">全城</button><button id="back" aria-label="上一景">‹</button><button id="menu">风物录 · 十八景</button><button id="next" aria-label="下一景">›</button><button id="reset">复位</button></footer>
+<footer><button id="all">全城</button><button id="back" aria-label="上一景">‹</button><button id="menu">风物录 · 廿四景</button><button id="next" aria-label="下一景">›</button><button id="reset">复位</button></footer>
 <div id="guide">W A S D　随视线移动　 ·　 Q 下降　E 上升　 ·　 Shift　加速</div>
 <div id="extra"><button id="study">旧城近景</button><button id="clear" title="轻触画面恢复">净览</button></div><aside id="list" hidden></aside>
-<script>/*CITY*/</script></html>
+<script>
+const notice=document.getElementById('loading')
+function fallback(){
+ notice.querySelector('small').textContent='未能打开沙盘。请用支持 WebGL 2 的浏览器打开已下载的 HTML，并开启硬件加速。'
+}
+window.addEventListener('error',fallback,{once:true});
+/*CITY*/
+</script></html>
