@@ -45,8 +45,13 @@ class WritingSkill(unittest.TestCase):
         river, elsewhere = WORLD.split("## 其余诸州\n")
         along, others = provinces(river), provinces(elsewhere)
         states = along + others
-        self.assertEqual(len(states), 19)
-        self.assertEqual(len(set(states)), 19)
+        self.assertIn("南国辖十九州", WORLD)
+        self.assertIn("十八州已定名，余下一州留空待定", QUICK)
+        reserved = WORLD.count("余下一州的州名、州府和辖地留待作者确定")
+        self.assertEqual(reserved, 1)
+        self.assertEqual(len(states) + reserved, 19)
+        self.assertEqual(len(set(states)), len(states))
+        self.assertNotIn("雪姑州", states)
         self.assertEqual(along, ["云山州", "长夏州", "合水州", "未晞州", "扑蝶州", "蝉州"])
         self.assertIn("呼噜州", others)
         self.assertIn("含烟州", others)
@@ -58,7 +63,20 @@ class WritingSkill(unittest.TestCase):
         rest = next(line for line in QUICK.splitlines() if "**其余诸州**" in line)
         self.assertEqual([s for s in states if s in route], along)
         self.assertEqual([s for s in states if s in rest], others)
+        self.assertNotIn("雪姑州", rest)
         self.assertIn("云山州、长夏州", (REF / "地理方位表.md").read_text(encoding="utf-8"))
+
+    def test_maodong_cities(self):
+        books = ROOT / "01_世界"
+        travel = (books / "十九州行旅核对.md").read_text(encoding="utf-8")
+        rows = re.findall(r"^\| (\S+州) · (\S+) \|", travel, re.M)
+        self.assertEqual({state for state, _ in rows}, set(re.findall(r"^### (\S+州)$", WORLD, re.M)))
+        for city in ("猫冬城", "白岭城"):
+            self.assertEqual([state for state, place in rows if place == city], ["猫冬州"])
+        north = WORLD.split("### 猫冬州\n", 1)[1].split("\n### ", 1)[0]
+        self.assertIn("州府猫冬城", north)
+        self.assertIn("#### 白岭城", north)
+        self.assertNotIn("州府白岭城", WORLD)
 
     def test_scope(self):
         entry = (MM / "SKILL.md").read_text(encoding="utf-8")
