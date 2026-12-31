@@ -1,3 +1,8 @@
+import {valleyLight,wetStone} from './light.js'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {workshop,skyline,lowerStreet} from './architecture.js'
+import {quays} from './quays.js'
+import {frames,number} from './frames.js'
 import {street as makeStreet,centerline,inset,stair,tread,spacing} from './street.js'
 import {populate,touchCat,watch} from './cats.js'
 import {grain} from './detail.js'
@@ -191,7 +196,17 @@ for(let j=0;j<641;j++){
  let y=j*spacing,x=cx(y)
  let a=-Math.atan((cx(y+.15)-cx(y-.15))/.3)
  let top=tread(y)-.175
- box(x,y,top-.05,4.21,.45,.37,0x908d85,0,a,'stone')
+ if(y<99){
+  box(x,y,top-.092,4.21,.45,.37,0x39383b,0,a,'stone')
+  let u=-2.12
+  for(let k=0;k<6;k++){
+   const v=k===5?2.12:u+.7+.113*sin(j*6.58+k*79)
+   const t=(v+u)*.5
+   box(x+t*cos(a),y+t*sin(a),top+.143,.997*(v-u),.064,.308,
+    [0x888783,0x6f6b69,0x747476,0x7a7874][(k+13*j)%4],0,a,'flagstone')
+   u=v
+  }
+ }else box(x,y,top-.05,4.21,.45,.37,0x908d85,0,a,'stone')
  if(y>1&&y<44){
  if(j%3===0)for(let row=0;row<top/.34;row++)box(x-2.23,y+row%2*.16,.34*row+.12,.52,.326,.891,0x595956,0,a)
  box(x-2.22,y,top+.22,.58,.455,.33,0x746e65,0,a)
@@ -275,7 +290,7 @@ for(let s of [-1,1])for(let j=0;j<4;j++)box(s*.55,-j*1.32-.18,.24,.104,.92,.104,
 box(.57,-3.55,.98,.064,2,.066,wood)
 box(.32,-3.55,1.91,.84,.055,.055,wood)
 lamp(.1,-3.55,1.58,.095)
-box(-.665,-4.966,.511,1.87,.068,.425,0x89664b,0,.67)
+
 function tube(points,r,c){
  const curve=new T.CatmullRomCurve3(points.map(([x,y,z])=>new V(x,z,-y)))
  scene.add(new T.Mesh(new T.TubeGeometry(curve,16,r,5,false),new T.MeshLambertMaterial({color:c})))
@@ -295,7 +310,10 @@ function hull(x,y,l,roof=true){
  box(x-.68*s,y+.531*cos(a)*s,(.30+.531*sin(a))*s,1.46*s,.055*s,.115*s,0x795941,PI/2-a)
  }
 }
-hull(-3.52,-5.56,5.18)
+hull(-3.52,-5.56,5.18,false)
+hull(-6.55,7.81,3.3,false)
+tube([[-4.52,3.76,1.11],[-4.69,5.19,.36],[-5.08,7.81,.28]],.017,0x957f60)
+hull(4.81,-2.75,3.21,false)
 hull(-13,10,5.7,false);hull(-16,25,4.7,false)
 tube([[.55,-4,.63],[-.35,-4.83,.16],[-1.07,-5.54,.54]],.018,0x382e24)
 tube([[-5.29,-5.49,.25],[-4.63,-5.22,1.08],[-4.5,-5.14,1.88]],.033,wood)
@@ -305,7 +323,7 @@ function oval(x,y,z,w,h,d,m){
  let o=new T.Mesh(new T.SphereGeometry(1,18,12),m)
  o.scale.set(w,h,d);o.position.set(x,z,-y);scene.add(o)
 }
-const fx=-4.68,fy=-5.15
+const fx=-4.51,fy=-5.15
 oval(fx,fy,1.48,.264,.144,.124,lantern)
 const tail=new T.Mesh(new T.ConeGeometry(.144,.22,4),lantern);tail.rotation.z=-PI/2;tail.position.set(fx-.29,1.47,-fy);scene.add(tail)
 for(let s of [-1,1]){
@@ -319,10 +337,10 @@ for(let j=-2;j<=2;j++){
 }
 lightpoints.push([fx,1.48,-fy,.205])
 for(let s of [-1,1])for(let j=0;j<58;j++){
- let x=s*(1.27+rand()*3),y=-rand()*.89,h=.46+rand()*.96
- box(x,y,h/2,.015,h,.016,0x555137,0,0,'body',s*.14)
- box(x-s*.09*h,y,h,.033,.21,.035,0xaa9772,0,0,'body',s*.22)
- for(let a of [-1,1])box(x+a*h*.13,y,.39*h,.025,.53*h,.042,0x525937,0,0,'body',-a*.52)
+ let x=s*(3.23+rand()*3),y=-rand()*.89,h=.46+rand()*.96
+ box(x,y,h*.24,.015,h*.48,.016,0x555137,0,0,'body',s*.14)
+ box(x-s*.044*h,y,h*.48,.033,.11,.035,0xaa9772,0,0,'body',s*.22)
+ for(let a of [-1,1])box(x+a*h*.066,y,.19*h,.025,.27*h,.042,0x525937,0,0,'body',-a*.52)
 }
 for(let i=0;i<16;i++){
  let x=-138-i*5,y=-249-7*sin(i*.5),h=height(x,y)
@@ -339,7 +357,7 @@ for(let [a,b,l,w] of world.piers){
  box(a,b-l/2,1,w,.32,l+1,0x946444)
  for(let j=0;j<=l;j+=3)for(let s of [-1,1])box(a+s*w*.46,b-j,.6,.25,2,.25,0x694934)
 }
-for(let [x,y,w] of [[49,-30,16],[71,-19,12],[25,-33,9]]){
+for(let [x,y,w] of [[49,-30,16],[71,-19,12]]){
  box(x,y,.36,w,.72,w*.2,0x694230)
  box(x,y,1.17,w*.49,1.15,w*.16,0xe2c18a)
  box(x,y,1.78,w*.55,.11,w*.185,0x6a5037)
@@ -373,18 +391,21 @@ for(let j=0;j<85;j++){
  box(x,y,h+4,2,3.9,2.4,0x414a3a,.3,rand(),'rock')
 }
 for(let j=0;j<42;j++){
- let x=2.6+rand()*.72,y=-2.4-rand()*.83,h=.36+rand()*1.4
+ let x=5.8+rand()*.72,y=-2.4-rand()*.83,h=.36+rand()*1.4
  box(x,y,h/2,.021,h,.018,0x6e653c,0,0,'body',-.14)
  box(x+.09*h,y,h,.032,.29,.042,0xb8ab8c,0,0,'body',-.34)
 }
-// Two travellers, then the street residents. Only the market brings the
-// extra groups to the four double-sided stalls. Offsets follow the bends.
+// All town scenes use the same residents, buildings and moorings.
 const animals=[],fairCats=new T.Group()
 scene.add(fairCats)
 populate(scene,fairCats,animals,cx,tread)
+const {zone,objects}=workshop(scene,lightpoints)
+skyline(zone)
+lowerStreet(zone,cx,tread)
+const ferry=quays(scene,zone,animals,cx,tread,height)
 for(let j=0;j<55;j++){
- let x=1.5+rand()*.66,y=-2.76-rand()*.78,h=.48+rand()*1.35
- if(j>27){x=-.84-rand()*.37;y=-1.15-rand()*.61;h*=.69}
+ let x=4.8+rand()*.66,y=-2.76-rand()*.78,h=.48+rand()*1.35
+ if(j>27){x=-.63-rand()*.28;y=-.78-rand()*.44;h*=.63}
  let t=(rand()-.5)*.62
  box(x,y,h/2,.015,h,.012,0x4f5235,.04,0,'body',t)
  box(x-sin(t)*h/2,y,h*.985,.037,.265,.035,0x847454,.04,0,'body',t)
@@ -485,10 +506,11 @@ for(let [name,all] of batches){
   chunks.get(key).push(item)
  }
  const mat=name==='lamp'?new T.MeshBasicMaterial():new T.MeshLambertMaterial({map:name==='tile'?tiled(32,6):name==='stone'?tiled(6,1):name==='body'?timber:null})
- const shape=name==='leaf'?new T.IcosahedronGeometry(.63,0):name==='rock'?new T.IcosahedronGeometry(.72,0):name==='lamp'?new T.SphereGeometry(.55,12,8):new T.BoxGeometry()
+ const shape=name==='flagstone'?new RoundedBoxGeometry(1,1,1,1,.034):name==='leaf'?new T.IcosahedronGeometry(.63,0):name==='rock'?new T.IcosahedronGeometry(.72,0):name==='lamp'?new T.SphereGeometry(.55,12,8):new T.BoxGeometry()
  for(const [key,items] of chunks){
  const parts=new T.InstancedMesh(shape,mat,items.length)
  parts.castShadow=parts.receiveShadow=name!=='lamp' && key!=='far'
+ parts.name=name
  districts.push([parts,key])
 
  items.forEach(([m,c],i)=>{parts.setMatrixAt(i,m);parts.setColorAt(i,c)})
@@ -513,8 +535,8 @@ const warm=new T.SpriteMaterial({map:glow,transparent:true,blending:T.AdditiveBl
 for(let [x,y,z,r] of lightpoints){
  let s=new T.Sprite(warm);s.position.set(x,y,z);s.scale.setScalar(8*r);atmosphere.add(s)
 }
-for(let [x,y,z] of [[.1,1.58,3.55],[fx,1.48,-fy],[3.1,4,-22],[-3.35,11.4,-53],[2,14,-64]]){
- let l=new T.PointLight(0xff9948,2.6,5);l.position.set(x,y,z);atmosphere.add(l)
+for(let [x,y,z] of [[.1,1.58,3.55],[fx,1.48,-fy],[12.18,height(14,37)+1.57,-32.03],[3.1,4,-22],[-3.35,11.4,-53],[2,14,-64]]){
+ let l=new T.PointLight(0xff9948,2.1,4);l.position.set(x,y,z);atmosphere.add(l)
 }
 const field=canvasTex(256,(c,w)=>{
  const img=c.createImageData(w,w)
@@ -525,6 +547,10 @@ const field=canvasTex(256,(c,w)=>{
  c.putImageData(img,0,0)
 })
 const night={value:0},cloudTop={value:0}
+const moon={value:new V(-.56,.408,.83)}
+const wet=wetStone(field,night)
+for(const [mesh] of districts)if(mesh.name==='flagstone')mesh.material=wet
+const paint=valleyLight(renderer,field)
 const noiseGL=`
 uniform sampler2D field;
 uniform float night;
@@ -534,20 +560,20 @@ float fb(vec2 p){return n(p)*.48+n(p*2.1)*.255+n(p*4.3)*.14+n(p*8.7)*.075+n(p*17
 // The street skyline fades into the same haze as the distant terrain.
 const streetHaze={value:false}
 const sky=new T.Mesh(new T.SphereGeometry(6100,40,24),new T.ShaderMaterial({
- side:T.BackSide,depthWrite:false,uniforms:{night,streetHaze,field:{value:field}},
+ side:T.BackSide,depthWrite:false,uniforms:{night,streetHaze,moon,field:{value:field}},
  vertexShader:`varying vec3 D;void main(){D=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position.z=gl_Position.w;}`,
  fragmentShader:noiseGL+`
- varying vec3 D; uniform bool streetHaze;
+ varying vec3 D; uniform bool streetHaze; uniform vec3 moon;
  void main(){
  vec3 v=normalize(D);vec2 p=v.xz/max(.04,v.y+.157);
- float r=distance(v,normalize(vec3(-.56,.408,.83)));
+ float r=distance(v,normalize(moon));
  float a=fb(p*3.7);
  vec3 c=mix(vec3(.54,.62,.66),vec3(.032,.055,.082),smoothstep(-.06,.52,v.y+(a-.48)*.53));
  float l=distance(vec3(-v.x,v.y,abs(v.z)),normalize(vec3(.30,.38,.88)));
  c+=vec3(1.,.976,.88)*exp(-l*5.)*(1.43-a);
  vec3 dark=mix(vec3(.065,.129,.19),vec3(.002,.009,.024),smoothstep(-.11,.48,v.y+(a-.55)*.49));
  dark+=vec3(.34,.54,.7)*exp(-r*21.);
- float cut=distance(v,normalize(vec3(-.545,.432,.834)));
+ float cut=distance(v,normalize(moon+vec3(.021,.012,.002)));
  dark+=vec3(.95,1.,1.)*(1.-smoothstep(.034,.036,r))*smoothstep(.031,.034,cut);
  if(streetHaze){
   c=mix(vec3(.8,.79,.66),vec3(.13,.37,.55),smoothstep(-.11,.48,v.y));
@@ -594,17 +620,17 @@ const inlet=new T.Mesh(new T.PlaneGeometry(28,68),new T.ShaderMaterial({
 inlet.rotation.x=-PI/2;inlet.position.set(-13,.055,-8);scene.add(inlet)
 const ripple={value:new T.Vector3(0,0,3)},flow={value:0}
 const water=new T.Mesh(new T.PlaneGeometry(870,426),new T.ShaderMaterial({
- uniforms:{field:{value:field},night,ripple,flow},
+ uniforms:{field:{value:field},night,ripple,flow,moon},
  vertexShader:`varying vec3 P;void main(){vec4 p=modelMatrix*vec4(position,1.);P=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
  fragmentShader:noiseGL+`
  varying vec3 P;
- uniform vec3 ripple;
+ uniform vec3 ripple,moon;
  uniform float flow;
  void main(){
  vec3 v=normalize(P-cameraPosition);
  float f=fb(vec2(P.x*.78+P.z*.63,P.z*.78-P.x*.63)*vec2(4.,24.)-vec2(flow*.8,flow*1.3));
  vec3 c=mix(vec3(.018,.06,.069),vec3(.13,.24,.28),pow(1.-abs(v.y),5.))*(.4+f);
- float a=abs(v.x+.556+(f-.5)*.48);
+ float a=abs(v.x-normalize(moon).x+(f-.5)*.48);
  vec3 ncol=vec3(.006,.022,.04)+vec3(.06,.137,.19)*pow(1.-abs(v.y),7.)*f;
  ncol+=vec3(.62,.81,1.)*exp(-a*24.)*smoothstep(.43,.68,f);
  vec3 col=mix(c,ncol,night);
@@ -790,7 +816,19 @@ for(const i of routeIds){
  picker.add(new Option(old[i]||stops[i-first].name,i))
 }
 picker.onchange=()=>goto(+picker.value)
+const frameStart=first+stops.length
+let frame=null,frameId=0
+const shotButtons=frames.map(({name},i)=>{
+ const b=document.createElement('button')
+ b.innerHTML='<b>'+number(i)+'</b><span>'+name+'</span>'
+ b.title=number(i)+' · '+name
+ b.setAttribute('aria-label',b.title)
+ b.onclick=()=>goto(frameStart+i)
+ document.querySelector('#shots').insertBefore(b,document.querySelector('#roam'))
+ return b
+})
 function step(direction){
+ if(frame)return goto(frameStart+(frameId+direction+frames.length)%frames.length)
  const at=routeIds.indexOf(current)
  goto(routeIds[at<0?(direction<0?routeIds.length-1:3):(at+direction+routeIds.length)%routeIds.length])
 }
@@ -824,10 +862,10 @@ const scenes=[
 ]
 const $=id=>document.getElementById(id)
 const nav=[...document.querySelectorAll('nav button')],pin=$('pin'),trail=$('trail'),reset=$('reset'),svg=$('leaders')
-let current=12,labels=true,pending=false,dark=false,returnTrip=false,shadowY
+let current=frameStart,labels=true,pending=false,dark=false,returnTrip=false,shadowY
 const mark=inset(world,bay)
 const runner=makeStreet(pov,canvas,cx,redraw,streetInfo)
-const place=i=>picker.querySelector('option[value="'+i+'"]')?.text || nav[i].textContent
+const place=i=>frames[i-frameStart]?.name || picker.querySelector('option[value="'+i+'"]')?.text || nav[i].textContent
 const title=document.querySelector('h1')
 const action=$('act')
 let animate=null
@@ -886,6 +924,8 @@ function clean(value){
  document.body.classList.toggle('clean',value)
  $('ui').inert=value
 }
+$('series').onclick=()=>goto(frame?12:frameStart+frameId)
+$('roam').onclick=()=>enterStreet(max(3,min(185,-pov.position.z)),1,false)
 $('maps').onclick=()=>menu($('views').hidden)
 $('mini').onclick=()=>goto(3)
 $('leave').onclick=()=>goto(12)
@@ -897,10 +937,28 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){
   if(document.body.classList.contains('clean'))clean(false)
   else if(!$('views').hidden)menu(false)
-  else if(runner.state.active)goto(12)
+  else if(runner.state.active||frame)goto(12)
   return
  }
  if(e.altKey||e.metaKey||e.ctrlKey||e.target.matches('select,input'))return
+ // Free inspection in the same space. Stay above the waterline.
+ if(frame && /^[wasdqe]$/i.test(e.key)){
+  const key=e.key.toLowerCase(),delta=pov.getWorldDirection(new V())
+  delta.y=0
+  delta.normalize()
+  if(key==='q'||key==='e')delta.set(0,1,0)
+  if(key==='a'||key==='d')delta.cross(new V(0,1,0))
+  delta.multiplyScalar(('saq'.includes(key)?-1:1)*(e.shiftKey?.84:.21))
+  delta.y=max(.12-pov.position.y,delta.y)
+  pov.position.add(delta)
+  controls.target.add(delta)
+  controls.update()
+  shadows()
+  redraw()
+  e.preventDefault()
+  return
+ }
+ if(/^[1-8]$/.test(e.key))return goto(frameStart+Number(e.key)-1)
  if(e.key.toLowerCase()==='h')clean(!document.body.classList.contains('clean'))
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
   if(runner.state.active)runner.turn()
@@ -927,7 +985,8 @@ canvas.addEventListener('pointerup',e=>{
  if(document.body.classList.contains('clean'))return clean(false)
  if(runner.state.active)return runner.toggle()
  const ray=new T.Raycaster()
- ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera)
+ const rect=canvas.getBoundingClientRect()
+ ray.setFromCamera({x:(e.clientX-rect.left)/rect.width*2-1,y:1-(e.clientY-rect.top)/rect.height*2},camera)
  if(animate)animate(10)
  animate=null;since=null;redraw()
  const response=touchCat(animals.filter(a=>a.root.parent.visible),ray)
@@ -936,7 +995,7 @@ canvas.addEventListener('pointerup',e=>{
   redraw()
   return
  }
- if(current===24 || current===10 || current===8 || current===23){
+ if(frame || current===24 || current===10 || current===8 || current===23){
   const hit=ray.intersectObject(water)[0]
   if(hit && hit.distance<32 && (hit.point.z>=5.75 || current!==24))return disturb(hit.point)
  }
@@ -982,25 +1041,28 @@ function cullTown(){
  const pos=camera.position
  const close=streetHaze.value
  // Most geometry in a basket, iris or shaving is already subpixel at 20 m.
+ for(const {x,n,r,group} of objects)group.visible=camera===pov ? hypot(x-pos.x,n+pos.z)<r : r<200 && (current===3||current===4)
  for(const stop of stops){
   stop.root.visible=stop.enabled && pos.distanceToSquared(stop.root.position)<10**2
  }
  for(const a of animals){
-  a.root.visible=camera===pov && a.root.getWorldPosition(tempPosition).distanceToSquared(pos)<17**2
+  a.root.visible=camera===pov && a.root.getWorldPosition(tempPosition).distanceToSquared(pos)<(frame?13:10)**2
  }
  for(const [o,material] of patches){
-  if(!close)o.visible=true
+  if(frame)o.visible=material===local?o.geometry.boundingBox.distanceToPoint(pos)<(dark?50:132):dark&&o.geometry===terrain
+  else if(!close)o.visible=true
   else if(material===local)o.visible=o.geometry.boundingBox.distanceToPoint(pos)<(current===12||current===9?88:43)
   else o.visible=o.geometry===groundPatch && pos.z<-118
  }
  if(close){
   for(const [o,key] of districts)o.visible=key!=='far' && abs(key*32+16+pos.z)<(current===12||current===9?104:58)
  }
+ if(frame)for(const [o,key] of districts)o.visible=key!=='far' && abs(key*32+16+pos.z)<(dark?54:132)
  for(const stall of market.children){
   stall.visible=abs(stall.userData.north+pos.z)<35
  }
- for(const o of vapors)o.visible=!close || (current===24 && o.position.y<4)
- trees.visible=!close
+ for(const o of vapors)o.visible=frame?dark&&o.position.y<3:!close || (current===24 && o.position.y<4)
+ trees.visible=!close&&!frame
 }
 function redraw(){
  if(pending)return
@@ -1024,7 +1086,8 @@ function redraw(){
   const y=-camera.position.z
   if(renderer.shadowMap.enabled && runner.state.active && abs(shadowY-y)>6)shadows()
   cullTown()
-  renderer.render(scene,camera)
+  if(frame)paint(scene,camera,dark,frameId)
+  else renderer.render(scene,camera)
   $('loading').hidden=true
   if(current<6)drawLabels()
   pending=false
@@ -1058,10 +1121,11 @@ function shadows(){
  const stop=stops[current-first]
  const center=stop?stop.root.position.clone():pov.position.clone()
  shadowY=-center.z
- const r=stop?2.6:runner.state.active?16:10
+ const r=stop?2.6:frame?(frameId===6?4:18):runner.state.active?16:10
  light.target.position.copy(center)
  let sun=new V(-.65,1,.52)
  if(stop)sun.applyQuaternion(stop.root.quaternion)
+ else if(frame)sun.set(-.39,1,-.85)
  else sun.set(.36,1,.8)
  light.position.copy(center).addScaledVector(sun.normalize(),32)
  Object.assign(light.shadow.camera,{left:-r,right:r,top:r,bottom:-r})
@@ -1080,7 +1144,11 @@ function lighting(){
   s.enabled=townView && (j===12?fair:fair&&(j===1||j===14)?false:!s.night||dark||s===stop)
  })
  night.value=dark?1:0
- const density=[.00082,.00025,.005,.021,.0048,.0016,.021][i-6]??(dark?.082:.048)
+ if(frame)moon.value.set(frameId===7?.27:.11,.317,.94)
+ else moon.value.set(-.56,.408,.83)
+ ferry.morning.visible=!(frame && frameId===7)
+ ferry.evening.visible=!ferry.morning.visible
+ const density=frame?[.0017,.0019,.024,.005,.015,.035,.102,.007][frameId]:[.00082,.00025,.005,.021,.0048,.0016,.021][i-6]??(dark?.082:.048)
  scene.fog=i<6?null:new T.FogExp2(dark?0x24374e:townView?0xb8c6c4:0xbac9d2,density)
  hemi.intensity=i<6?1.85:dark?.53:townView?1.48:.97
  hemi.color.set(dark?0xb1cfff:0xd5e6ff)
@@ -1088,6 +1156,12 @@ function lighting(){
  light.color.set(dark?0xaed5ff:townView?0xffdeb0:0xffecd3)
  light.target.position.set(0,0,0)
  light.position.set(i===7?6:-6,6,i===7?-1:1)
+ if(frame&&!dark){
+  scene.fog.color.set(frameId===6?0x9b928a:0x83919b)
+  hemi.intensity=.91
+  hemi.color.set(0xb1c3d3)
+  light.intensity=3.25
+ }
  renderer.shadowMap.enabled=townView&&!dark
  shadows()
  redraw()
@@ -1102,15 +1176,22 @@ function goto(i,back=false,keepTime=false){
  document.body.classList.remove('running')
  returnTrip=back
  current=i
+ frame=frames[i-frameStart]
+ if(frame)frameId=i-frameStart
+ document.body.classList.toggle('framed',!!frame)
+ $('series').setAttribute('aria-pressed',String(!!frame))
+ shotButtons.forEach((b,k)=>k===frameId?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'))
+ sizeCanvas()
  const stop=stops[i-first],fair=i===12||i===25
- if(!keepTime)dark=i===10||!!stop?.night
- picker.value=i<6?'':String(i)
+ if(!keepTime)dark=i===10||!!stop?.night||!!frame?.night
+ picker.value=i<6||frame?'':String(i)
  streetHaze.value=!!stop||i===9||i===12
  camera=i<6?ortho:pov;controls.object=camera
  controls.maxPolarAngle=i<6?1.52:2.93
  controls.zoomToCursor=i<6
+ veil.visible=!frame
  inlet.visible=i<6;atmosphere.visible=i>=6;overlay.visible=i<6&&trail.classList.contains('on')
- seaOfClouds.visible=i===7;water.visible=!!stop||(i>=7&&i<=10)||i===12
+ seaOfClouds.visible=i===7;water.visible=!!frame||!!stop||(i>=7&&i<=10)||i===12
  water.material.polygonOffset=i===7;water.material.polygonOffsetUnits=-3
  for(let o of vapors){
   if(!o.userData.alpha)o.userData.alpha=o.material.opacity
@@ -1118,7 +1199,7 @@ function goto(i,back=false,keepTime=false){
  }
  market.visible=fair;fairCats.visible=fair
  for(let o of paths)o.visible=i!==7
- mountainMode.value=i===12?9:i===11?6:i
+ mountainMode.value=frame?9:i===12?9:i===11?6:i
  // Local street views are fully obscured by haze long before the ridge.
  const close=!!stop || i===9 || i===12
  for(let [o,material] of patches){
@@ -1126,21 +1207,22 @@ function goto(i,back=false,keepTime=false){
  }
  for(let [o,key] of districts)o.visible=!close || key!=='far'
  for(const [o,mat] of lanes)o.material=i>=6?pavement:mat
- forest.visible=!close
+ forest.visible=!close&&!frame
  nav.forEach((b,j)=>b.classList.toggle('on',j===i))
  document.body.classList.toggle('walk',i>=6)
- title.textContent=i<6?['雾霭山与清水江','雾霭山与清水江','清水江沿岸','山下镇','雾月渡','云猫峰'][i]:i===12?'山下镇 · 出山集':place(i)
+ document.querySelector('header small').textContent=frame?'山下镇　/　'+frame.place:'猫猫游记　/　云山州'
+ title.textContent=frame?number(frameId)+' · '+frame.name:i<6?['雾霭山与清水江','雾霭山与清水江','清水江沿岸','山下镇','雾月渡','云猫峰'][i]:i===12?'山下镇 · 出山集':place(i)
  $('mini').hidden=i<8||i===11
  $('hint').textContent=i===12?'轻点猫咪或风轮':'拖动旋转　滚轮缩放'
- atStop()
+ if(!frame)atStop()
  if(i>=6){
   for(const {tag} of tags)tag.hidden=true
   svg.innerHTML=''
-  const [a,h,b,u,t,v,fov]=stop?.shot??scenes[i===12?3:i-6]
+  const [a,h,b,u,t,v,fov]=frame?.shot??stop?.shot??scenes[i===12?3:i-6]
   mark(a,b)
   pov.near=i===7?6:stop ? .024:.075
-  pov.far=close?(stop?55:111):9500
-  pov.aspect=innerWidth/innerHeight
+  pov.far=frame&&!dark?650:close?(stop?55:111):9500
+  pov.aspect=frame?16/9:innerWidth/innerHeight
   // Preserve the horizontal span of the toy track and the three cats in portrait.
   const aspectFloor=({12:1.08,25:1.16,26:1.38,13:1.23,15:1.04,16:1.11,17:1.08,19:1.17,22:1.14})[i]??.82
   pov.fov=min(107,max(fov,2*Math.atan(Math.tan(fov*PI/360)*aspectFloor/pov.aspect)*180/PI))
@@ -1157,8 +1239,16 @@ function goto(i,back=false,keepTime=false){
  controls.update()
  lighting()
 }
+function sizeCanvas(){
+ const width=frame?min(innerWidth,innerHeight*16/9):innerWidth
+ const ratio=min(devicePixelRatio,1.5),height=frame?width*9/16:innerHeight
+ if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio)
+ const size=renderer.getSize(new T.Vector2())
+ if(size.x!==width||size.y!==height)renderer.setSize(width,height)
+}
 function resize(){
- renderer.setPixelRatio(min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight)
+ if(frame){sizeCanvas();redraw();return}
+ if(runner.state.active)sizeCanvas()
  if(!runner.state.active)return goto(current,returnTrip,true)
  pov.aspect=innerWidth/innerHeight;pov.fov=70+max(0,1-pov.aspect)*25
  pov.updateProjectionMatrix()
@@ -1169,4 +1259,4 @@ nav.forEach((b,i)=>b.onclick=()=>goto(i))
 pin.onclick=()=>{pin.classList.toggle('on',labels=!labels);redraw()}
 trail.onclick=()=>{overlay.visible=trail.classList.toggle('on');redraw()}
 reset.onclick=()=>goto(current,returnTrip,true)
-resize()
+goto(/^#([1-8])$/.test(location.hash)?frameStart+Number(location.hash.slice(1))-1:frameStart)

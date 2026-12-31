@@ -22,13 +22,13 @@ const coats={
 }
 const matte=new T.MeshLambertMaterial({vertexColors:true})
 const bead=new T.MeshBasicMaterial({color:0xfff9df})
-const sphere=new T.SphereGeometry(1,16,10)
-const smooth=new T.SphereGeometry(1,36,24)
-const mask=new T.SphereGeometry(1,48,32)
+const sphere=new T.SphereGeometry(1,12,8)
+const smooth=new T.SphereGeometry(1,28,18)
+const mask=new T.SphereGeometry(1,36,24)
 const {sin,cos,abs,max}=Math
 const step=T.MathUtils.smoothstep
 const V=T.Vector3
-export function catModel(parent,animals,{coat,pose='loaf',size=1,yaw=0,look=0,tilt=0,x,y,z,full=1,seed=0}){
+export function catModel(parent,animals,{coat,pose='loaf',size=1,yaw=0,look=0,tilt=0,x,y,z,full=1,seed=0,coatlet,hat=false}){
  const [base,accent,iris,pattern,white]=coats[coat]
  const fur=new T.Color(base),dark=new T.Color(accent),milk=new T.Color(cream)
  const russet=new T.Color(0xd97731)
@@ -142,6 +142,36 @@ export function catModel(parent,animals,{coat,pose='loaf',size=1,yaw=0,look=0,ti
    }
   }
  }
+ if(coatlet){
+  // Drape the cloth over the back; leave the paws, belly and tail free.
+  const rows=16,cols=18,points=[],indices=[]
+  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+   const t=i/cols,v=j/rows*2-1,a=v*1.94
+   const span=(up?.109:.128)*(1.02+.026*sin(t*21))
+   let x=up?.099-.271*t:.075-.29*t
+   let y=up?.218:.216-.102*t
+   x-=.035*abs(v)*t
+   y+=(up?.112:.135)*cos(a)+.026*(1-t)**4-.027*t*abs(v)
+   if(sitting)y+=.012*(1-t)
+   points.push(x,y,span*sin(a)+.006*sin(v*16)*t)
+   const k=points.length/3-1
+   if(i&&j)indices.push(k-cols-2,k-1,k,k-cols-2,k,k-cols-1)
+  }
+  const cloth=new T.BufferGeometry()
+  cloth.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  cloth.setIndex(indices);cloth.computeVertexNormals()
+  const cape=new T.Mesh(cloth,new T.MeshLambertMaterial({color:coatlet,side:T.DoubleSide}))
+  cape.castShadow=cape.receiveShadow=true
+  root.add(cape)
+  for(const i of [0,2,cols]){
+   const line=[]
+   for(let j=0;j<=rows;j++){
+    const k=(j*(cols+1)+i)*3
+    line.push(points.slice(k,k+3))
+   }
+   cord(line,i===2?.004:.0024,i===2?0x41261d:0xb49363)
+  }
+ }
  const body=finish()
  const path=up?[[0,0,0],[-.107,-.028,.011],[-.218,-.109,.054],[-.321,-.096,.077],[-.351,-.035,.086]]:
   [[0,0,0],[-.091,-.024,.073],[-.013,-.043,.186],[.126,-.044,.196]]
@@ -168,6 +198,11 @@ export function catModel(parent,animals,{coat,pose='loaf',size=1,yaw=0,look=0,ti
   for(let i=0;i<3;i++)cord([[a*.032,-.028,.104],[a*.071,-.017-i*.011,.11],[a*(.127-i*.005),-.017-i*.022,.107]],.00077,cream,6)
  }
  ball(0,-.016,.11,.011,.007,.006,0xbf695f)
+ if(hat){
+  add(new T.ConeGeometry(1,1,36),0,.124,0,.183,.085,.183,0xaa8151)
+  add(new T.TorusGeometry(.18,.005,5,36),0,.082,0,1,1,1,0x745232,Math.PI/2)
+  for(let i=0;i<21;i++)cord([[0,.166,0],[.09*sin(i*.3),.126,.09*cos(i*.3)],[.18*sin(i*.3),.083,.18*cos(i*.3)]],.0019,0x735737,3)
+ }
  const head=finish()
  if(!asleep)for(const a of [-1,1]){
   const glint=new T.Mesh(sphere,bead)
@@ -210,16 +245,12 @@ export function watch(a,point,dip=0){
 }
 
 export function populate(scene,fairCats,animals,cx,tread){
- for(const [x,y,yaw,size,coat] of [[-.15,-3.28,-2.06,1.15,'brown'],[.04,-3.98,-2.35,.79,'saddle']]){
-  catModel(scene,animals,{x,y:.41,z:-y,yaw,size,coat,pose:'stand',look:1.5})
- }
  function resident(group,offset,north,coat,pose,size,yaw,look){
   catModel(group,animals,{x:cx(north)+offset,y:tread(north),z:-north,coat,pose,size,yaw,look,seed:north})
  }
  resident(scene,-.18,50.6,'peach','stand',1,.27,.93)
  resident(scene,1.42,64.1,'tux','sit',.97,0,-.52)
  resident(scene,-1.57,77.24,'brown','loaf',.8,.68,-.07)
- resident(scene,-1.62,9.52,'saddle','sit',1,.7,.41)
  resident(scene,1.64,22.48,'blue','sleep',1.03,-.64,0)
  resident(scene,-1.46,37.16,'ginger','stand',.85,.32,1.13)
  resident(scene,-1.27,106.3,'snow','loaf',.94,.05,.42)
