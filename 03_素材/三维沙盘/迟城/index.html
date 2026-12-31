@@ -26,6 +26,13 @@ h1{font-size:48px;line-height:1.35;letter-spacing:.18em}
 .bar button+button{border-left:1px solid var(--rule)}
 #corner{right:26px;top:24px;display:flex;gap:9px}
 #tools{right:26px;bottom:24px}
+#corner button{padding-inline:11px}
+#seasons button:last-child{order:-1;border-left:0;border-right:1px solid var(--rule)}
+#time button:last-child{order:-1;border-left:0;border-right:1px solid var(--rule)}
+#act{background:#19342dd9;color:#ffe2a3;font:inherit;border:1px solid #f2dc9e88;padding:5px 15px;min-height:34px;border-radius:21px;margin-top:7px;font-size:14px}
+#act:hover{color:#fffbe6;border-color:#ffeda5}
+#dwindle{display:flex;align-items:center;gap:10px;width:min(255px,80vw);font-size:12px;color:#ffe4a3;margin-top:8px}
+#dwindle input{accent-color:#f2cb89;min-width:0;flex:1}
 #compass{top:81px;right:26px;padding:0 5px 3px;background:#18291fd4;display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--gold)}
 #rose{height:32px;width:32px}
 article{left:32px;bottom:80px;max-width:480px;text-shadow:0 1px 4px #0c211e,0 0 14px #102f25}
@@ -65,6 +72,7 @@ dd{margin:0;color:var(--gold)}
 @media(max-width:1200px){#help{display:none}footer{left:25px;transform:none}}
 @media(min-width:791px) and (max-width:859px){#tools button{padding-inline:10px}}
 @media(max-width:790px){
+ #corner button{padding-inline:7px}
  #corner{right:13px;top:14px;flex-direction:column;gap:6px}button{padding:8px 10px;min-height:36px;font-size:14px}
  #compass{top:109px;right:13px}header{top:14px;left:16px}h1{font-size:34px}small{font-size:11px}
  article{left:17px;bottom:113px;max-width:82%}article p{font-size:14px}h2{font-size:22px}
@@ -78,7 +86,7 @@ dd{margin:0;color:var(--gold)}
  #labels button{font-size:12px}
 }
 @media(max-height:520px){
- header{top:10px;left:12px}h1{font-size:24px}#corner{flex-direction:row;top:9px;right:9px}
+ header{top:10px;left:12px}h1{font-size:24px}#corner{flex-direction:row;top:9px;right:9px}#corner button{padding-inline:6px}
  #compass{top:57px;right:10px}#tools{right:9px;left:auto;transform:none;bottom:9px}
  button{font-size:13px;padding:6px 9px;min-height:33px}footer{bottom:9px;left:10px;transform:none}
  article{left:14px;bottom:58px;max-width:72%}article p{font-size:13px}h2{font-size:20px}
@@ -88,8 +96,8 @@ dd{margin:0;color:var(--gold)}
 @media(max-width:684px) and (max-height:520px){#tools{bottom:51px}article p,#compass{display:none}#corner{flex-direction:column}#card,aside{bottom:92px}#trip{bottom:93px}#card{width:56%;max-height:54vh}}
 @media(max-width:371px){
  footer button,#tools button{padding-inline:7px;font-size:13px}
- #menu{min-width:90px}#prev,#next{padding-inline:7px}#list button{font-size:12px}
- #corner button{padding-inline:8px}#trip button{font-size:12px}
+ #corner button{padding-inline:4px}#menu{min-width:90px}#prev,#next{padding-inline:7px}#list button{font-size:12px}
+ #trip button{font-size:12px}
 }
 </style>
 <body>
@@ -98,14 +106,14 @@ dd{margin:0;color:var(--gold)}
 <svg id="route" aria-hidden="true"><path></path></svg><div id="labels"></div>
 <header><small>猫猫游记　／　未晞州</small><h1>迟城<span class="seal">试景</span></h1></header>
 <div id="corner">
-<div id="seasons" class="bar" aria-label="季节"><button>盛夏</button><button>初秋</button><button>深秋</button></div>
-<div id="time" class="bar" aria-label="光照"><button>晴昼</button><button>斜阳</button><button>月夜</button></div>
+<div id="seasons" class="bar" aria-label="季节"><button>盛夏</button><button>初秋</button><button>深秋</button><button>暮春</button></div>
+<div id="time" class="bar" aria-label="光照"><button>晴昼</button><button>斜阳</button><button>月夜</button><button>晓雾</button></div>
 </div>
 <button id="compass" aria-label="转向正北" title="转向正北">北<svg id="rose" viewBox="0 0 40 40"><path fill="#ffe6ad" d="M20 1L28 26L20 22L12 26Z"/><path fill="#a6b7a8" d="M20 39L28 26L20 22L12 26Z"/></svg></button>
-<article id="caption"><small id="where"></small><h2 id="title"></h2><p id="desc"></p></article>
+<article id="caption"><small id="where"></small><h2 id="title"></h2><p id="desc"></p><button id="act" hidden></button><label id="dwindle" hidden>初秋<input id="drop" type="range" min="0" max="100" value="100" aria-label="看榆叶渐落">叶尽</label></article>
 <div id="trip" hidden><button id="play">猫眼出发</button><input type="range" id="position" min="0" max="1000" value="0" aria-label="沿路行进"><span id="stage">旧渡</span><button id="return" aria-label="结束行路">×</button></div>
 <div id="help">拖动旋转　滚轮缩放　右键平移</div>
-<footer class="bar"><button id="all">全城</button><button id="top">俯瞰</button><button id="prev" aria-label="上一景">‹</button><button id="menu">风物录 · 二十景</button><button id="next" aria-label="下一景">›</button><button id="reset">复位</button></footer>
+<footer class="bar"><button id="all">全城</button><button id="top">俯瞰</button><button id="prev" aria-label="上一景">‹</button><button id="menu">风物录 · 廿八景</button><button id="next" aria-label="下一景">›</button><button id="reset">复位</button></footer>
 <div id="tools" class="bar"><button id="stone" title="从望城石上看三季">望城</button><button id="cats" title="切换看猫的地方，点猫看它的反应">看猫</button><button id="pins">地名</button><button id="walk">行路</button><button id="scale">尺度</button><button id="clear">净览</button></div>
 <aside id="panel" hidden><button class="close" aria-label="关闭风物录">×</button><h3>迟城　／　风物录</h3><div id="list"></div></aside>
 <section id="card" hidden><button class="close" aria-label="关闭尺度">×</button><h3>一只猫的尺度</h3>

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {weather} from './weathering.js'
 import {PI,sin,cos} from './atlas.js'
 export const V=T.Vector3,C=c=>new T.Color(c),scene=new T.Scene()
 let seed=239
@@ -47,6 +48,12 @@ const tuft=new T.MeshLambertMaterial({emissive:0x2a2613,map:texture('grass'),alp
 const contact=new T.MeshBasicMaterial({map:texture('shade'),transparent:true,depthWrite:false})
 const crown=new T.MeshLambertMaterial({flatShading:true})
 const mats={bough:crown,ridge:new T.MeshLambertMaterial({side:T.DoubleSide,flatShading:true}),tile:new T.MeshPhongMaterial({shininess:18,specular:0x596470,vertexColors:true,side:T.DoubleSide}),shade:contact,light:lamp,globe:lamp,crown,leaf:foliage,tuft}
+weather(paint,'WALL')
+weather(mats.tile,'TILE')
+mats.stock=mats.crook=weather(new T.MeshLambertMaterial({vertexColors:true}),'WOOD')
+mats.willow=new T.MeshLambertMaterial({side:T.DoubleSide})
+mats.topiary=new T.MeshLambertMaterial()
+mats.limb=weather(new T.MeshLambertMaterial(),'WOOD')
 const stacks=new Map(),instances=[],obj=new T.Object3D()
 let base=new T.Matrix4(),lod=0,fall=0,outer=false
 export function outskirts(f){outer=true;f();outer=false}
@@ -76,7 +83,7 @@ export function beam(a,b,w,c,d=w,branch=false){
  obj.position.lerpVectors(p,q,.5)
  if(branch)obj.scale.set(w,l,d);else obj.scale.set(w,d,l)
  obj.quaternion.setFromUnitVectors(branch?new V(0,1,0):new V(0,0,1),q.sub(p).normalize())
- emit(branch?'limb':'block',c)
+ emit(typeof branch==='string'?branch:branch?'limb':'block',c)
 }
 export function finish(){
  for(let batch of stacks.values()){
@@ -97,24 +104,30 @@ export function zoom(eye,aerial=false){
   else if(outer)m.visible=!!m.count&&(aerial||m.boundingSphere.distanceToPoint(eye)<350)
  }
 }
-export function season(t){
+export function season(t,drop=1){
  const mat=new T.Matrix4()
  for(const {type,m,fall,items} of instances){
   if(!fall)continue
-  if(fall===4){m.visible=t>0;m.count=t===1?Math.ceil(items.length*.18):items.length;continue}
+  if(fall===6){m.visible=t===3;m.count=t===3?items.length:0;continue}
+  if(fall===4){
+   m.count=Math.ceil(items.length*(t===2?.18+.82*drop:t===1?.18:0))
+   m.visible=!!m.count;continue
+  }
   if(fall===5){m.count=t===2?items.length:0;m.visible=!!m.count;continue}
-  const swatches=t===0?[0x457449,0x789b49,0x98ad59]:t===1?[0x73925d,0xc8bb50,0xf1af4b,0xdd7536,0x9eae4e]:[0xcb8937,0xaf6027,0xf5c765,0x9f713d]
+  const swatches=t===3?[0x87ae51,0xa4bf66,0xc3cf81]:t===0?[0x457449,0x789b49,0x98ad59]:t===1?[0x73925d,0xc8bb50,0xf1af4b,0xdd7536,0x9eae4e]:[0xcb8937,0xaf6027,0xf5c765,0x9f713d]
   let n=0
   items.forEach(([mt,c,twig])=>{
    // Consistent autumn colour per tree. Blue channel carries a stable thinning key.
    const k=c.g
-   if(t===2 && (c.b < (fall===3?.69:.886)||type==='crown'&&fall===1))return
-   const factor=t===2?(fall===3?.58:.46):t===1?.94:1.06
+   if(t===2 && (c.b < (fall===3?.69:.886)*drop||(type==='crown'||type==='topiary')&&fall===1&&drop>.75))return
+   const factor=t===2?.94-drop*(fall===3?.36:.48):t===1?.94:t===3?.77:1.06
    mat.copy(mt).scale(new V(factor,factor,factor))
    // 最后一簇叶子收在枝梢，随叶片缩小，避免脱离细枝。
    if(twig&&t===2)for(let j=0;j<3;j++)mat.elements[12+j]=twig[j]+(mt.elements[12+j]-twig[j])*factor
    const a=t===1?(k<.48?0:k<.73?4:k<.87?1:k<.965?2:3):Math.floor(k*swatches.length)%swatches.length
-   m.setColorAt(n,C(swatches[a]).multiplyScalar(c.r*(type==='leaf'?1.25:1)))
+   const color=C(swatches[a])
+   if(t===2)color.lerp(C(k<.48?0x73925d:k<.73?0x9eae4e:k<.87?0xc8bb50:k<.965?0xf1af4b:0xdd7536),(1-drop)**2)
+   m.setColorAt(n,color.multiplyScalar(c.r*(type==='leaf'?1.25:1)))
    m.setMatrixAt(n++,mat)
   })
   m.count=n;m.instanceMatrix.needsUpdate=true
