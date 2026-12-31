@@ -406,7 +406,7 @@ function downloads(){dialog('保存与导出',
 function cleanSVG(){return '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">'+markup(false).replace(/ data-(id|drag)="[^"]*"/g,'')+'</svg>'}
 function dl(kind,body,mime){
  const b=body instanceof Blob?body:new Blob([body],{type:mime}),a=document.createElement('a');a.href=URL.createObjectURL(b);
- a.download='猫猫游记·世界舆图-v5_'+new Date().toISOString().slice(0,10)+'.'+kind;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)
+ a.download='猫猫游记·世界舆图-v6_'+new Date().toISOString().slice(0,10)+'.'+kind;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)
 }
 function htmlCopy(){
  const c=document.documentElement.cloneNode(true);

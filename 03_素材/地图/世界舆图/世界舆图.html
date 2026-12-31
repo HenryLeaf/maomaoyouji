@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=5"><title>猫猫游记 · 世界舆图 · 第五版</title>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=5"><title>猫猫游记 · 世界舆图 · 第六版</title>
 <style>
 :root{--ink:#213e36;--paper:#faf7ed;--light:#d3d5c5;--rust:#9a452c;--sea:#286473;--accent:#25594d;--font:"Songti SC","Noto Serif CJK SC","STSong",serif}
 *{box-sizing:border-box}body{margin:0;color:var(--ink);background:#e5e7dc;font:14px/1.55 "PingFang SC","Noto Sans CJK SC","Microsoft Yahei",sans-serif}button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:1px solid transparent;background:transparent;padding:7px 11px;border-radius:6px;white-space:nowrap}button:hover:not(:disabled){background:#e0e7d9}button:disabled{opacity:.32;cursor:default}button.on,.primary{background:var(--accent);color:#fff}button.on:hover:not(:disabled),.primary:hover:not(:disabled){background:#316a5c}input,select,textarea{width:100%;background:#fffdf7;border:1px solid var(--light);border-radius:5px;padding:7px 9px}textarea{resize:vertical;min-height:72px}label{display:block;font-size:12px;color:#53665c;margin:12px 0 0}label input,label textarea,label select{display:block;color:var(--ink);font-size:14px;margin-top:4px}small{color:#62766a}h1,h2,h3,p{margin:0}h1,h2{font-family:var(--font)}h1{font-size:19px;letter-spacing:2px;white-space:nowrap}h2{font-size:22px}.brand{display:flex;gap:10px;align-items:center;margin-right:10px}.stamp{font:700 14px var(--font);background:var(--rust);color:#fff9ea;padding:4px 6px;border-radius:5px}
@@ -411,14 +411,30 @@ footer{font-size:12px;color:#465f54;border-bottom:none;border-top:1px solid #c5c
       "v": [
         "hs",
         [
-          1001,
-          144
+          983,
+          143
         ],
         [
-          1034,
-          113
+          955,
+          112
+        ],
+        [
+          967,
+          91
+        ],
+        [
+          1008,
+          99
         ],
         "cat",
+        [
+          1008,
+          51
+        ],
+        [
+          967,
+          55
+        ],
         "wc",
         [
           935,
@@ -429,11 +445,12 @@ footer{font-size:12px;color:#465f54;border-bottom:none;border-top:1px solid #c5c
       "ly": 128,
       "angle": -24,
       "w": 7,
-      "note": "从长雪山脉流下，经猫冬州北部向北流出图幅。未标此后归宿。",
+      "note": "寒爪江自长雪山脉北流。到猫冬城，先经城南，绕过东坡，折向城北，纳白岭河后继续北去。江弯是本轮试排，出图后去向未定。",
       "arrows": [
         1,
         3,
-        4
+        6,
+        8
       ]
     },
     {
@@ -919,7 +936,7 @@ footer{font-size:12px;color:#465f54;border-bottom:none;border-top:1px solid #c5c
       "dx": 80,
       "dy": 2,
       "p": "猫冬州",
-      "note": "猫冬州在长雪山脉以北。州府猫冬城比离离原更北，地处高纬度，临寒爪江。可从山口进城。"
+      "note": "高纬度的猫冬城，临寒爪江。长雪山脉在南，大白山在西偏南。这版试让江水绕过城东，南坡的船棚和北坡隔着一道低脊。"
     },
     {
       "id": "lamp",
@@ -1183,16 +1200,20 @@ footer{font-size:12px;color:#465f54;border-bottom:none;border-top:1px solid #c5c
           167
         ],
         [
-          911,
-          135
+          908,
+          125
         ],
         [
-          954,
-          114
+          924,
+          92
         ],
         [
-          972,
-          93
+          955,
+          73
+        ],
+        [
+          996,
+          75
         ],
         "cat"
       ],
@@ -1200,12 +1221,12 @@ footer{font-size:12px;color:#465f54;border-bottom:none;border-top:1px solid #c5c
       "ly": 299,
       "angle": 0,
       "w": 3.5,
-      "note": "经山口前往猫冬城。虚线只示走向，不代表里程或季节通行条件。"
+      "note": "翻过山口，从西边的坡脊进猫冬城。不必渡江。山路、里程和通行季节待核。"
     }
   ],
   "unplaced": [],
-  "source": "世界书、三国速写、地理方位表。南国十九州，十八州已定名。整条长雪山脉在离离原以北。猫冬州在山脉以北，可经山口到猫冬城。山口位置、山路走法及长须江下游两州的先后与城址为示意。",
-  "uid": "north-pass-v5"
+  "source": "世界书、三国速写、地理方位表。南国十九州，十八州已定名。整条长雪山脉在离离原以北。猫冬州在山脉以北，可经山口到猫冬城。山口位置、山路、猫冬城外的江弯及长须江下游两州的先后与城址为示意。",
+  "uid": "maodong-bend-v6"
 }</script>
 <script>
 "use strict";
@@ -1616,7 +1637,7 @@ function downloads(){dialog('保存与导出',
 function cleanSVG(){return '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">'+markup(false).replace(/ data-(id|drag)="[^"]*"/g,'')+'</svg>'}
 function dl(kind,body,mime){
  const b=body instanceof Blob?body:new Blob([body],{type:mime}),a=document.createElement('a');a.href=URL.createObjectURL(b);
- a.download='猫猫游记·世界舆图-v5_'+new Date().toISOString().slice(0,10)+'.'+kind;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)
+ a.download='猫猫游记·世界舆图-v6_'+new Date().toISOString().slice(0,10)+'.'+kind;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)
 }
 function htmlCopy(){
  const c=document.documentElement.cloneNode(true);

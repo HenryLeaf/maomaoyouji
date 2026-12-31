@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>猫冬城 · 寒爪江在这里绕了一个弯</title>
+<style>
+:root{--paper:#faf7ed;--ink:#233f43;--faint:#647477;--warm:#9c452a;--line:#c4c9bc;--book:"Noto Serif CJK SC","Songti SC",STSong,serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 "PingFang SC","Noto Sans CJK SC",sans-serif}
+main{max-width:1680px;margin:auto;padding:20px 3.2vw 15px}
+header,nav,.row,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;border-top:2px solid;padding:15px 0}
+h1,h2,h3,p{margin:0}h1,h2,h3,article p{font-family:var(--book)}
+h1{font-size:clamp(27px,3vw,40px);font-weight:700;letter-spacing:.15em}
+mark{font:16px/1.14 var(--book);background:var(--warm);padding:6px 5px;color:var(--paper);border-radius:2px}
+small,.meta,footer{font-size:13px;color:#586d70}
+button{cursor:pointer;font:inherit;line-height:1.45;border:1px solid transparent;border-radius:3px;padding:8px 13px;background:transparent;color:inherit;touch-action:manipulation}
+button:hover{background:#e3e9de}button[aria-pressed=true]{background:#24494e;color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid #cf723b;outline-offset:2px}
+nav{gap:3px;border:1px solid var(--line);padding:3px;border-radius:5px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(265px,23vw,358px);gap:2.2vw}
+#chart{position:relative;border:1px solid #7b9797;background-color:#e2edea;overflow:hidden}
+#map{display:block;touch-action:pan-y;width:100%;aspect-ratio:1200/785;cursor:grab}
+#map:active{cursor:grabbing}
+#map text{font-family:var(--book);user-select:none}
+.here{cursor:pointer}.here text{font-size:21px;fill:#162f36;paint-order:stroke;stroke:#fffdf0;stroke-width:6px;stroke-linejoin:round;font-weight:700}
+.here .label-bg{fill:#fffdf0;opacity:.88}
+.here:hover text,.here.active text{fill:#8b321d}
+.here.active .label-bg{opacity:1}
+.mapctl{display:flex;gap:1px;position:absolute;right:9px;bottom:9px;border:1px solid #98acab;border-radius:5px;background:#fffef5ef}
+.mapctl button{padding:7px 10px;font-size:14px;min-width:35px}
+.tabs{display:flex;gap:3px;flex-wrap:wrap;align-items:center;min-height:58px;padding:8px 0}
+.tabs button{font-size:14px;padding:7px 10px;border-bottom:1px solid var(--line)}
+#readout{padding:10px 2px;border-top:1px solid var(--line);font-size:14px;color:#3f5b60}
+#boatControl{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px;margin-bottom:6px}
+#boatControl[hidden]{display:none}
+#boatControl button{padding:5px 10px;border:1px solid var(--line)}
+input{width:100%;margin:0;accent-color:var(--warm);cursor:pointer}
+article{border-top:1px solid var(--line);padding:18px 0;display:flex;flex-direction:column}
+#number{color:var(--warm);font:600 15px var(--book);letter-spacing:.15em}
+h2{font-size:clamp(23px,2.05vw,34px);letter-spacing:.05em;margin:12px 0}
+article p{line-height:1.95;font-size:clamp(16px,1.25vw,20px);margin-bottom:.85em}
+.direction{border-top:1px solid var(--line);padding:12px 0;font-size:14px;color:#48636a}
+.place-nav{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.place-nav button{border:1px solid var(--line);padding:8px 5px;font-size:14px}
+#places{display:flex;flex-wrap:wrap;gap:1px;padding:10px 0;border-top:1px solid var(--line)}
+#places button{font-size:14px;padding:6px 9px}
+footer{border-top:1px solid var(--line);padding:13px 0;justify-content:space-between}
+@media(max-width:960px){
+ main{padding:10px 3vw}.layout{grid-template-columns:1fr;gap:5px}
+ article{padding:12px 0}article p{font-size:17px}h2{margin:6px 0}
+ header{gap:8px;padding:10px 0}header small{display:none}
+ .tabs{min-height:44px}.mapctl{bottom:4px;right:4px}
+ .mapctl button{padding:6px 8px}.direction{padding:8px 0}#places{gap:4px}
+}
+@media(max-width:540px){
+ .mapctl{position:static;justify-content:center;border:none;border-top:1px solid var(--line);border-radius:0}.mapctl button{padding:6px 17px}.tabs button{padding:6px 7px;font-size:13px}.tabs{gap:2px}
+ nav button{padding:6px 10px;font-size:14px}mark{font-size:12px}.row{gap:8px}
+ #readout{font-size:13px}article p{line-height:1.8}#boatControl{gap:7px}
+}
+@media print{main{padding:0}body{print-color-adjust:exact}.mapctl,#places,.place-nav,.tabs,nav,#boatControl{display:none!important}#map{aspect-ratio:1200/785}.layout{grid-template-columns:1fr 260px;gap:20px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="row"><mark>南<br>国</mark><h1>猫冬城</h1><small>世界舆图　/　寒爪江沿岸　·　城图试排</small></div>
+<nav aria-label="时节"><button data-time="0">长冬</button><button data-time="1">春深</button><button data-time="2">盛夏</button></nav>
+</header>
+<div class="layout">
+<section>
+<div id="chart">
+<svg id="map" viewBox="0 0 1200 785" xmlns="http://www.w3.org/2000/svg" aria-label="猫冬城街巷与寒爪江。可点地名，或用下方地名目录。">
+<defs>
+<linearGradient id="land" x2=".16" y2="1"><stop id="shade" stop-color="#bccfdc"/><stop id="sun" offset=".72" stop-color="#fff4d8"/><stop id="rim" offset="1" stop-color="#d8e7eb"/></linearGradient>
+<linearGradient id="water" x2=".42" y2="1"><stop stop-color="#427880"/><stop offset=".55" stop-color="#4e9da1"/><stop offset="1" stop-color="#2b6478"/></linearGradient>
+<pattern id="paper" width="29" height="31" patternUnits="userSpaceOnUse"><path d="M1 2h2m4 11h1m8 4h1m7 6h2m-15 5h2" stroke="#5a6657" stroke-width=".9" opacity=".18"/></pattern>
+<marker id="point" viewBox="0 0 12 10" refX="10" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path fill="#ab4522" d="M0 0L12 5L0 10L3 5Z"/></marker>
+</defs>
+<g id="terrain"/><g id="town"/><g id="trace"/><g id="titles"/><g id="vessel" pointer-events="none"><g id="walk"/><g id="boat"/></g>
+</svg>
+<div class="mapctl"><button id="less" aria-label="缩小">−</button><button id="reset">全城</button><button id="more" aria-label="放大">＋</button></div>
+</div>
+<div class="tabs" aria-label="选一条路">
+<button data-mode="0">逛街</button><button data-mode="1">两处看山</button><button data-mode="2">船过两回</button><button data-mode="3">冬天的邻居</button>
+</div>
+<div id="readout">
+<div id="boatControl" hidden><button id="play">行船</button><input id="slider" type="range" min="0" max="1000" value="0" aria-label="小船在江弯里的位置"><button id="rewind">回南坡</button></div>
+<span id="legend"></span>
+<div id="distance" hidden><small>图上水路约是过脊小路的 <span id="ratio"></span> 倍。这里只演一次赶得上的走法。</small></div>
+</div>
+</section>
+<article aria-live="polite">
+<div id="number"></div>
+<h2 id="heading"></h2>
+<div id="story"></div>
+<div class="direction" id="hint"></div>
+<div class="place-nav"><button id="previous">← 上一处</button><button id="next">下一处 →</button></div>
+</article>
+</div>
+<div id="places" aria-label="城中各处"></div>
+<footer><span>猫猫游记　·　北地　/　长雪山脉以北</span><span>地形与街路供试走，图上距离不折算猫程。</span></footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+// 北在上。每个地点依次给出落点、标注位置、三季见闻和沿街走法。
+const places=[
+ ['向阳坡',653,431,693,454,
+  '最挤的几排房子中间，空着好大一片坡。雪上横来竖去，都是往那儿去的脚印。','坡顶先干了。晒太阳的猫挤在那一小块，底下还空着大半。','太阳把整面坡都晒暖了。最挤的地方换到了坡边几棵松树底下。',
+  '早先，来晒太阳的只有几只猫。后来来的猫多了，便一直没有谁舍得在这里盖房子。',
+  '往上走到灶前街。往西走到长廊的末一根柱子。'],
+ ['城西松林',219,319,173,278,
+  '从山口来的路在松林里分了岔。看不见江，先看见一排烟囱从树梢间露出来。','雪全化了。满地的松针，小猫们认不出入冬时那条路了。','一扇朝西的窗开着。太阳越过去，松枝的影子便从地板上慢慢爬上了墙。',
+  '松林边上那一户，南窗很宽。尾巴往旁边扫一扫，摊开的纸就皱了一角。',
+  '从西面沿脊路进城。不下江滩，不借冰面抄近路。'],
+ ['井边',427,303,416,268,
+  '井盖扣着。盖子上没有雪，旁边一圈屋檐上，雪都还在。','从井边过去，能听见好几家檐下同时滴水。','午后，井旁的小路落在屋影里，石头凉得很。',
+  '拐角有两条下坡路。往北去听江，往南也去听江。',
+  '井旁的街口通向两面江岸。图上只标了这一口井。'],
+ ['灶前街',599,313,631,277,
+  '暖墙脚下露出一溜干石板。几只猫从这头躺到那头，街上那串爪印，绕了一个很圆的弯。','泥脚印从门斗里往外走。走到石板干透的地方，就淡了。','门外还是那一溜石板。如今过路的猫紧贴着墙走，躲在檐下那点阴凉里。',
+  '灶房里有只小猫最爱添柴。添完，守着自己那根柴，坐好久。','城心的灶只暖近处。往东再走几条巷，有别家的烟囱。'],
+ ['长廊尽头',537,446,510,398,
+  '走过最后一根柱子，低处几排雪顶之间，江心露出很深的一抹蓝。再抬头，云上还有半座白岭。','冬市散了。板上露出了摊脚拖出来的几道浅痕。两只猫坐在老地方，谁也没带东西。','穿堂风把空廊吹得凉快极了。小猫从这一头跑到那一头，中间一步也不用绕。',
+  '末根柱子旁铺着一张旧草席。有时上面睡着一只黑猫。','从廊口向西偏南。山在图外，屋脊之间留一线水。'],
+ ['半年巷',743,502,796,527,
+  '矮墙两边的雪都堆得够高了。从这家到那家，一串爪印过了墙头。','隔壁明明只隔一堵墙。今天串门，得绕到墙头另一端去。','小猫卧在墙头，一条尾巴垂到邻居院子里。',
+  '墙没动过。只有两边的雪都积得够高，才有半年巷。','在城南两户之间。过脊的常路一直通，不等这里积雪。'],
+ ['江边船棚',422,468,465,501,
+  '一只小猫在船里，一只在船外。它俩隔着船板，换着地方挠。','邻船的木座空了。跑到江边，才看见熟悉的那截船帮。','棚下空出来的地方好大。旧板搁在一头，另一头光从木缝里漏下来。',
+  '冬天，船猫推开门，隔着一条街就能看见自家的船。修船的地方隔在另一头。','靠南面的高岸。江边看冰早，船回水上晚。'],
+ ['北坡的盏子铺',619,240,585,180,
+  '从南坡一路走来，檐水滴了好几滴在背上。绕到这间铺子的北窗底下，昨天下的雪还盖着半级石阶。','石阶都露出来了。客猫从窗里伸出下巴，阶缝里有两片小小的绿。','窗扇支得高高的。来喝盏的猫又选了冬天那个座位，这回江面吹来的风，把它一边的胡子全吹到脸上。',
+  '一盏「窗前雪」，厚陶盏里是温鱼白和几缕白鱼茸。托子外面的布边松松的，正好把两只前爪缩进去。','从灶前街往北翻过脊背。到北坡，在横街拐角就能看见这家铺子。'],
+ ['北坡',380,259,371,219,
+  '绕到脊背上才发现，南坡的雪已经晃眼了，这一面还留着清早的蓝。','刚才在南坡，一条船从右边过来，往左去了。过了坡，朝北坐。那条船又打右边来了。','南坡的猫挪了三回窝，北坡石头缝里还凉着。',
+  '井边的小路通到这一段高岸。底下流的还是南坡那条寒爪江。','面朝北，东在右边。隔着坡脊，望不见刚才那段水。'],
+ ['东头木楼',890,347,922,315,
+  '楼上有一扇敞开的窗。太阳还没照进来，下巴底下的一撮白毛已经让雪地映亮了。','走冰那几天，江上有一块上翘的薄冰，小猫们一直看到它拐过了弯。如今轮到船了。','晾在檐下的薄布被风卷起，江面上露出一小片白帆。',
+  '到了木楼门前，进城的路快走完了。沿屋旁的石阶下去，水还要绕着坡脚走。','从这里能看见江转弯。要隔水望城，得另到东边高岸。'],
+ ['对岸',1120,251,1128,189,
+  '隔着江弯，雪顶一排高过一排。城后的松林尽头，有一片雪白，起初看着也像云。','大半座城晒着太阳。云影从远处那片白上移过去，才看清一面山壁。','草坡一直绿到屋脚。再往上看，长雪山脉高处还留着几片雪。',
+  '隔水看坡城，白岭落在城的远处。先前在廊口遮了半边天的那根柱子，从这里找不见了。','此处单独取景。两岸间的渡法未定，冬季不走江冰。']
+];
+let season=0,mode=0,selected=0;
+const river='M-65 836 C100 808 25 536 245 524 S520 626 775 609 C995 595 1108 466 1037 294 S766 110 609 141 S250 248 -54 96';
+const routes=[
+ 'M-10 333 C113 343 172 305 219 319 S354 299 427 303 S566 331 599 327 S755 291 890 347 L942 379',
+ 'M219 319 Q253 367 307 372 T440 390 Q478 429 537 446 L656 420 Q738 385 842 425 T942 379',
+ 'M307 372 L292 442 Q342 462 422 450 Q517 474 563 506 T743 519 Q850 510 897 450 L890 347 L871 291',
+ 'M537 446 L565 359 L599 327 L568 260 Q547 225 604 219 L756 233 Q819 240 871 291',
+ 'M743 519 Q697 476 745 399 L752 318 L756 233',
+ 'M414 449 Q440 434 440 390 L427 303 L390 278 L380 259',
+ 'M599 327 L661 346 L666 382 L656 420 M653 433 Q636 456 645 506',
+ 'M342 318 L321 270 L276 252 M732 269 L657 268 L635 200',
+ 'M891 347 L814 366 L758 357 M307 372 L248 422 L184 441',
+ 'M331 444 L349 415 L372 383 L355 315 M839 423 L812 508 L845 539',
+ 'M517 474 L537 446 M508 390 L506 315 L469 265 M461 450 L461 495',
+ 'M703 514 L658 554 L590 538 M939 381 Q951 448 908 473'
+];
+const crossing='M422 468 L414 449 Q440 434 440 390 L427 303 L390 278 L380 259';
+const west='M219 319 Q253 367 307 372 T440 390 Q478 429 537 446 L565 359 L599 327';
+const south='M422 468 L422 450 Q480 461 517 474 L537 446 L565 359 L599 327';
+const fmt=v=>Math.round(v*10)/10;
+const path=(d,c,w=1,f='none',a='')=>'<path d="'+d+'" stroke="'+c+'" stroke-width="'+w+'" fill="'+f+'" stroke-linecap="round" stroke-linejoin="round" '+a+'/>';
+const dot=(x,y,r,c)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';
+const group=(x,y,body,angle=0,scale=1)=>'<g transform="translate('+fmt(x)+' '+fmt(y)+') rotate('+fmt(angle)+') scale('+scale+')">'+body+'</g>';
+const word=(x,y,t,size=16,color='#315969',attr='')=>'<text x="'+x+'" y="'+y+'" fill="'+color+'" text-anchor="middle" font-size="'+size+'" '+attr+'>'+t+'</text>';
+function line(d) {
+ const p=document.createElementNS('http://www.w3.org/2000/svg','path'); p.setAttribute('d',d);return p;
+}
+const stream=line(river), lengthOfRiver=stream.getTotalLength();
+const at=(p,d)=>p.getPointAtLength(d);
+const angle=(p,d)=>{const a=at(p,d-1),b=at(p,d+1);return Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI};
+function samples(p,step){
+ const points=[],length=p.getTotalLength();for(let d=0;d<length;d+=step) points.push(at(p,d));return points;
+}
+const riverPoints=samples(stream,5),roads=routes.map(line),lanes=roads.flatMap(p=>samples(p,4));
+const near=(arr,x,y,r)=>arr.some(a=>(a.x-x)**2+(a.y-y)**2<r*r);
+function dice(seed){
+ return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+}
+function terrain(){
+ const winter=season===0,summer=season===2,R=dice(113),P=dice(43);
+ const palette=[['#afc9d7','#faf4df','#cfdfeb'],['#b8cbbf','#f2e7c8','#dbdfcb'],['#9dbba9','#e0dfad','#b3cba4']][season];
+ ['shade','sun','rim'].forEach((id,i)=>$(id).setAttribute('stop-color',palette[i]));
+ let s='<rect width="1200" height="785" fill="'+(winter?'#e4edef':summer?'#c8d8b6':'#ede8d6')+'"/>';
+ // 背阴坡和向阳坡，各自依着同一条脊背降到岸边。
+ s+=path(river+' L-65 836Z','none',0,'url(#land)');
+ for(let k=0;k<12;k++){
+   const y=137+k*13;
+   s+=path('M-10 '+y+' Q197 '+(y+70)+' 437 '+(y+20)+' T800 '+(y-5)+' Q'+(1080-14*k)+' '+(y+64)+' '+(1055-17*k)+' 399 T720 '+(620-15*k)+' C449 '+(637-19*k)+' 318 '+(431-9*k)+' 128 '+(576-22*k)+' L-17 '+(707-25*k),'#45656624',1.1);
+ }
+ for(let i=0;i<8;i++)s+=path('M'+(140+i*20)+' 800 Q'+(167+i*25)+' 545 570 '+(680+i*17)+' T'+(1110+i*18)+' '+(553+12*i),'#50788626',1.2);
+ // 同一条江线，覆盖岸冰和一段活水。冬天不从冰上穿行。
+ s+=path(river,'#53728436',122)+path(river,'#506f78',100)+path(river,'#aacdd0',96);
+ if(winter){
+   s+=path(river,'#cde1e7',90)+path(river,'#e9f3f4',72);
+   s+=path('M117 580 C177 505 273 501 416 549 Q454 566 487 572','#82b2b9',19);
+   s+=path('M106 594 C172 508 259 500 409 551 Q439 561 482 572','#3e7783',10);
+ }else s+=path(river,'url(#water)',88);
+ for(let i=0;i<570;i++){
+   const d=R()*lengthOfRiver, pt=at(stream,d),t=angle(stream,d);
+   const off=R()*78-39;
+   s+=group(pt.x,pt.y,path('M-5 '+fmt(off)+'h'+fmt(2+R()*14),i%3?'#ffffff68':'#20586c24',.5+R()*1.3),t);
+ }
+ for(let i=0;i<5;i++){
+   let d=lengthOfRiver*[.12,.33,.51,.72,.89][i],p=at(stream,d);
+   s+=group(p.x,p.y,path('M-15 0H15M7 -6L16 0L7 6',winter?'#406b7a':'#fff6cd',2.7),angle(stream,d));
+ }
+ const forest=[];
+ for(const [cx,cy,w,h,n] of [[114,366,157,104,225],[230,87,175,48,65],[450,60,172,36,52],[889,44,110,37,48],[1136,522,110,180,95],[940,705,185,74,120],[292,744,119,99,90],[790,266,75,50,28],[743,437,50,26,14],[937,418,46,43,16]]){
+  for(let i=0;i<n;i++){
+   const a=R()*2*Math.PI,r=Math.sqrt(R()),x=cx+Math.cos(a)*w*r,y=cy+Math.sin(a)*h*r;
+   if(near(riverPoints,x,y,65)||near(lanes,x,y,12)||near(forest,x,y,6)||near(places.map(([,x,y])=>({x,y})),x,y,16))continue;
+   forest.push({x,y});
+  }
+ }
+ for(const {x,y} of forest.sort((a,b)=>a.y-b.y)){
+   const sc=fmt(.47+P()*.68);
+   s+=group(x,y,path('M-6 0L9 -17L7 0Z','none',0,'#27435526')+
+     path('M0 3V-6','#5d5344',2)+path('M0 -24L-5 -13L-3 -14L-8 -6L-5 -7L-10 0L0 -2L9 0L5 -8L7 -6L4 -13L5 -12Z','none',0,summer?'#326252':'#335962')+
+     path('M0 -24L-5 -13L-3 -14L-7 -7L-4 -8L-9 -1L0 -5L5 -3L0 -10L5 -8L0 -16L3 -13Z','none',0,winter?'#f7faf4':summer?'#73965f':'#8ba88c'),0,sc);
+ }
+ if(!winter){
+   for(let i=0;i<140;i++){
+     const a=P()*Math.PI*2,r=Math.sqrt(P()),x=660+75*Math.cos(a)*r,y=440+44*Math.sin(a)*r;
+     if(!near(lanes,x,y,7))s+=dot(fmt(x),fmt(y),fmt(.9+1.1*P()),summer?(i%3?'#faf5d8':'#c78a50'):'#aeb882');
+   }
+ }
+ s+='<rect width="1200" height="785" fill="url(#paper)"/>';
+ $('terrain').innerHTML=s;
+}
+function house(w,h,red=false,chimney=false){
+ const a=fmt(w/2),b=fmt(h/2);
+ const front=season===0?'#fdfaf2':red?'#b3724e':'#758085',back=season===0?'#a6bcca':red?'#86553f':'#475f65';
+ return '<g transform="scale('+fmt(a/10)+' '+fmt(b/7)+')">'+
+  path('M-10 6L-6 -14L14 -14L10 6Z','none',0,'#31546032')+
+  path('M-10 -7H10V9H-10Z','#635946',.8,'#866952')+
+  path('M-11 -7H11V0H-11Z','#5c7378',.8,back)+
+  path('M-11 0H11V6H-11Z','#6f7c79',.7,front)+
+  path('M-8 7H-3M1 7H6','#f8d299',1)+
+  (chimney?path('M5 -5v-5h3v6Z','#534f42',.4,'#907661'):'')+'</g>';
+}
+function town(){
+ const R=dice(95), occupied=[];
+ let t='';
+ const noBuild=places.map(([,x,y])=>({x,y}));
+ for(const p of routes)t+=path(p,'#71644b50',10)+path(p,season===0?'#fffaf0':'#f5e3ba',7);
+ // 在街两侧退让出通道。坡心留给低照角的日光。
+ for(const lane of roads){
+  const len=lane.getTotalLength();
+  for(let d=0;d<len;d+=16+R()*8){
+   const a=angle(lane,d), pt=at(lane,d);
+   for(let side of [-1,1]){
+    const shift=side*(17+R()*6);
+    const x=pt.x-shift*Math.sin(a*Math.PI/180),y=pt.y+shift*Math.cos(a*Math.PI/180);
+    if(x<241||x>959||near(riverPoints,x,y,73)||near(lanes,x,y,15)||near(occupied,x,y,23)||near(noBuild,x,y,30)
+       ||((x-654)/79)**2+((y-444)/54)**2<1
+       ||(x>445&&x<590&&y>338&&y<445)||(x>705&&x<770&&y>463&&y<531))continue;
+    occupied.push({x,y,shape:group(x,y,house(16+R()*6,10+R()*4,R()<.19,R()<.4),a-180*Math.floor((a+90)/180)+(R()-.5)*9)});
+   }
+  }
+ }
+ for(const a of occupied.sort((a,b)=>a.y-b.y))t+=a.shape;
+ t+=group(219,319,house(27,18,true,true),-7);
+ t+=group(599,306,house(42,24,true,true))+path('M579 323H621','#a57c54',4);
+ t+=group(619,240,house(34,20,true,true),4)+path('M607 229H630',season?'#b99470':'#d2e0e3',3);
+ t+=group(890,347,house(32,21,true,true),5)+group(890,339,house(23,14,true),5);
+ t+=group(427,303,dot(0,0,10,'#7e7963')+dot(0,0,7,'#ded6be')+path('M-5 -2H5M-5 2H5','#837664',1.4));
+ // 长廊沿坡折向一段空出的廊口。摊位只占檐下的一侧。
+ t+=path('M568 315L570 355L537 446','#564838',19)+path('M568 315L570 355L537 446',season?'#9b7860':'#f4fbff',13);
+ if(!season)for(let i=0;i<10;i++)t+=group(564-(i>3?(i-3)*4:0),320+i*12,path('M-8 0h10',i%2?'#9b4738':'#b9924d',5));
+ t+=group(533,450,path('M-8 -5H7V5H-8Z','#644f37',1,'#d3a558')+dot(0,0,4,'#293941')+dot(-4,-1,2.2,'#293941'));
+ t+=group(400,466,house(32,19,true),7)+group(445,470,house(22,15),7);
+ // 半年巷的矮墙始终在。无雪时借墙东头的路。
+ t+=path('M712 497h55','#6d5a4d',5)+path('M712 495h55','#eee8d9',2);
+ const alley=!season?'M732 479L732 511':'M732 479Q787 475 773 499T732 511';
+ t+=path(alley,'#764327',2.5,'none','stroke-dasharray="1 5"');
+ if(!season){
+  t+=path('M-5 331 Q110 339 217 318','#946d49',2,'none','stroke-dasharray="1 7"');
+  for(const [x,y] of [[580,320],[590,320],[596,320],[645,437],[657,433],[670,436]])t+=group(x,y,dot(0,0,3.5,'#6c5441')+dot(3,-1,2,'#3c4351'));
+ }
+ for(let i=0;i<5;i++)t+=path('M'+(407+i*6)+' 486v13','#796d51',3);
+ t+=path('M402 499h31','#796d51',4);
+ $('town').innerHTML=t;
+}
+const dists=riverPoints.map((p,i)=>({p,d:i*5}));
+const nearest=(x,y)=>dists.reduce((a,b)=>Math.hypot(x-b.p.x,y-b.p.y)<Math.hypot(x-a.p.x,y-a.p.y)?b:a).d;
+const start=nearest(422,530),end=nearest(380,170);
+const span=end-start, footpath=line(crossing), across=footpath.getTotalLength();
+const trails=[
+ ['寒爪江绕过城东，南坡和北坡看见的是同一条江。点地名，或换个时节。','春深已过走冰的时候。高岸上还看得出旧雪，长廊里已经收了摊。','盛夏的空坡长满了草。开了窗，屋里也能过风。'],
+ ['赭线从长廊看山，青线从对岸看城。两道目光往西偏南，白岭都在图外。'],
+ [''],
+ ['松林边和船棚旁的两户，平日很少碰面。顺着这两条路走，它们一年能做五个月的邻居。','摊子已收，路还在。两只猫可以空着爪来。','两头的街坊各过各的夏天。虚线仍给出从两家到空廊的走法。']
+];
+function labels(){
+ let s=group(63,63,path('M0 -22L-10 12L0 4L10 12Z','#2b5259',1.4,'#fffdf3')+path('M0 -22L0 4L-10 12Z','none',0,'#254a54')+word(0,-29,'北',17));
+ const halo='paint-order="stroke" stroke="#f7f6ed" stroke-width="4" stroke-linejoin="round"';
+ s+=group(565,593,word(0,7,'寒　爪　江',21,'#285768',halo),15);
+ s+=word(188,80,'往白岭河汇口　↖',17,'#34535c',halo)+word(116,692,'从长雪山脉来',17,'#34535c',halo);
+ s+=word(100,315,'山口来路',19,'#314d47',halo);
+ s+=word(764,191,'北　坡',17,'#34535c',halo)+word(597,539,'南　坡',17,'#79552f',halo);
+ if(mode===1)s+=word(141,636,'↙ 白岭在城外',19,'#844025',halo);
+ else if(mode===2)s+=word(920,635,'绕过东坡',19,'#285768',halo);
+ s+=word(351,706,'猫 冬 城',34,'#27454d','font-weight="700" '+halo)+word(351,741,'寒 爪 江 弯　·　'+['长 冬','春 深','盛 夏'][season],17,'#365963',halo);
+ places.forEach(([n,x,y,lx,ly],i)=>{
+  const title=i===5&&season!==0?'墙头':n;
+  const factor=matchMedia('(max-width:540px)').matches?1.5:1;
+  if(factor>1)[lx,ly]=[[675,474],[127,250],[445,238],[666,238],[462,395],[838,522],[342,512],[535,152],[265,207],[906,293],[1110,175]][i];
+  if(mode===2&&i===6){lx=278;ly=430}
+  if(mode===2&&i===8){lx=258;ly=245}
+  const w=21*title.length+20;
+  s+='<g class="here'+(selected===i?' active':'')+'" data-place="'+i+'">'+
+    path('M'+x+' '+y+'L'+lx+' '+ly,'#694332',1.3)+dot(x,y,8,'#fffdf3')+dot(x,y,5,'#a04224')+
+    (selected===i?'<circle cx="'+x+'" cy="'+y+'" r="12" stroke="#ac4b24" stroke-width="2" fill="none"/>':'')+
+    group(lx,ly,'<rect class="label-bg" x="'+(-w/2)+'" y="-17" width="'+w+'" height="34" rx="4"/>'+word(0,7,title),0,factor)+'</g>';
+ });
+ $('titles').innerHTML=s;
+}
+function route(d,c){
+ return path(d,'#fffaf0',6)+path(d,c,3,'none','stroke-dasharray="6 5"');
+}
+function overlays(){
+ let s='';
+ if(mode===1){
+  // 峰顶在城图之外。以舆图上城至白岭的方向为参考，试放同一远点。
+  for(const [i,c] of [[4,'#ac4522'],[10,'#176678']]){
+   const [,x,y]=places[i],ex=49,ey=y+(x-ex)*(1861-y)/(x+4310);
+   s+=route('M'+x+' '+y+'L'+ex+' '+fmt(ey),c)+group(ex,ey,path('M14 -6L0 0L14 6L10 0Z',c,1,c),-Math.atan2(ey-y,x-ex)*180/Math.PI);
+  }
+ }else if(mode===2){
+  s+=route(crossing,'#a24023');
+  const p=footpath;
+  for(const [pos,n] of [[0,'南'],[1,'北']]){
+   const a=at(p,across*pos);
+   s+=dot(a.x-32,a.y+6,13,'#963d29')+word(a.x-32,a.y+12,n,16,'white');
+  }
+ }else if(mode===3){
+  s+=route(west,'#206978')+route(south,'#a24023');
+ }
+ $('trace').innerHTML=s;
+ $('vessel').style.display=mode===2?'':'none';
+ if(mode===2)moveBoat();
+}
+function moveBoat(){
+ const pos=+$('slider').value/1000,d=start+pos*span,p=at(stream,d);
+ // 只示意一次能赶上的走法。两处都从高岸看，不走江冰。
+ const a=at(footpath,across*Math.max(0,Math.min(1,(pos-.08)/.56)));
+ $('walk').innerHTML=group(a.x,a.y,'<circle r="15" fill="#f8f1ce" stroke="#92321d" stroke-width="2"/>'+path('M-10 -10L-4 -6Q0 -7 4 -6L10 -10L9 0C12 13 -12 13 -9 0Z','none',0,'#783b27')+dot(-4,0,1.3,'#ffffff')+dot(4,0,1.3,'#ffffff'));
+ $('boat').innerHTML=group(p.x,p.y,dot(0,0,20,'#fffde9b8')+path('M-18 0Q-7 -13 19 0Q-7 13 -18 0Z','#572d1b',2,'#eab875')+
+  path('M-9 -4L3 -4L3 5L-9 5Z','#86361d',1.3,'#ae4521'),angle(stream,d));
+ $('legend').textContent=pos<.13?'南坡朝南坐。船打右边来，向东去了。':pos<.42?'沿红线翻过低脊，船还得绕城东那一大段。':pos<.75?'隔着坡脊，两处江面彼此看不见。':'北坡朝北坐。船已经在往西走了，又打右边来。';
+}
+function panel(){
+ const [name,,,,,...text]=places[selected];
+ $('number').textContent='猫冬州　 /　'+['长冬','春深','盛夏'][season]+'　　'+String(selected+1).padStart(2,'0')+' / '+places.length;
+ $('heading').textContent=name;
+ $('story').innerHTML='<p>'+text[season]+'</p><p>'+text[3]+'</p>';
+ $('hint').textContent=text[4];
+ for(const b of document.querySelectorAll('#places button'))b.setAttribute('aria-pressed',b.dataset.place==selected);
+ labels();
+}
+let drawn=-1;
+function paint(){
+ for(const b of document.querySelectorAll('[data-time]'))b.setAttribute('aria-pressed',b.dataset.time==season);
+ for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',b.dataset.mode==mode);
+ $('legend').textContent=trails[mode][season]||trails[mode][0];
+ $('boatControl').hidden=mode!==2;
+ $('ratio').textContent=(span/across).toFixed(1);
+ $('distance').hidden=mode!==2;
+ if(drawn!==season){terrain();town();drawn=season}
+ overlays();panel();
+}
+let progress=0,playing=false;
+function stop(){
+ cancelAnimationFrame(progress);playing=false;$('play').textContent='行船';
+}
+function play(){
+ if(playing)return stop();
+ if(+$('slider').value===1000)$('slider').value=0;
+ const t=performance.now()-Number($('slider').value)*16;
+ function advance(now){
+   $('slider').value=Math.max(0,Math.min(1000,(now-t)/16));
+   moveBoat();
+   if(+$('slider').value===1000)stop();else progress=requestAnimationFrame(advance);
+ }
+ playing=true;$('play').textContent='停一停';progress=requestAnimationFrame(advance);
+}
+const svg=$('map');
+let z=1,cx=600,cy=392.5,grab=null,dragged=false;
+function viewport(){
+ const w=1200/z,h=785/z;
+ cx=Math.max(w/2,Math.min(1200-w/2,cx));cy=Math.max(h/2,Math.min(785-h/2,cy));
+ svg.style.touchAction=z===1?'pan-y':'none';
+ svg.setAttribute('viewBox',[cx-w/2,cy-h/2,w,h].join(' '));
+}
+function reset(){z=1;cx=600;cy=392.5;viewport()}
+function jump(i,center=true){
+ selected=(i+places.length)%places.length;
+ panel();
+ if(center&&z>1){cx=places[selected][1];cy=places[selected][2];viewport()}
+}
+function zoom(k){
+ if(z===1&&k>1){cx=places[selected][1];cy=places[selected][2]}
+ z=Math.min(3.5,Math.max(1,z*k));viewport();
+}
+$('places').innerHTML=places.map(([t],i)=>'<button data-place="'+i+'">'+t+'</button>').join('');
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-place],[data-mode],[data-time]');
+ if(!b||dragged&&b.closest('#map'))return;
+ if(b.hasAttribute('data-place'))return jump(Number(b.dataset.place),!b.closest('#map'));
+ stop();
+ if(b.hasAttribute('data-time')){
+   season=Number(b.dataset.time);
+   if(!season&&mode===2)mode=0;
+ }else{
+   mode=Number(b.dataset.mode);reset();
+   if(mode===1)selected=4;
+   if(mode===2){if(!season)season=1;selected=8;$('slider').value=0}
+   if(mode===3)selected=4;
+ }
+ paint();
+});
+$('previous').onclick=()=>jump(selected-1);$('next').onclick=()=>jump(selected+1);
+$('play').onclick=play;$('slider').oninput=()=>{stop();moveBoat()};
+$('rewind').onclick=()=>{stop();$('slider').value=0;moveBoat()};
+$('more').onclick=()=>zoom(1.5);$('less').onclick=()=>zoom(1/1.5);$('reset').onclick=reset;
+svg.onpointerdown=e=>{
+ dragged=false;if(z<=1)return;
+ grab={x:e.clientX,y:e.clientY,cx,cy,k:svg.getScreenCTM().a,id:e.pointerId};
+};
+svg.onpointermove=e=>{
+ if(!grab||e.pointerId!==grab.id)return;
+ const dx=e.clientX-grab.x,dy=e.clientY-grab.y;
+ if(!dragged&&Math.hypot(dx,dy)<5)return;
+ dragged=true;svg.setPointerCapture(e.pointerId);cx=grab.cx-dx/grab.k;cy=grab.cy-dy/grab.k;viewport();
+};
+svg.onpointerup=svg.onpointercancel=()=>grab=null;
+matchMedia('(max-width:540px)').addEventListener('change',labels);
+paint();
+</script></body></html>
