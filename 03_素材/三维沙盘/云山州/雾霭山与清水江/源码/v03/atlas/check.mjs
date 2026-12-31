@@ -4,6 +4,9 @@ import {readFileSync} from 'node:fs'
 import * as T from 'three'
 import {centerline,stair,tread,spacing,streetPoint} from './street.js'
 import {populate,touchCat} from './cats.js'
+import {frames} from './frames.js'
+import {quays} from './quays.js'
+import {workshop,lowerStreet,skyline} from './architecture.js'
 import {town} from './town.js'
 
 const world=JSON.parse(readFileSync(new URL('./data.json',import.meta.url),'utf8'))
@@ -12,7 +15,28 @@ const scene=new T.Scene(),fair=new T.Group(),animals=[]
 scene.add(fair)
 populate(scene,fair,animals,cx,tread)
 assert.equal(animals.filter(a=>a.root.parent===fair).length,10)
-assert.equal(animals.filter(a=>a.root.parent===scene).length,11)
+assert.equal(animals.filter(a=>a.root.parent===scene).length,8)
+
+const {zone,objects}=workshop(scene,[])
+lowerStreet(zone,cx,tread)
+skyline(zone)
+const {morning,evening}=quays(scene,zone,animals,cx,tread,(_,y)=>stair(y))
+assert.equal(morning.children.length,4)
+assert.equal(evening.children.length,7)
+assert.equal(frames.length,8)
+assert.equal(new Set(frames.map(f=>f.shot.slice(0,3).join())).size,8)
+assert.equal(frames.filter(f=>f.night).length,2)
+scene.updateMatrixWorld(true)
+for(const {group} of objects){
+ const box=new T.Box3().setFromObject(group)
+ assert(!box.isEmpty() && Number.isFinite(box.max.length()))
+}
+for(const {shot,name} of frames){
+ const [x,h,y,u,v,n,fov]=shot
+ assert(fov>20 && fov<75 && shot.every(Number.isFinite))
+ const ray=new T.Raycaster(new T.Vector3(x,h,-y),new T.Vector3(u-x,v-h,y-n).normalize(),0,.35)
+ assert.equal(ray.intersectObjects(objects.map(o=>o.group)).length,0,name+' lens obstruction')
+}
 
 // Sample both the model's stair spacing and the moving eye between treads.
 for(let j=1;j<=640;j++){
@@ -32,7 +56,7 @@ for(let j=30;j<=1850;j++){
 const stops=town(scene,world,(_,y)=>stair(y),stair,cx,animals)
 scene.updateMatrixWorld(true)
 assert.equal(stops.length,15)
-assert.equal(animals.length,34)
+assert.equal(animals.length,72)
 assert.equal(new Set(animals.map(a=>a.coat)).size,13)
 const stop=name=>stops.find(s=>s.name.startsWith(name))
 const residents=name=>animals.filter(a=>a.root.parent===stop(name).root)

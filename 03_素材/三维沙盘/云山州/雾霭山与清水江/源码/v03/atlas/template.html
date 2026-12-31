@@ -79,6 +79,33 @@ label.visit:hover,label.visit:focus{background:var(--rust)}
 @media(max-width:380px){section button,#clear{padding-inline:5px}
  body:not(.walk) h1{font-size:13px}
  body:not(.walk) section button{font-size:12px;padding-inline:4px}h1{font-size:15px}#walks{max-width:56vw}#track,#tour{margin:0 5px}}
+/* Wide frames keep a constant aperture, including on portrait screens. */
+body.framed{background:#0b1216}
+body.framed canvas{position:fixed;inset:0;margin:auto}
+body.framed #tour,body.framed #mini,body.framed #hint,body.framed #run,body.framed #act,body:not(.framed) #shots{display:none!important}
+#series svg{width:17px}
+#shots{display:flex;align-items:center;gap:2px;pointer-events:auto;background:#102326ed;border:1px solid #f9e5bd4f;color:#f4e5c9;padding:6px;border-radius:12px;box-shadow:0 6px 32px #0005}
+#shots button{min-height:35px;padding:0 12px;letter-spacing:.06em;border-radius:7px;font-size:14px}
+#shots button:hover{background:#ffffff20}
+#shots button[aria-current]{background:#f5dfb7;color:#322319;font-weight:bold}
+#shots #roam{color:#fff6e1;background:#9b432b;margin-left:5px}
+#shots #roam:hover{background:#b05134}
+.framed #ui{background:linear-gradient(#0006,transparent 19%,transparent 84%,#0005)}
+@media(max-width:1090px){#shots button{font-size:13px;padding:0 8px}}
+@media(max-width:930px){#shots button{font-size:15px;padding:0 13px}#shots button span{display:none}}
+@media(min-width:931px){#shots button b{display:none}}
+@media(max-width:680px){
+ #series span{display:inline}#series svg{display:none}
+ #shots{padding:4px}#shots button{font-size:13px;padding:0;width:clamp(26px,8.3vw,36px)}
+ #shots #roam{width:52px;margin-left:1px}
+ .framed h1{font-size:15px}.framed header small{font-size:10px}
+ .framed header{left:10px}.framed section{right:9px}
+}
+@media(max-width:375px){
+ section button,#clear{padding-inline:4px}
+ #shots button{width:7.7vw}
+ body.walk h1{max-width:39vw}
+}
 </style>
 <svg width="0" height="0" style="position:absolute"><defs>
 <symbol id="paw" viewBox="0 0 32 32" stroke="none" fill="currentColor">
@@ -94,6 +121,7 @@ label.visit:hover,label.visit:focus{background:var(--rust)}
 <div><small>猫猫游记　/　云山州</small><h1>山下镇</h1></div>
 </header>
 <section aria-label="地图工具">
+<button id="series" title="山下镇八景 · 数字键选景，WASD 移动，Q/E 升降" aria-label="山下镇八景"><svg viewBox="0 0 24 24"><path d="M2 8V4h5m10 0h5v4M2 16v4h5m10 0h5v-4M4 16l5-6 4 4 3-3 4 5"/><circle cx="16" cy="8" r="1"/></svg><span>八景</span></button>
 <button id="maps" aria-expanded="false" aria-controls="views" aria-label="切换地图和机位" title="地图和机位"><svg viewBox="0 0 24 24"><path d="m2 5 7-2 6 2 7-2v16l-7 2-6-2-7 2zM9 3v16m6-14v16"/></svg><span>舆图</span></button>
 <button id="pin" class="atlas on">地名</button><button id="trail" class="atlas on">南路</button>
 <button id="time" class="street" title="切换昼夜"><svg viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/></svg><span>夜色</span></button>
@@ -103,6 +131,7 @@ label.visit:hover,label.visit:focus{background:var(--rust)}
 <nav id="views" hidden aria-label="地图和机位"><button>全域</button><button>俯瞰</button><button>沿江</button><button>山下镇</button><button>雾月渡</button><button>云猫峰</button><button>脊路</button><button>望镇</button><button>回水湾</button><button>坡街</button><button>月渡</button><button>山腰</button><button>出山集</button></nav>
 <button id="mini" class="street" title="返回山下镇地图" aria-label="山下镇地图"><svg viewBox="0 0 154 154"></svg><span>山下镇</span></button>
 <div id="dock">
+ <div id="shots" role="group" aria-label="山下镇八景"><button id="roam" title="从附近的坡街出发">走街</button></div>
  <button id="act" class="prompt" hidden></button>
  <div id="tour"><button id="prev" aria-label="上一景">‹</button><select id="walks" aria-label="山下镇风物"><option value="" disabled>山下镇 · 走街看风物</option></select><button id="next" aria-label="下一景">›</button></div>
  <button id="run"><svg><use href="#paw"/></svg><span>跑上坡</span></button>
