@@ -150,7 +150,11 @@ export function softwareRenderer(){
     frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const fires=[]
     world.traverseVisible(m=>{
-      if(m.isPointLight&&m.intensity>0)fires.push(m.position.clone().applyMatrix4(camera.matrixWorldInverse))
+      if(m.isPointLight&&m.intensity>0){
+        const source=m.position.clone().applyMatrix4(camera.matrixWorldInverse)
+        source.power=Math.min(1,m.intensity/10)
+        fires.push(source)
+      }
     })
     background(camera,light,image,depth,f,tide)
     if(night){
@@ -245,9 +249,10 @@ export function softwareRenderer(){
               const x=(p[a]+p[b]+p[c])/3,y=(p[a+1]+p[b+1]+p[c+1])/3
               for(const source of fires){
                 const d2=(source.x-x)**2+(source.y-y)**2+(source.z+dist)**2
-                if(d2<36)fire+=2.6/(1.1+d2)-.07
+                if(d2<36)fire+=source.power*(2.6/(1.1+d2)-.07)
               }
             }
+            fire=fire/(1+fire*(night?.36:1.65))
             r*=value*(tone[4]+fire)
             g*=value*(tone[5]+fire*.38)
             blue*=value*(tone[6]+fire*.09)

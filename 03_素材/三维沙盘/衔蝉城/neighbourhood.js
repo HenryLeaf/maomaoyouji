@@ -154,7 +154,7 @@ export function quarters({put,box,post,ball,beam,ring,lamp,bough}){
  function lanes(){
   // A house reached from two street levels. The far end sits on the
   // retaining wall. A low covered passage leads from market to courtyard.
-  for(const [x,y,w,d,n] of [[-9.43,27.8,5.01,4.2,2],[-13.89,27.5,3.81,3.82,1],[-18.99,27.74,3.53,4.26,3],[-23.35,27.45,5.03,3.68,2],[-28.97,27.66,5.58,4.22,1]]){
+  for(const [x,y,w,d,n] of [[-9.43,27.8,5.01,4.2,2],[-13.89,27.5,3.81,3.82,1],[-28.97,27.66,5.58,4.22,1]]){
    const h=n*2.58, f=y-d/2
    put('home',x,y,4+h/2,w,h,d,n===1?0xa8653e:n===2?0xf3d4a5:0xc0936b)
    put('roof',x,y,4+h,w*.619,1.55,d*.687,n===2?tile:0x526360)
@@ -170,35 +170,22 @@ export function quarters({put,box,post,ball,beam,ring,lamp,bough}){
    beam([-15.42,25.23,7.2+i*.12],p,.1,timber)
    if(i>5&&p[0]>-15.32)put('leaf',...p,1.35,.69,1.09,i%2?0x55714b:0x809140,a)
   }
-  // Upper and lower door share a lintel line with the neighbouring windows.
-  box(-18.96,30.41,11.12,4.03,2.24,1.04,0xe0bd86)
-  box(-18.85,30.97,10.73,1.26,1.46,.12,timber)
-  box(-18.85,31.01,11.31,1.12,.92,.08,0xe2ab61)
-  for(let k=-4;k<=4;k++)box(-18.85+k*.139,31.06,11.27,.028,.98,.034,oak)
-  for(let k=0;k<4;k++)box(-18.85,31.06,10.84+k*.28,1.24,.045,.039,timber)
-  box(-18.85,31.06,10.82,.046,1.64,.051,timber)
-  for(const side of [-1,1]){
-   ball(-18.85+.117*side,31.106,10.62,.042,.042,.03,warm)
-   ring(-18.85+.117*side,31.13,10.56,.058,warm,0)
-  }
-  box(-18.85,31.13,11.93,1.71,.09,.72,tile,0,-.17)
-  put('roof',-18.97,29.33,12.18,2.63,1.26,2.44,0x45555a)
   for(let i=0;i<6;i++)box(-16.46,27.91+i*.29,4.046,1.47,.09,.26,ash)
   for(const s of [-1,1])post(-16.44+s*.66,27.29,4,.086,5.73,timber)
   box(-16.44,29.76,5.12,1.58,2.26,.17,timber)
   blind(-16.44,29.45,5.36,1.49,teal)
   for(let i=0;i<4;i++)planter(-17.68-i*.43,31.31,10)
   // Morning tea above the busy stall. A few strands hang out to dry.
-  for(let j=0;j<24;j++)box(-20.3+j*.062,32,10.024,.059,.048,.89,j%4?0xc79d63:0x936539)
+  for(let j=0;j<24;j++)box(-23.47+j*.062,32,10.024,.059,.048,.89,j%4?0xc79d63:0x936539)
   for(let k=0;k<2;k++){
-   const x=-20.06+k*.69
+   const x=-23.28+k*.69
    for(let j=0;j<6;j++)ring(x,31.98,10.086+j*.016,.116+.012*j,teal)
    post(x,31.98,10.092,.143,.074,0xa36a24)
   }
-  for(const x of [-21.35,-17.38])post(x,31.23,10,.055,2.33,timber)
-  rope([-21.35,31.23,12.22],[-17.38,31.23,12.22],.19)
+  for(const x of [-24.48,-17.38])post(x,31.23,10,.055,2.33,timber)
+  rope([-24.48,31.23,12.22],[-17.38,31.23,12.22],.19)
   for(let i=0;i<11;i++){
-   const x=-20.99+.161*i,h=11.76+.072*cos(i)
+   const x=-24.21+.161*i,h=11.76+.072*cos(i)
    post(x,31.23,h,.011,.39,warm)
    ball(x,31.23,h,.057,.18,.041,i%3?0xd09258:0xa5683a)
    for(const side of [-1,1])ball(x+side*.024,31.23,h+.172,.029,.07,.017,warm,0,0,-side*.52)
@@ -208,7 +195,7 @@ export function quarters({put,box,post,ball,beam,ring,lamp,bough}){
    const x=-20.82+1.11*cos(k*2.4),y=33.84+.54*sin(k*2.4)
    ball(x,y,10.006,.088,.006,.059,k%3?0xb39267:0xe3b65a,k)
   }
-  for(const x of [-24,-29]){
+  for(const x of [-29]){
    rope([x-1.9,25.48,6.15],[x+1.9,25.48,6.06],.23)
    for(let j=-2;j<=2;j++)box(x+j*.46,25.48,5.66+.038*j*j,.42,.465,.043,[clay,teal,pale][(j+2)%3],.12*j)
   }

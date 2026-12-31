@@ -6,13 +6,40 @@ const {abs,min,max,floor,hypot,sin,cos}=Math
 const tile=4,radius=.13,step=.25
 const key=(x,z)=>floor(x/tile)*4096+floor(z/tile)
 
+// Keep the triangles of each roof type once. Every roof instance has
+// its own transform, and a small list of nearby triangles per local cell.
+// Use the actual curved eaves, including the raised tips at the corners.
+function roofSurface(geometry){
+ const v=geometry.attributes.position.array
+ const n=8,bins=Array.from({length:n*n},()=>[])
+ const cell=x=>min(n-1,max(0,floor((x+1)*n/2)))
+ for(let i=0;i<v.length;i+=9){
+  const x=v[i],z=v[i+2],a=v[i+3],b=v[i+5],c=v[i+6],d=v[i+8]
+  const det=(a-x)*(d-z)-(c-x)*(b-z)
+  if(abs(det)<1e-9)continue
+  const face={i,det}
+  for(let j=cell(min(x,a,c));j<=cell(max(x,a,c));j++)
+   for(let k=cell(min(z,b,d));k<=cell(max(z,b,d));k++)bins[j*n+k].push(face)
+ }
+ return function(x,z){
+  if(abs(x)>1||abs(z)>1)return null
+  for(const {i,det} of bins[cell(x)*n+cell(z)]){
+   const a=x-v[i],b=z-v[i+2]
+   const s=(a*(v[i+8]-v[i+2])-b*(v[i+6]-v[i]))/det
+   const t=(b*(v[i+3]-v[i])-a*(v[i+5]-v[i+2]))/det
+   if(s>=-1e-6&&t>=-1e-6&&s+t<=1.000001)return v[i+1]+s*(v[i+4]-v[i+1])+t*(v[i+7]-v[i+1])
+  }
+  return null
+ }
+}
+
 export function walkable(surfaces,districts,shapes,slope,tide){
- const cells=new Map()
+ const cells=new Map(),roofs=new Map()
  function index(x0,z0,x1,z1,kind,item){
   for(let x=floor(max(-900,x0)/tile);x<=floor(min(900,x1)/tile);x++)
    for(let z=floor(max(-1000,z0)/tile);z<=floor(min(640,z1)/tile);z++){
     const k=x*4096+z
-    if(!cells.has(k))cells.set(k,{faces:[],blocks:[]})
+    if(!cells.has(k))cells.set(k,{faces:[],blocks:[],tiles:[]})
     cells.get(k)[kind].push(item)
    }
  }
@@ -29,10 +56,20 @@ export function walkable(surfaces,districts,shapes,slope,tide){
  }
  for(const mesh of districts){
   const post=mesh.geometry===shapes.round
-  if(mesh.userData.raw||(!post&&mesh.geometry!==shapes.box))continue
+  const roof=mesh.geometry===shapes.hip||mesh.geometry===shapes.roof
+  if(mesh.userData.raw||(!post&&!roof&&mesh.geometry!==shapes.box))continue
+  if(roof&&!roofs.has(mesh.geometry))roofs.set(mesh.geometry,roofSurface(mesh.geometry))
   const m=mesh.instanceMatrix.array
   for(let i=0;i<m.length;i+=16){
    const x=m[i+12],y=m[i+13],z=m[i+14]
+   if(roof){
+    const a=m[i],b=m[i+2],c=m[i+8],d=m[i+10],det=a*d-b*c
+    if(abs(det)<1e-8)continue
+    const w=abs(a)+abs(c),r=abs(b)+abs(d)
+    index(x-w,z-r,x+w,z+r,'tiles',{x,y,z,sample:roofs.get(mesh.geometry),
+     xx:d/det,xz:-c/det,zx:-b/det,zz:a/det,height:m[i+5]})
+    continue
+   }
    // Project each instance onto its own horizontal axes. Home walls
    // share the box geometry. Omit small trim, including the pin heads.
    const length=hypot(m[i],m[i+2])
@@ -65,6 +102,15 @@ export function walkable(surfaces,districts,shapes,slope,tide){
   // Allow small seams between boards. Test the footprint separately
   // from the clearance so that the next riser doesn't stop the walker.
   let ceiling=Infinity
+  for(const roof of cell.tiles){
+   if(roof.y>feet+1.04)continue
+   const a=x-roof.x,b=z-roof.z
+   const y=roof.sample(a*roof.xx+b*roof.xz,a*roof.zx+b*roof.zz)
+   if(y===null)continue
+   const surface=roof.y+roof.height*y
+   if(surface<=feet+step)level=max(level,surface)
+   else ceiling=min(ceiling,surface-.072)
+  }
   for(const block of cell.blocks){
    const {u,v,w,d,base,post}=block
    if(base>feet+1.04)continue
@@ -86,7 +132,22 @@ export function walkable(surfaces,districts,shapes,slope,tide){
  return ground
 }
 
-export function walker(ground,camera=new PerspectiveCamera()){
+// Leave room around the bodies, including a cat asleep at street level.
+// A cat may move next to the walker between frames. Always allow retreat.
+export function clearsCats(residents,night,x,z,h,from){
+ for(const {root,dayOnly,sleep} of residents){
+  if(dayOnly&&night)continue
+  const q=root.position,s=root.scale
+  if(q.y>h+.78||q.y+(sleep?.41:.74)*s.y<h||abs(x-q.x)>1||abs(z-q.z)>1)continue
+  const r=radius+(sleep?.31:.235)*s.x
+  const dist=(x-q.x)**2+(z-q.z)**2
+  if(dist>=r*r)continue
+  if(dist<(from.x-q.x)**2+(from.z-q.z)**2-1e-9||h<from.feet&&h>q.y)return false
+ }
+ return true
+}
+
+export function walker(ground,camera=new PerspectiveCamera(),clear){
  const keys=new Set(),view=new Vector3()
  // Read the rendered camera after each turn, including turns made by
  // OrbitControls before the first keypress. At the pole use screen right
@@ -148,8 +209,10 @@ export function walker(ground,camera=new PerspectiveCamera()){
   // Don't descend through a thin floor or climb through a low ceiling.
   const floor=ground(x,z,max(feet,p.feet),p.flying)
   if(floor===null)return false
+  const h=p.flying?max(floor,feet):floor
+  if(clear&&!clear(x,z,h,p))return false
   p.x=x;p.z=z
-  p.feet=p.flying?max(floor,feet):floor
+  p.feet=h
   p.clearance=p.feet-floor
   return true
  }

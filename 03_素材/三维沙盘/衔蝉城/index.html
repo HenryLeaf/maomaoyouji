@@ -125,7 +125,7 @@ kbd{font:600 12px system-ui;letter-spacing:.08em;color:var(--gold)}
 @media(max-width:385px){#travel kbd{display:none}#travel button{padding:0 6px}}
 @media(max-width:330px){#roam{padding:0 4px!important}}
 
-#arrive{color:var(--gold);font-weight:600}
+#arrive,#home{color:var(--gold);font-weight:600}
 .paw{fill:currentColor;stroke:none;width:17px;height:17px}
 #outlet{bottom:calc(var(--margin) + 62px);left:50%;transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,1fr);border-radius:19px;padding:9px;z-index:5;gap:3px;max-height:55vh;overflow:auto}
 #outlet button{height:38px;gap:5px}
@@ -185,6 +185,11 @@ kbd{font:600 12px system-ui;letter-spacing:.08em;color:var(--gold)}
 @media(max-width:360px){
  .roaming #near button{padding:0 5px;font-size:11px}
 }
+#again{grid-column:2/-1;color:var(--gold)}
+@media(max-width:374px){nav #back,nav #next{display:none}}
+#listen svg{width:16px}
+#listen.on #quiet,#listen:not(.on) #loud{display:none}
+@media(max-width:430px){#hours button{padding:0 6px}}
 </style>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
  <symbol id="paw" viewBox="0 0 24 24"><ellipse cx="4" cy="10" rx="2.4" ry="3.3" transform="rotate(-24 4 10)"/><ellipse cx="9" cy="5.5" rx="2.3" ry="3.5"/><ellipse cx="15" cy="5.5" rx="2.3" ry="3.5"/><ellipse cx="20" cy="10" rx="2.4" ry="3.3" transform="rotate(24 20 10)"/><path d="M5 18Q12 4 19 18C21 25 15 21 12 21S3 25 5 18Z"/></symbol>
@@ -237,6 +242,7 @@ kbd{font:600 12px system-ui;letter-spacing:.08em;color:var(--gold)}
  <nav class="glass" aria-label="游城">
   <button id="map">全城</button><button id="top">俯瞰</button><hr>
   <button id="arrive"><svg class="paw"><use href="#paw"/></svg>入城闲逛</button>
+  <button id="home">跟小橘回家</button>
   <button id="outings" aria-expanded="false" aria-controls="outlet">顺路去</button>
   <hr><button id="back" aria-label="上一景">‹</button><button id="menu" aria-controls="panel">风物录</button><button id="next" aria-label="下一景">›</button>
  </nav>
@@ -253,10 +259,16 @@ kbd{font:600 12px system-ui;letter-spacing:.08em;color:var(--gold)}
   <button data-start="2">爬老树</button>
   <button data-start="3">水边独坐</button>
   <button data-view="23">廊下开市</button>
+  <button data-start="4">半坡下门</button>
+  <button data-start="5"><svg><use href="#window"/></svg>推木窗</button>
+  <button data-start="6">进香盏肆</button>
+  <button data-start="7">修南窗</button>
+  <button id="again">跟小橘回家</button>
  </div>
  <div class="glass" id="hours" aria-label="时辰">
   <button>清晨</button><button>日中</button><button>薄暮</button><button>灯夜</button>
   <button id="flow" aria-pressed="false">随时间</button>
+  <button id="listen" aria-pressed="false" aria-label="听城里的声音" title="听城里的声音"><svg viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5Z"/><path id="quiet" d="m16 9 6 6m0-6-6 6"/><path id="loud" d="M15 8q4 4 0 8m3-11q7 7 0 14"/></svg></button>
  </div>
  <div id="near" hidden class="glass">
   <button id="down" hidden></button><button id="hop" class="primary" hidden></button>

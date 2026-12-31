@@ -8,6 +8,7 @@ export function neighbours(residents,paths){
   [sleeper,[[60,583,treeLevel,-.4],[60,583,treeLevel,-.4],[62.16,582.84,treeLevel,.58],[64.9,586.9,treeLevel,1.7]]],
   [old,[[-36.59,23,4,-1.3],[-36.59,23,4,-1.3],[-34.26,23.52,4,-.2],[-34.26,23.52,4,.49]]]
  ]
+ let home=false
  function settle(hour,wet){
   for(const [cat,stops] of positions){
    const [x,y,h,angle]=stops[hour]
@@ -18,6 +19,7 @@ export function neighbours(residents,paths){
    sleeper.root.position.set(63.53,treeLevel,-584.29)
    old.root.position.set(-35.57,4,-22.21)
   }
+  if(home)return
   if(hour===3)young.root.position.set(-18.57,10,-32.15)
   else young.root.position.set(-9.02,4,-20.45)
   young.root.rotation.y=hour===3?1.84:1.45
@@ -49,7 +51,7 @@ export function neighbours(residents,paths){
   let alive=false
   // Twice each trip the kitten waits by the tables. Feet advance by the
   // distance travelled, with the opposite paw in the air on each side.
-  if(hour!==3){
+  if(!home&&hour!==3){
    // On arrival from the quay the kitten is at this end of the stalls.
    // It pauses to look, then goes on along the tables.
    const phase=(arrival===undefined?seconds:16+Math.max(0,seconds-arrival))%40
@@ -60,9 +62,9 @@ export function neighbours(residents,paths){
    young.root.rotation.y=sign*Math.PI/2+Math.PI*Math.max(0,Math.min(1,(t-19)*1.25))
    young.stride(dist,t<16?1:0)
    young.head.rotation.y=t>16?-.57*sign*Math.sin(Math.PI*(t-16)/4):.08*Math.sin(dist)
-  }else young.head.rotation.y=.14*Math.sin(seconds)
+  }else if(!home)young.head.rotation.y=.14*Math.sin(seconds)
   if(close(young)){
-   young.head.rotation.x=0
+   if(!home)young.head.rotation.x=0
    notice(young,camera,seconds)
    alive=true
   }
@@ -81,5 +83,5 @@ export function neighbours(residents,paths){
   }
   return alive
  }
- return {settle,watch}
+ return {settle,watch,young,atHome(value){home=value}}
 }

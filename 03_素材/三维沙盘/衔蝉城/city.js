@@ -1,8 +1,12 @@
+import {teaWindow} from './repair.js'
+import {foley} from './foley.js'
+import {homeward} from './homeward.js'
+import {buildHouse,indoors,inTea,windowX,tea} from './rooms.js'
 import {softwareRenderer} from './software.js'
 import {neighbours} from './day.js'
 import {quarters} from './neighbourhood.js'
 import {ways,buildLedges,jumpArc,nearestStep} from './catways.js'
-import {walkable,walker} from './roam.js'
+import {walkable,walker,clearsCats} from './roam.js'
 import {promenade} from './promenade.js'
 import {still} from './still.js'
 import {resident} from './residents.js'
@@ -138,6 +142,7 @@ function bough(a,b,r,c){
  if(!groups.has('bough'))groups.set('bough',[])
  groups.get('bough').push([dummy.matrix.clone(),new T.Color(c)])
 }
+const sound=foley($("#listen"))
 const kit={put,box,beam,post,ring,lamp,ball,bough}
 const district=quarters(kit)
 function tree(x,y,h,r){
@@ -890,6 +895,7 @@ function cat(x,y,h,coat,cloth,pose,size,yaw,turn=0,tail=1,moving=false,role){
 }
 const paths=ways(hillside(63,588)+.895)
 district.lanes()
+const shutters=buildHouse(scene,kit,district)
 buildLedges(kit,paths[0],0)
 const market={point,box,post,beam,ring,lamp,ball,cat}
 const stalls=['tabby','snow','tux','marmalade','calico','seal','ginger','smoke']
@@ -2002,12 +2008,12 @@ let stairSurface
   const sill=z+.64
   for(let j=0;j<20;j++){
    // Leave an opening above the east stair.
-   const cut=j>=7&&j<=11
-   box(b-(cut?.47:0),v-2.85+.30*j,z-.083,cut?5.05:5.99,.164,.297,j%3?oak:0x804c38)
+   const cut=j>=8&&j<=12
+   box(b-(cut?.54:0),v-2.85+.30*j,z-.083,cut?4.91:5.99,.164,.297,j%3?oak:0x804c38)
   }
   for(let j=0;j<15;j++){
    const t=(j+.5)/15
-   box(b+2.48,v+2.4-3.3*t,z-3.04+3.04*(j+1)/15-.102,.77,.204,.22,j%2?oak:rim)
+   box(b+2.34,v+2.4-3.01*t,z-3.04+3.04*(j+1)/15-.102,.77,.204,.202,j%2?oak:rim)
   }
   box(b,v+2.71,z+1.61,5.5,3.22,.16,oak)
   for(const s of [-1,1]){
@@ -2097,8 +2103,8 @@ let stairSurface
   for(const s of [-1,1])box(u,q+s*.421,h+1.98,.053,1.28,.024,cream)
   for(let j=0;j<6;j++)box(u,q,h+1.72+j*.045,.054,.047,.25+.057*j,cream)
   for(const s of [-1,1])for(let j=0;j<5;j++)box(u,q+s*.097+.04*sin(j),h+2.06+j*.049,.057,.061,.046,cream)
-  table(b,v-1.61,h+.07,4.94,.88,.58)
-  for(let j=-2;j<=2;j++)cup(b+j*.84,v-1.61,h+.65)
+  table(b-.365,v-1.96,h+.07,4.21,.77,.58)
+  for(let j=-2;j<=2;j++)cup(b-.365+j*.78,v-1.96,h+.65)
   table(b-.92,v+1.65,h+.07,1.78,.83,.31)
   cup(b-1.32,v+1.65,h+.38)
   cup(b-.53,v+1.65,h+.38)
@@ -2310,6 +2316,7 @@ function growSlope(field,wild){
 growSlope(bare,true)
 growSlope(settled,false)
 
+const repair=teaWindow(scene,kit)
 straight=false
 const daily=neighbours(residents,paths)
 const spark=[]
@@ -2439,6 +2446,7 @@ for(let [x,y,h,w,d] of [[0,286,99,690,44],[-164,174,66,320,35],[151,135,54,251,3
 }
 // Project cloud light onto the same world coordinates for stone, trees and roofs.
 function sunlight(shader){
+ shader.uniforms.sash={get value(){return shutters.state.fraction}}
  shader.uniforms.slant=slant;shader.uniforms.dusk=dusk;shader.uniforms.fallRange=fallRange;shader.uniforms.weather=weather
  shader.vertexShader='varying vec3 facade;varying vec3 wp;\n'+shader.vertexShader.replace('#include <project_vertex>',`
  vec4 loc=vec4(transformed,1.);
@@ -2456,7 +2464,7 @@ function sunlight(shader){
  #endif
  wp=(modelMatrix*loc).xyz;
  #include <project_vertex>`)
- shader.fragmentShader='varying vec3 facade;varying vec3 wp;uniform float dusk,fallRange,weather,slant;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+ shader.fragmentShader='varying vec3 facade;varying vec3 wp;uniform float dusk,fallRange,weather,slant,sash;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
  float u=wp.x+.556*wp.y+wp.z*.10;
  float field=.04+cos(u*.042-1.92)+.44*cos((wp.z-.64*wp.y)*.079)+.24*sin(u*.113);
  float openGround=length((wp.xz+vec2(0.,72.))*vec2(.00225,.0032));
@@ -2551,6 +2559,25 @@ function sunlight(shader){
  vec3 h=normalize(normalize(vec3(-155.,250.,160.))+viewDir);
  float sheen=pow(clamp(dot(n,h),0.,1.),34.);
  outgoingLight+=weather*(1.-dusk)*(1.-storm)*vec3(.81,.89,1.)*(.06+.99*ray*sheen);
+ #endif
+ #ifdef USE_COLOR
+ // Warm light reflected off wood in the stairwell. The two leaves
+ // project separate moving patches on the woven mat under the window.
+ vec3 room=wp-vec3(-21.52,8.2,-28.15);
+ if(all(lessThan(abs(room),vec3(4.37,4.31,2.91)))){
+  vec3 bulb=wp.y<6.7?vec3(-21.57,5.98,-28.63):wp.y<9.88?vec3(-18.31,8.22,-29.5):vec3(-24.88,11.73,-28.89);
+  float nearLamp=1.-smoothstep(.2,4.,distance(wp,bulb));
+  outgoingLight+=vColor.rgb*vec3(1.,.67,.38)*(.24+.49*nearLamp)*(.93+grain*.14);
+  vec2 uv=vec2(wp.x+23.06+slant*(wp.z+25.78)*.41,wp.y-10.3-(wp.z+25.78)*(.66-.25*abs(slant)));
+  float leaf=abs(uv.x)-1.67*sash;
+  vec2 bars=abs(fract(vec2((leaf-.913)/.15,(uv.y-.88)/.27))-.5);
+  float light=mix(1.,.09+.67*smoothstep(.05,.185,min(bars.x,bars.y)),smoothstep(-.045,.045,leaf));
+  light*=smoothstep(.26,.35,-wp.z-25.78)*(1.-smoothstep(1.64,1.9,abs(uv.x)))*(1.-smoothstep(.76,1.,abs(uv.y-.88)));
+  outgoingLight+=vColor.rgb*light*mix(vec3(1.5,1.03,.47),vec3(.17,.37,.65),dusk)*(1.-.65*weather);
+ }
+ if(all(lessThan(abs(wp-vec3(259.05,33.7,-130.82)),vec3(3.08,3.17,3.09)))){
+  outgoingLight+=vColor.rgb*vec3(.34,.23,.13)*(1.-.47*dusk);
+ }
  #endif
  float falloff=smoothstep(fallRange,fallRange+550.,distance(cameraPosition,wp));
  outgoingLight=mix(outgoingLight,mix(vec3(.68,.8,.84),vec3(.023,.061,.133),dusk),falloff);
@@ -2663,16 +2690,32 @@ function routeEye(){
  if(night)nearestLamp()
 }
 function nearestLamp(){
+ const {x,y,z}=cam.position
+ if(indoors(x,-z,y)){
+  // Bounce from the lanterns at the landing and the upper doorway.
+  glow.color.set(0xffd59b)
+  if(y<9.92&&x>-20.54){
+   glow.position.set(-18.73,y+1.22,-27.74)
+   glow.intensity=4.55
+  }else{
+   glow.position.set(-22.65,y<9.92?6.19:11.62,-28.59)
+   glow.intensity=night?4.74:5.81
+  }
+  return
+ }
+ glow.color.set(0xffa053)
  let closest=12*12
  for(let i=0;i<spark.length;i+=3){
   const r=(spark[i]-cam.position.x)**2+(spark[i+1]-cam.position.y)**2+(spark[i+2]-cam.position.z)**2
   if(r<closest){closest=r;glow.position.fromArray(spark,i)}
  }
- glow.intensity=night&&closest<144?6:0
+ const room=inTea(x,-z,y)
+ glow.intensity=night&&closest<144?6:room&&closest<25?hour===2?4.2:1.95:0
 }
 // Keep manual travel separate from both the orbit camera and guided walk.
 const freeView=-3
 let returnView=54,walkingKeys=false,ground
+let trip
 let airborne,adjacent,localPlay,breath,paceTimer,hour=3,flowing=false,marketArrival
 const pad=$('#pad'),near=$('#near'),outlet=$('#outlet')
 function outings(open){
@@ -2696,11 +2739,26 @@ function nearby(){
  const next=adjacent?.path[adjacent.index+1],back=adjacent?.path[adjacent.index-1]
  option('#down',back&&'Q · 回到'+back[3])
  option('#hop',next&&'空格 · 跳到'+next[3])
+ if(trip?.following){
+  adjacent=null
+  option('#down',null);option('#hop',null)
+  localPlay='follow'
+  option('#join',reducedMotion.matches?'E · 跟上小橘':trip.paused?'E · 继续跟随':'E · 停下来')
+  near.hidden=false
+  return
+ }
  if(!adjacent){
+  if(at(windowX,26.64,10,2.51)&&feet>=9.95&&-z>=25.96&&indoors(x,-z,feet))localPlay='window'
+  if(inTea(x,-z,feet)&&feet>33.52&&at(tea.x-.88,129.56,33.93,2.93))localPlay='repair'
   if(at(8,88,27,4))localPlay=8
   if(at(-12,110,37,5.3))localPlay=10
  }
- option('#join',localPlay===8?(goal?'送下来':'吊上桌'):localPlay===10?(windTime?'风来了…':'等一阵风'):null)
+ if(localPlay==='repair'){
+  option('#join','E · '+repair.label)
+  near.hidden=false
+  return
+ }
+ option('#join',localPlay==='window'?(shutters.state.open?'E · 合上木窗':'E · 推开木窗'):localPlay===8?(goal?'送下来':'吊上桌'):localPlay===10?(windTime?'风来了…':'等一阵风'):null)
  near.hidden=!adjacent&&localPlay===null
 }
 function jump(direction){
@@ -2742,17 +2800,25 @@ $('#hop').onclick=()=>jump(1)
 $('#down').onclick=()=>jump(-1)
 $('#join').onclick=()=>{if(localPlay!==null){act();nearby()}}
 function startLane(number){
- const path=paths[number]
- const [x,y,h]=path?.[0]??[-16.39,-139.92,-5.312]
+ const [x,y,h,yaw,pitch]=[
+  [...paths[0][0].slice(0,3),-1.24,.091],
+  [...paths[1][0].slice(0,3),.94,.52],
+  [...paths[2][0].slice(0,3),-.66,.12],
+  [-16.39,-139.92,-5.312,-1.97,-.053],
+  [-19.50,23.58,4,-.095,.13],
+  [-22.27,28.732,10,-2.91,.016],
+  [tea.x+.28,tea.north+3.47,tea.floor,2.87,.008],
+  [tea.x-.95,tea.north-.15,tea.floor+3.44,cam.aspect<1?2.937:3.11,.005]
+ ][number]
  const saved=current===freeView?returnView:current
  if(number===0)marketArrival=performance.now()/1000
- look([2,37,28,49][number],true)
+ look([2,37,28,49,2,2,40,46][number],true)
  returnView=saved
  Object.assign(free.p,{x,z:-y,feet:h,flying:false,clearance:0})
- free.turn([-1.24,.94,-.66,-1.97][number],[.091,.52,.12,-.053][number])
- cam.fov=cam.aspect<1?92:number===1?85:72
+ free.turn(yaw,pitch)
+ cam.fov=cam.aspect<1?92:number===1?85:number===7?58:72
  cam.updateProjectionMatrix()
- enterFree(21)
+ enterFree(number>=4?8:21)
 }
 $('#arrive').onclick=()=>{
  if(!flowing){rain(false);time(false,0)}
@@ -2761,10 +2827,32 @@ $('#arrive').onclick=()=>{
 for(const b of document.querySelectorAll('[data-start]'))b.onclick=()=>startLane(+b.dataset.start)
 
 const slopeFloor=(x,y)=>insideSlope(x,y)?sampleSlope(x,y,settled):-Infinity
-const free=walker((x,z,h,air)=>{
+function streetFloor(x,z,h,air){
  ground??=walkable([land,stonesRoad,stairSurface],districts,shapes,slopeFloor,tide)
  return ground(x,z,h,air)
-},cam)
+}
+const free=walker(streetFloor,cam,(x,z,h,from)=>
+ shutters.clear(x,z,h)&&clearsCats(residents,night,x,z,h,from))
+$('#home').onclick=$('#again').onclick=()=>{
+ if(!flowing)time(false,0)
+ shutters.state.open=false
+ shutters.advance(0,hour,weather.value,true)
+ renderer.shadowMap.needsUpdate=true
+ startLane(4)
+ trip=homeward(streetFloor,daily.young,free,()=>cam.aspect)
+ if(!trip)return
+ daily.atHome(true)
+ sound('cart')
+ cam.position.y=trip.frame(false)
+ freeEye();draw()
+}
+function takeOver(){
+ if(!trip?.following)return
+ trip.following=false
+ trip.paused=false
+ if(reducedMotion.matches)trip.frame(false)
+ nearby()
+}
 const surveying=()=>current===freeView&&free.p.clearance>12
 const eastLanding=()=>returnView>=37&&returnView<=48
 function stopKeys(){
@@ -2783,7 +2871,7 @@ function freeEye(){
  $('#foot').hidden=high||overWater
  if(high)return
  if(cam.position.distanceToSquared(sun.target.position)>14*14)lightField(cam.position,32)
- if(night)nearestLamp()
+ nearestLamp()
 }
 function travelMode(){
  const flying=free.p.flying
@@ -2794,6 +2882,7 @@ function travelMode(){
  draw()
 }
 $('#foot').onclick=()=>{
+ takeOver()
  const {x,z,feet,clearance,flying}=free.p
  if(flying){
   if(!free.place(x,z,feet-clearance))return
@@ -2831,18 +2920,27 @@ function enterFree(radius){
 }
 function advanceFree(dt){
  if(airborne)return leap(dt)
+ if(trip&&!trip.finished&&!trip.paused&&!reducedMotion.matches){
+  const paw=Math.floor(trip.t/13)
+  const y=trip.advance(dt)
+  if(Math.floor(trip.t/13)!==paw)sound('paw')
+  if(y!==undefined){cam.position.y=y;freeEye();return true}
+ }
  const moving=free.advance(dt)
  const goal=free.p.feet+.64
  const offset=goal-cam.position.y
  cam.position.y=free.p.flying||abs(offset)<.002?goal:mix(cam.position.y,goal,1-Math.exp(-dt*24))
  freeEye()
- return moving||cam.position.y!==goal
+ return moving||cam.position.y!==goal||!!(trip&&!trip.finished&&!trip.paused&&!reducedMotion.matches)
 }
 function leaveFree(){look(returnView,true)}
 $('#roam').onclick=()=>current===freeView?leaveFree():beginFree()
 $('#cross').onclick=()=>beginFree(true)
 $('#return').onclick=leaveFree
-function pauseTravel(){releaseStick();stopKeys()}
+function pauseTravel(){
+ if(trip?.following){trip.paused=true;trip.frame(false);nearby()}
+ releaseStick();stopKeys()
+}
 window.addEventListener('blur',pauseTravel)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseTravel();else draw()})
 const moveKeys=['KeyW','KeyA','KeyS','KeyD']
@@ -2868,6 +2966,7 @@ function handleTravel(e){
   beginFree()
   if(current!==freeView)return false
  }
+ if(!shift)takeOver()
  if(e.shiftKey&&!shift&&!free.keys.has('ShiftRight'))free.keys.add('ShiftLeft')
  free.keys.add(code)
  if(!shift&&!walkingKeys){
@@ -2896,7 +2995,7 @@ function releaseStick(){
  pad.firstElementChild.style.transform=''
  stopKeys()
 }
-pad.onpointerdown=e=>{stick=e.pointerId;pad.setPointerCapture(stick);pad.onpointermove(e)}
+pad.onpointerdown=e=>{takeOver();stick=e.pointerId;pad.setPointerCapture(stick);pad.onpointermove(e)}
 pad.onpointermove=e=>{
  if(e.pointerId!==stick||airborne)return
  const b=pad.getBoundingClientRect()
@@ -2951,6 +3050,28 @@ function describe(){
  }
 }
 function act(){
+ if(localPlay==='follow'){
+  if(reducedMotion.matches){
+   cam.position.y=trip.advance(0,true)
+   freeEye()
+  }else{
+   trip.paused=!trip.paused
+   if(trip.paused)trip.frame(false)
+  }
+  previous=0;draw()
+  return
+ }
+ if(localPlay==='repair'){
+  repair.start(sound,reducedMotion.matches)
+  previous=0;draw()
+  return
+ }
+ if(localPlay==='window'){
+  sound(shutters.state.open?'close':'slide')
+  shutters.state.open=!shutters.state.open
+  draw()
+  return
+ }
  if(current===8||localPlay===8){
   goal=1-goal
   if(reducedMotion.matches){lift=goal;winch.set(goal)}
@@ -2967,6 +3088,7 @@ function act(){
 }
 action.onclick=act
 function activities(i){
+ if(trip){trip=null;daily.atHome(false);daily.settle(hour,weather.value)}
  document.body.classList.toggle('roaming',i===freeView)
  outings(false)
  airborne=adjacent=localPlay=null
@@ -2996,7 +3118,11 @@ function activities(i){
 function animate(now){
  const dt=previous?min(stroll.running?.45:.22,(now-previous)/1000):0
  previous=now
- const moving=current===freeView&&advanceFree(max(0,min(.14,dt)))
+ const mending=repair.advance(max(0,dt),reducedMotion.matches)
+ const opening=shutters.advance(max(0,dt),hour,weather.value,reducedMotion.matches)
+ if(opening||mending){renderer.shadowMap.needsUpdate=true;dirty=true}
+ if(trip?.finished)trip.watchWindow(shutters.state.fraction)
+ const moving=current===freeView&&advanceFree(max(0,min(.14,dt)))||opening||mending
  if(stroll.running){
   const s=stroll
   const speed=s.fast?5.9:1.72
@@ -3024,7 +3150,7 @@ function draw(change=true){
  if(frame)return
  frame=requestAnimationFrame(now=>{
   frame=0
-  const travelling=!!airborne||walkingKeys||stroll.running
+  const travelling=!!airborne||trip?.following&&!trip.paused&&!reducedMotion.matches||walkingKeys||stroll.running
   const again=animate(now)
   dirty||=travelling||current===freeView&&again
   clearTimeout(breath)
@@ -3041,22 +3167,25 @@ function draw(change=true){
   }
   dirty=false
   const fullRatio=min(devicePixelRatio,1.6)
-  const moving=walkingKeys||!!airborne||stroll.running||dragging&&current!==8&&!isFlag()
+  const moving=travelling||dragging&&current!==8&&!isFlag()
   const ratio=moving?min(fullRatio,Math.sqrt(650000/(innerWidth*innerHeight))):fullRatio
   if(!software&&renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio)
   const distance=cam.position.distanceTo(control.target)
   // Omit the river for inland views facing away from the bank.
   const courtyard=[2,3,4,5,6,7,8,9,10,12,13,14,16,52,53].includes(current)&&distance<14
   land.visible=stonesRoad.visible=!courtyard
-  const manual=current===freeView&&!surveying(),river=manual&&cam.position.z>98
+  const manual=current===freeView&&!surveying()
+  repair.group.visible=manual&&inTea(free.p.x,-free.p.z,free.p.feet)&&free.p.feet>33.4
+  const windowView=manual&&indoors(free.p.x,-free.p.z,free.p.feet)&&free.p.feet>9.94&&control.target.z>cam.position.z
+  const river=manual&&(cam.position.z>98||windowView)
   water.visible=(!manual||river)&&!courtyard&&!stroll.active&&(control.target.z>cam.position.z||cam.position.y>150||cam.position.z> -310)
   const street=stroll.active||manual&&cam.position.z<=210&&free.p.feet-free.p.clearance>=tide+.08
   const closeView=current!==freeView&&distance<13&&current!==26&&current!==30&&current<37
   const sceneView=surveying()?returnView:current
   const overview=sceneView===-2&&cam.position.y>170
-  const range=street?(stroll.running||walkingKeys?68:130):closeView?133:overview?2000:1140
+  const range=windowView?445:street?(stroll.running||walkingKeys?68:130):closeView?133:overview?2000:1140
   haloRange.value=manual?range:2400
-  const nearFog=street?.95:current>=0&&current!==26&&current!==30&&current<37?Math.max(0,Math.min(1,(24-distance)/11)):0
+  const nearFog=windowView?.18:street?.95:current>=0&&current!==26&&current!==30&&current<37?Math.max(0,Math.min(1,(24-distance)/11)):0
   water.material.uniforms.plan.value=overview?1:0
   scene.fog.density=overview?.00026:T.MathUtils.lerp(night?.00108:.00078,.019,nearFog)
   fallRange.value=overview?1700:sceneView===22?970:790
@@ -3090,6 +3219,7 @@ function time(dark,phase=dark?3:1){
   b.setAttribute('aria-pressed',String(hour===i))
  })
  daily.settle(hour,weather.value)
+ shutters.pose(hour,weather.value)
  sun.position.copy(sun.target.position).add(new V(...sunlightVectors[hour]))
  slant.value=phase===0?-1:phase===2?1:0
  night=dark;halos.visible=dark&&(surveying()?returnView:current)!==44
@@ -3204,6 +3334,7 @@ function resize(){
 function rain(show){
  weather.value=show?1:0
  daily.settle(hour,show)
+ shutters.pose(hour,show)
  renderer.shadowMap.needsUpdate=true
  shower.visible=show
  $('#rain').classList.toggle('on',show)
@@ -3280,6 +3411,7 @@ screenCanvas.addEventListener('pointermove',e=>{
  startTap.lastX=e.clientX;startTap.lastY=e.clientY
  if(current===freeView){
   if(airborne)return
+  takeOver()
   free.turn(free.p.yaw+u*4/innerWidth,free.p.pitch-v*2/innerHeight)
   freeEye();draw();return
  }
