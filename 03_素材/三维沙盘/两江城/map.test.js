@@ -1,9 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Matrix4, Vector3} from 'three'
+import {Matrix4, Vector3, PerspectiveCamera} from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {createMover} from './navigation.js'
 import {coast,islands,radius,west,east,mid,section,settlement,terrainPoint,resolution,grade,bankPoint} from './basin.js'
 import {views, waters, crossing, bed, pools,dockEast,dockWest} from './map.js'
-import {scene, finish, feast, summer, winter} from './model.js'
+import {scene, world, finish, feast, summer, winter} from './model.js'
 import {buildLand,parcels} from './land.js'
 import {buildFleet, moveFleet} from './fleet.js'
 import {setLight} from './atmosphere.js'
@@ -143,4 +145,67 @@ test('各水位有八种花色和完整披挂，那一户独住；冬夜才聚�
     for(const t of [0,.25,.75,1])residents(w,0,t)
     console.log(waters[w].name,'白天',day.places.length,'灯夜',night.places.length)
   }
+})
+
+function walking(title){
+  const {eye,aim}=views.find(view=>view.title===title)
+  const camera=new PerspectiveCamera()
+  const controls=new OrbitControls(camera)
+  controls.maxTargetRadius=3800
+  camera.position.fromArray(eye)
+  controls.target.fromArray(aim)
+  controls.update()
+  const move=createMover(camera,controls,world)
+  return {eye:camera.position,aim:controls.target,move,controls}
+}
+
+test('WASD 与镜头同向，直行和斜行等速，帧率不改变步速',()=>{
+  for(const title of ['江心群岛','两江合流','街岛']){
+    const {eye,aim,move}=walking(title)
+    const origin=eye.clone(),sight=aim.clone().sub(eye)
+    const forward=sight.clone().setY(0).normalize()
+    move(1,0,false,.1,0)
+    const stride=eye.distanceTo(origin)
+    assert.ok(stride>0)
+    assert.ok(eye.distanceTo(origin.clone().addScaledVector(forward,stride))<1e-8)
+    for(let i=0;i<6;i++)move(-1,0,false,1/60,0)
+    assert.ok(eye.distanceTo(origin)<1e-8)
+    move(1,1,false,.1,0)
+    assert.ok(Math.abs(eye.distanceTo(origin)-stride)<1e-8)
+    move(-1,-1,false,.1,0)
+    move(0,1,true,.1,0)
+    const right=forward.cross(new Vector3(0,1,0))
+    assert.ok(eye.distanceTo(origin.clone().addScaledVector(right,stride*3))<1e-8)
+    move(0,-1,true,5,0)
+    assert.ok(eye.distanceTo(origin)<1e-8)
+    assert.ok(aim.clone().sub(eye).distanceTo(sight)<1e-8)
+  }
+})
+
+test('街岛可以一路直走到街尾，横移遇墙停步，还能退出来',()=>{
+  const {eye,move}=walking('街岛')
+  const start=eye.clone()
+  for(let i=0;i<10;i++)move(0,1,true,.1,0)
+  const edge=eye.z
+  assert.ok(edge>835.5&&edge<836.9)
+  move(0,1,true,.1,0)
+  assert.ok(Math.abs(eye.z-edge)<1e-8)
+  move(0,-1,true,.1,0)
+  assert.ok(eye.z<edge-.6)
+  const walk=walking('街岛')
+  for(let i=0;i<400;i++)walk.move(1,0,true,.1,0)
+  assert.ok(Math.abs(walk.eye.x-start.x-288)<1e-7)
+  assert.ok(Math.abs(walk.eye.z-start.z)<1e-8)
+  assert.ok(Math.abs(walk.eye.y-start.y)<1e-8)
+})
+
+test('转过身再前进，沿新朝向移动，低处不会没入岛面',()=>{
+  const {eye,aim,move,controls}=walking('街岛')
+  eye.y=2
+  aim.copy(eye).add(new Vector3(0,0,4))
+  controls.update()
+  const z=eye.z
+  move(1,0,false,.1,0)
+  assert.ok(eye.z>z+.2&&eye.y>4.11)
+  assert.ok(Math.abs(aim.y-eye.y)<1e-8)
 })

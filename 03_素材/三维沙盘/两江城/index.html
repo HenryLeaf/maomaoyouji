@@ -26,6 +26,12 @@ header{left:var(--edge);top:27px;display:flex;align-items:center;gap:15px;text-s
 header svg{height:60px;width:50px;filter:drop-shadow(0 3px 5px #142c3036)}
 h1{font-size:39px;line-height:1.18;font-weight:700;letter-spacing:.17em}
 header small{display:block;margin-top:6px;font-weight:500;font-size:12px;letter-spacing:.28em}
+#keys{display:none}
+@media(min-width:971px) and (min-height:600px) and (pointer:fine){
+ #keys{position:absolute;top:calc(100% + 14px);display:flex;align-items:center;gap:3px;font-size:12px;white-space:nowrap}
+ #keys kbd{padding:1px 4px;min-width:19px;text-align:center;font:500 12px/17px system-ui;border-radius:5px;background:#1133398a;border:1px solid #fff9ea99}
+ #keys span{margin:0 8px 0 3px}
+}
 nav,footer,#dock,#tools,.pills,.row{display:flex;align-items:center;gap:10px}
 nav,footer,#tools{right:var(--edge)}
 nav{top:30px}
@@ -133,6 +139,7 @@ input{accent-color:var(--cinnabar);width:180px;cursor:pointer}
  <path d="M10 32 Q7 26 11 20 L11 10 20 16 Q25 14 30 16 L39 10 39 20 Q43 27 39 32 M17 25 Q19 28 21 25 M29 25 Q31 28 33 25 M24 30h2 M9 39 Q17 33 25 39 T41 39 M10 46 Q17 40 25 46 T40 46" stroke="#fff3d6" stroke-width="2.35"/>
 </svg>
 <div><h1>两江城</h1><small>猫猫游记 · 合水州</small></div>
+<div id="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>移动</span><kbd>Shift</kbd><span>加速</span></div>
 </header>
 <nav aria-label="光照与标注">
 <div id="lights" class="paper pills">
@@ -165,7 +172,7 @@ input{accent-color:var(--cinnabar);width:180px;cursor:pointer}
 </div></footer>
 <aside id="book" hidden><div class="row"><h3>风物录</h3><button class="icon" id="close" title="收起" data-icon="close"></button></div>
 <div id="places"></div>
-<p>拖动旋转 · 滚轮或双指缩放 · 右键或双指平移<br>左右键换景 · H 净览 · 轻点画面恢复</p></aside>
+<p>W S 前进后退 · A D 左右平移 · Shift 加速<br>近景移动后拖动转向 · 复位恢复环绕<br>滚轮或双指缩放 · 右键或双指平移<br>左右键换景 · H 净览 · 轻点画面恢复</p></aside>
 </div>
 <div id="loading" role="status">正在铺开两江城…</div>
 <script>/*CITY*/</script>

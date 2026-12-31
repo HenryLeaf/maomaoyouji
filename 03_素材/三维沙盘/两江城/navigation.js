@@ -1,0 +1,88 @@
+import {Matrix4,Vector3} from 'three'
+import {islands,ground,radius,east,west} from './basin.js'
+import {waters,bed,steps,dockEast,dockWest} from './map.js'
+
+// 只索引固定墙体和立柱。实例矩阵已包含宅院的旋转和码头的缩放。
+function obstacles(world){
+  const cells=new Map(),matrix=new Matrix4()
+  const cell=n=>Math.floor(n/16)
+  for(const mesh of world.children){
+    const post=mesh.name==='post'
+    if(!post&&mesh.name!=='wall')continue
+    for(let j=0;j<mesh.count;j++){
+      mesh.getMatrixAt(j,matrix)
+      const m=matrix.elements,x=m[12],y=m[13],z=m[14]
+      const w=Math.hypot(m[0],m[2]),d=Math.hypot(m[8],m[10])
+      const a=m[0]/w,b=m[2]/w,hw=w*(post?1:.5)+.18,hd=d*(post?1:.5)+.18
+      const r=Math.hypot(hw,hd)
+      const wall={x,z,hw,hd,a,b,top:y+m[5]/2,base:y-m[5]/2}
+      for(let i=cell(x-r);i<=cell(x+r);i++)for(let k=cell(z-r);k<=cell(z+r);k++){
+        const id=i+','+k
+        if(!cells.has(id))cells.set(id,[])
+        cells.get(id).push(wall)
+      }
+    }
+  }
+  return (old,x,z,y)=>{
+    const near=cells.get(cell(x)+','+cell(z))
+    if(!near)return false
+    return near.some(w=>{
+      if(y>w.top+.1||y<w.base-.3)return false
+      const inside=(dx,dz)=>Math.abs(dx*w.a+dz*w.b)<w.hw&&Math.abs(dz*w.a-dx*w.b)<w.hd
+      // 允许从鼠标环绕误入的模型中退出。
+      return inside(x-w.x,z-w.z)&&!inside(old.x-w.x,old.z-w.z)
+    })
+  }
+}
+
+function floor(x,z,water){
+  let y=waters[water].y
+  if(x>=west&&x<=east){
+    y=Math.max(y,bed(x,z))
+    if(water===1&&x>=dockWest&&x<=dockEast){
+      const [,h,v]=steps(x)
+      if(Math.abs(z-v)<1.73)y=Math.max(y,h)
+    }
+  }
+  for(let i=0;i<islands.length;i++){
+    if(radius(i,x,z)<=1)y=Math.max(y,ground(i,x,z))
+  }
+  const street=islands[4]
+  if(Math.abs(x-street.x)<=148&&Math.abs(z-street.z)<=2.9)y=4.11
+  if(Math.abs(z)<=16&&(x>=dockEast&&x<=dockEast+14||x<=dockWest&&x>=dockWest-14))y=Math.max(y,3)
+  return y+.52
+}
+
+export const closeView=controls=>controls.getDistance()<=18
+
+export function createMover(camera,controls,world){
+  const eye=camera.position,offset=new Vector3()
+  let blocked
+  function moveTo(x,z,water,close){
+    const y=eye.y>190?eye.y:Math.max(eye.y,floor(x,z,water))
+    if(close&&blocked(eye,x,z,y))return false
+    eye.set(x,y,z)
+    return true
+  }
+  return (forward,right,fast,seconds,water)=>{
+    if(!forward&&!right||seconds<=0)return
+    const close=closeView(controls)
+    if(close)blocked??=obstacles(world)
+    // 俯视时也沿屏幕上方前进。视线与相机一起平移，斜行和直行等速。
+    const yaw=controls.getAzimuthalAngle(),c=Math.cos(yaw),s=Math.sin(yaw)
+    const speed=Math.min(560,Math.max(2.4,controls.getDistance()*.42))*(fast?3:1)
+    const length=speed*Math.min(.1,seconds)
+    const n=close?Math.ceil(length/.15):1
+    const scale=length/(n*Math.hypot(forward,right))
+    const dx=(right*c-forward*s)*scale,dz=(-right*s-forward*c)*scale
+    offset.subVectors(controls.target,eye)
+    for(let i=0;i<n;i++){
+      if(moveTo(eye.x+dx,eye.z+dz,water,close))continue
+      // 斜碰墙面时沿墙滑行。
+      if(dx)moveTo(eye.x+dx,eye.z,water,close)
+      if(dz)moveTo(eye.x,eye.z+dz,water,close)
+    }
+    controls.target.copy(eye).add(offset)
+    controls.update()
+  }
+}

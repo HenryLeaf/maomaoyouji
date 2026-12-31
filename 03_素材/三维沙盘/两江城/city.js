@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
-import {scene,finish,prepareMaterials} from './model.js'
+import {scene,world,finish,prepareMaterials} from './model.js'
+import {createMover,closeView} from './navigation.js'
 import {setLight,frameLight} from './atmosphere.js'
 import {buildLand} from './land.js'
 import {buildFleet,moveFleet} from './fleet.js'
@@ -45,12 +46,25 @@ function start(){
   controls.maxTargetRadius=3800
   prepareMaterials();buildLand();buildFleet();finish()
   let index=0,water=0,light=0,changed=true,labels=true,tour=false,running=false,step=0,time=0
+  const move=createMover(camera,controls,world)
+  const keys=new Set()
+  let roaming=false,fast=false,lastMove=0,pressedAt=0,turn=null,ferryPhase=.31
+  function stop(){
+    keys.clear()
+    fast=false;turn=null
+  }
+  function advance(now){
+    if(!keys.size||now<=lastMove)return
+    move(keys.has('w')-keys.has('s'),keys.has('d')-keys.has('a'),fast,(now-lastMove)/1000,water)
+    lastMove=now
+  }
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
   const slider=$('progress').querySelector('input')
   const pins=[]
   const catViews=['等船的猫','屋顶晒台','逛船','临江低窗','街岛','荫下小睡','石窝','篝火宴']
   const number=n=>String(n).padStart(2,'0')
   function menu(open){
+    if(open)stop()
     $('book').hidden=!open
     $('list').setAttribute('aria-expanded',open)
     if(open)$('places').children[index].scrollIntoView({block:'nearest'})
@@ -63,15 +77,16 @@ function start(){
   function describe(){
     const view=views[index],w=waters[water]
     $('number').textContent=number(index+1)+' / '+views.length
-    $('area').textContent=tour?'老城 → 商埠':view.area
+    $('area').textContent=tour?'老城 → 商埠':roaming?'两江城':view.area
     let note=view.note
     if(view.seasonal)note+=w.note
     if(view.title==='石窝'&&water!==1)note=water===0?'水窝连着整条江。冬天水落，才好认出它的边。':'涨水漫过石窝，低沟已经把两岸分开了。'
     if(view.title==='篝火宴'&&!(water===1&&light===2))note='切到冬桥的灯夜，能看见岩床上的篝火宴。'
     if(view.title==='等船的猫'&&water!==0)note='平水时，猫在短埠上等船。'
     if(view.title==='逛船'&&water!==0)note='开舱会要等两江水势都稳下来。'
-    $('place').textContent=tour?w.trip:view.title
-    $('description').textContent=tour?w.note:note
+    $('place').textContent=tour?w.trip:roaming?'自由漫游':view.title
+    $('description').textContent=tour?w.note:roaming?
+      '近景拖动转向，点复位回到「'+view.title+'」。':note
     $('ride').innerHTML=tour?icon(running?'pause':'play')+(running?'停一停':step>=1?'再来一次':'继续'):icon(water===1?'paw':'boat')+w.trip
     $('exit').hidden=$('progress').hidden=!tour
     document.body.classList.toggle('moving',tour)
@@ -101,6 +116,7 @@ function start(){
     slider.value=Math.round(step*1000)
   }
   function reset(){
+    stop();roaming=false
     if(tour)return follow()
     let {eye,aim,fov}=views[index]
     if(views[index].title==='荫下小睡'){
@@ -144,7 +160,8 @@ function start(){
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.75,Math.sqrt(2400000/(w*h))))
     renderer.setSize(w,h)
     camera.aspect=w/h
-    reset()
+    if(roaming){camera.updateProjectionMatrix();changed=true}
+    else reset()
   }
   function zoom(factor){
     pause()
@@ -168,6 +185,7 @@ function start(){
       const x=(1+v.x)*innerWidth/2,y=(1-v.y)*innerHeight/2-23
       const margin=small?el.textContent.length*6+14:60
       if(x<margin||x>innerWidth-margin||y<(small?87:112)||y>innerHeight-(small?225:132))continue
+      if(!small&&x<310&&y<176)continue
       if(small&&x>innerWidth-61-margin&&y>innerHeight-424)continue
       if(used.some(([u,v])=>Math.abs(x-u)<(small?67:108)&&Math.abs(y-v)<(small?48:67)))continue
       used.push([x,y]);el.hidden=false
@@ -221,12 +239,13 @@ function start(){
   $('next').onclick=()=>jump(index+1)
   $('minus').onclick=()=>zoom(1.33)
   $('plus').onclick=()=>zoom(.75)
-  $('reset').onclick=reset
+  $('reset').onclick=()=>{reset();describe()}
   $('hide').onclick=()=>clean(true)
   $('pins').onclick=()=>{
     labels=!labels;$('pins').setAttribute('aria-pressed',labels);changed=true
   }
   $('ride').onclick=()=>{
+    stop();roaming=false
     menu(false)
     if(!tour||step>=1){
       tour=true;step=0;running=true
@@ -238,7 +257,24 @@ function start(){
     running=false;step=Number(slider.value)/1000;follow();describe()
   }
   let pointer
-  canvas.addEventListener('pointerdown',e=>{pointer=[e.clientX,e.clientY];menu(false)})
+  canvas.addEventListener('pointerdown',e=>{
+    pointer=[e.clientX,e.clientY];menu(false)
+    // 近处漫游后，左键原地转头，避免绕街对面的目标点旋转穿墙。
+    if(!roaming||!closeView(controls)||e.pointerType!=='mouse'||e.button||e.ctrlKey||e.metaKey)return
+    e.stopImmediatePropagation()
+    canvas.setPointerCapture(e.pointerId)
+    turn={id:e.pointerId,x:e.clientX,y:e.clientY}
+  },true)
+  canvas.addEventListener('pointermove',e=>{
+    if(turn?.id!==e.pointerId)return
+    const scale=Math.PI/innerHeight
+    const yaw=controls.getAzimuthalAngle()-(e.clientX-turn.x)*scale
+    const pitch=T.MathUtils.clamp(controls.getPolarAngle()-(e.clientY-turn.y)*scale,.08,controls.maxPolarAngle)
+    turn.x=e.clientX;turn.y=e.clientY
+    controls.target.setFromSphericalCoords(controls.getDistance(),pitch,yaw).negate().add(camera.position)
+    controls.update()
+  })
+  canvas.addEventListener('lostpointercapture',()=>{turn=null})
   canvas.addEventListener('pointerup',e=>{
     if(pointer&&Math.hypot(e.clientX-pointer[0],e.clientY-pointer[1])<5)clean(false)
     pointer=null
@@ -246,8 +282,32 @@ function start(){
   controls.addEventListener('change',()=>{changed=true})
   controls.addEventListener('start',pause)
   addEventListener('resize',resize)
+  const direction=e=>/^Key[WASD]$/.test(e.code)?e.code[3].toLowerCase():e.key.toLowerCase()
   addEventListener('keydown',e=>{
+    if(e.metaKey||e.ctrlKey||e.altKey){stop();return}
+    if(e.defaultPrevented||e.isComposing||e.target.isContentEditable||
+      e.target!==slider&&e.target.matches?.('input,textarea,select'))return
+    const key=direction(e)
+    if(key==='shift'){advance(performance.now());fast=true}
+    if(/^[wasd]$/.test(key)){
+      e.preventDefault()
+      if(e.repeat||keys.has(key))return
+      const now=performance.now()
+      advance(now)
+      if(tour){
+        ferryPhase=step
+        tour=running=false
+      }
+      menu(false)
+      if(!roaming){roaming=true;describe()}
+      fast=e.shiftKey
+      if(!keys.size)pressedAt=now
+      keys.add(key)
+      lastMove=now
+      return
+    }
     if(e.key==='Escape'){
+      stop()
       if(document.body.classList.contains('clean')||!$('book').hidden)clean(false)
       else if(tour)jump(index,false)
     }
@@ -257,14 +317,26 @@ function start(){
       if(e.key==='ArrowRight')jump(index+1)
     }
   })
+  addEventListener('keyup',e=>{
+    const key=direction(e)
+    if(key==='shift'){advance(performance.now());fast=false}
+    if(keys.has(key)){
+      // 极短的点按也能走出一帧，松键后不再滑行。
+      advance(Math.max(performance.now(),pressedAt+1000/60))
+      keys.delete(key)
+    }
+  })
+  addEventListener('blur',stop)
   resize();jump(0)
   // 连续慢帧时停止无人操作的水纹刷新，仍可主动过江和拖动进度。
   let prev=performance.now(),slowFrames=0
   const resting=()=>reduce||slowFrames>=4
-  document.addEventListener('visibilitychange',()=>{prev=performance.now()})
+  document.addEventListener('visibilitychange',()=>{stop();prev=performance.now()})
   function tick(now){
     requestAnimationFrame(tick)
-    if(document.hidden||(!changed&&(resting()&&!running||now-prev<(running?16:40))))return
+    if(document.hidden)return
+    advance(now)
+    if(!changed&&(resting()&&!running||now-prev<(running?16:40)))return
     if(!changed&&!running&&slowFrames<4)slowFrames=now-prev>125?slowFrames+1:0
     const dt=Math.min(.65,Math.max(0,(now-prev)/1000));prev=now
     time+=dt
@@ -273,8 +345,8 @@ function start(){
       follow()
       if(step===1)pause()
     }
-    const phase=(time/30+.31)%2
-    moveFleet(water,time,tour?step:1-Math.abs(1-phase),tour||phase<1)
+    if(!tour)ferryPhase=(ferryPhase+dt/30)%2
+    moveFleet(water,time,tour?step:1-Math.abs(1-ferryPhase),tour||ferryPhase<1)
     if(camera.position.y<waters[water].y+.19){
       camera.position.y=waters[water].y+.19
       camera.lookAt(controls.target)
