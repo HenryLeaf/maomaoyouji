@@ -40,6 +40,53 @@ export function settle(k,plan){
    const lip=hero?.78:.55
    if(!config.flat)roof(w+.96,d+2*lip,wall-pitch*lip,rise+pitch*lip,.19+r()*.19,hero)
    if((!hero&&r()<.69||hero)&&!config.flat)stack(w*-.26,wall-.36,-d*.17,rise+.7+r()*1.13)
+   // Weathering depends on the exposure of the eave. Keep household
+   // choices independent of the parcel generator's random sequence.
+   if(!config.flat&&!hero){
+    const lean=sin(x*9.21+z*3.8)
+    const back=lean>0?1:-1,lipHeight=wall-pitch*lip
+    if(w>5.7&&rise>1.41&&lean>.18){
+     // Shallow attic under a projecting, double-pitched eyebrow.
+     local(side*w*.192,wall+rise*.35,back*d*.32,back===1?0:PI,()=>{
+      const start=rise*.36
+      box(0,start*.27,-.52,1.45,start*.66,1.22,tone)
+      box(0,start*.45,.102,.91,start*.42,.084,black)
+      put(lampState===1?'lit':'shut',0,start*.45,.15,.727,start*.32,.042,0xffbc74)
+      box(0,start*.45,.18,.07,start*.42,.054,timber)
+      box(0,start*.73,-.563,1.74,.118,1.82,black,0,.187)
+      only('snow',()=>box(0,start*.827+.078,-.564,1.81,.161,1.878,snow,0,.187))
+     })
+    }
+    detail(()=>{
+     if(profile||lean>.5){
+      const y=lipHeight-.06
+      for(const face of sides){
+       for(let i=-2;i<=2;i++)box(i*w*.201,y-.052,face*(d*.5+lip-.19),.114,.124,.68,timber)
+       only('snow',()=>{
+        for(let j=-3;j<=3;j++){
+         const u=j*w*.146,amount=sin(x+z*3.+j*6.857+face)
+         if(amount<-.64)continue
+         put('bank',u,lipHeight+.144,face*(d/2+lip),w*.102,.131+.042*amount,.198,snow,0,face*Math.atan(pitch))
+         if(amount>.32&&face*c>0){
+          const length=.082+.25*amount
+          put('fir',u+.112,lipHeight-length*.5,face*(d*.5+lip+.047),.032,length,.036,0xabc5d8,0,PI)
+         }
+        }
+       })
+      }
+     }
+     if(lean<-.22&&!porch&&d>4.9){
+      // Small, split billets fit between the gable post and the shutter.
+      local(-side*(w*.5+.19),.027,-side*d*.303,side*PI/2,()=>{
+       box(0,0,0,1.22,.107,.437,timber)
+       for(const u of [-.564,.564])box(u,.31,0,.078,.68,.34,oak)
+       for(let j=0;j<3;j++)for(let i=0;i<5-j;i++){
+        put('post',-.388+j*.091+i*.192,.147+j*.161,.019*sin(x+5*i+j),.098,.395,.097,i%2?sill:oak,0,PI/2)
+       }
+      })
+     }
+    })
+   }
    // A later, lower cross gable, or a recessed timber sleeping porch.
    if(hall||hero&&!porch){
     local(door,0,front-.27,PI/2,()=>{

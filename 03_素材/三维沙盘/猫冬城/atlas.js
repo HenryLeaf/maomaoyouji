@@ -27,3 +27,8 @@ export const sites=[
  ['东头木楼',890,347],
  ['对岸',1120,251],
 ]
+
+// A single transform for the surveyed valley and the in-game locator.
+export const scale=.58
+export const worldX=u=>(u-600)*scale,worldZ=v=>(v-340)*scale
+export const planX=x=>x/scale+600,planZ=z=>z/scale+340

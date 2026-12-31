@@ -1,3 +1,7 @@
+import {mistGLSL} from './cloud.js'
+import {streetPlan} from './map.js'
+import {coat,surface} from './finishes.js'
+import {hull,mirrorRiver,afloat,isBoatView,arrivalSeason} from './river.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {views as closeViews,riverViews} from './views.js'
@@ -29,6 +33,7 @@ function fire(x,y,z,intensity,d,c=0xff993d){
 const oak=0x884c33,bark=0x4b3029,jet=0x332329,ginger=0xc36d3d,pale=0xffe5b2,
  teal=0x2a7276,slate=0x384458,stone=0x736668,clay=0xa0472d,powder=0xf4f8ff
 const shape={
+ hull:hull(),coat:coat(),
  block:new T.BoxGeometry(),bank:new T.SphereGeometry(1,7,4),ball:new T.SphereGeometry(1,12,8),lump:new T.IcosahedronGeometry(1,0),
  post:new T.CylinderGeometry(1,1,1,9),fir:new T.ConeGeometry(1,1,8),
  lip:new T.TorusGeometry(1,.046,6,24),glow:new T.SphereGeometry(1,10,8),
@@ -47,6 +52,7 @@ for(const key of ['shut','lit','evening']){
 }
 const lightPaper=new T.MeshBasicMaterial(),lampLight=new T.MeshBasicMaterial()
 const material=new T.MeshLambertMaterial()
+const furMat=material.clone(),hullMat=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true})
 const canvas=document.createElement('canvas');canvas.width=canvas.height=64
 const ctx=canvas.getContext('2d'),grad=ctx.createRadialGradient(32,32,1,32,32,32)
 grad.addColorStop(0,'rgba(23,13,25,.69)');grad.addColorStop(1,'rgba(24,13,25,0)')
@@ -83,9 +89,9 @@ function beam(a,b,w,c,d=w){
 function finish(){
  for(const [k,data] of batch){
   const [type,s,,,short]=k.split(':')
-  const m=new T.InstancedMesh(shape[type],({coil:banded,sweep:banded,bough:needled,glow:lampLight,paper:lightPaper,shade})[type]||windows[type]||material,data.length)
+  const m=new T.InstancedMesh(shape[type],({coat:furMat,sitting:furMat,hull:hullMat,coil:banded,sweep:banded,bough:needled,glow:lampLight,paper:lightPaper,shade})[type]||windows[type]||material,data.length)
   data.forEach(([mat,c],i)=>{m.setMatrixAt(i,mat);m.setColorAt(i,c)})
-  m.castShadow=m.receiveShadow=m.material===material||m.material===banded||type==="bough"
+  m.castShadow=m.receiveShadow=m.material===material||m.material===furMat||m.material===hullMat||m.material===banded||type==="bough"
   m.computeBoundingSphere();m.userData.season=s;m.userData.detail=short==="1";parts.push(m);scene.add(m)
  }
  batch.clear()
@@ -179,18 +185,22 @@ shape.coil=curled(true);shape.sweep=curled(false)
 const banded=material.clone();banded.vertexColors=true
 
 
-function cat(x,y,z,angle,fur=0xe49a53,pose='sit'){
+function cat(x,y,z,angle,fur=0xe49a53,pose='sit',scale=1){
  local(x,y,z,angle,()=>{
+ if(scale!==1)frame.scale(new V(scale,scale,scale))
  const white=0xffeddb
+ const furball=(...p)=>put('coat',...p)
  const nap=pose==='sleep',tall=pose==='sit'
  shadow(0,0,.03,.97,1.21)
  if(nap){
-  ball(-.055,.209,-.07,.402,.223,.339,fur)
-  ball(-.26,.195,.025,.234,.195,.274,fur)
+  furball(-.055,.211,-.087,.397,.216,.341,fur)
+  furball(.068,.26,-.021,.24,.185,.22,fur)
+  for(const i of [-1,1])furball(.235+i*.084,.084,.248,.115,.073,.126,white)
+  furball(-.26,.195,.025,.234,.195,.274,fur)
  }else{
   if(tall)put('sitting',0,0,0,1,1,1,fur)
-  else ball(0,.201,-.12,.244,.197,.335,fur)
-  if(!tall)ball(0,.226,.085,.188,.193,.231,fur)
+  else furball(0,.201,-.12,.244,.197,.335,fur)
+  if(!tall)furball(0,.226,.085,.188,.193,.231,fur)
   ball(0,tall?.417:.187,.20,.148,tall?.241:.14,.119,white)
   for(const s of [-1,1]){
    ball(.135*s,.162,-.096,.133,.167,.199,fur)
@@ -198,14 +208,17 @@ function cat(x,y,z,angle,fur=0xe49a53,pose='sit'){
    ball(.11*s,.048,tall?.218:.339,.064,.048,tall?.105:.17,white)
   }
  }
- const a=nap?.229:0,b=nap?.135:tall?.137:.281,h=nap?.22:tall?.703:.388
- local(a,h,b,nap?-.38:.13,()=>{
-  ball(0,0,0,.221,.19,.193,fur)
+ const a=nap?.229:0,b=nap?.135:tall?.137:.281,h=nap?.276:tall?.703:.388
+ local(a,h,b,nap?-.54:.13,()=>{
+  furball(0,0,0,.224,.195,.198,fur)
   for(const s of [-1,1]){
-   put('fir',s*.131,.163,0,.094,.217,.07,fur,0,-.11,-s*.24)
+   put('fir',s*.132,.164,0,.104,.207,.078,fur,0,-.11,-s*.32)
    put('fir',s*.130,.165,.031,.058,.147,.047,0xbc7771,0,-.11,-s*.24)
    ball(.047*s,-.059,.158,.074,.057,.052,white)
-   if(nap)beam([.055*s,.006,.189],[.13*s,.017,.159],.012,jet)
+   if(nap){
+    beam([.047*s,.005,.197],[.091*s,.001,.184],.009,jet)
+    beam([.091*s,.001,.184],[.149*s,.024,.148],.009,jet)
+   }
    else{
     ball(.086*s,.013,.171,.039,.043,.023,0xb29a4f)
     ball(.086*s,.014,.186,.021,.036,.014,jet)
@@ -305,18 +318,19 @@ function prepareThaw(){
 }
 
 // Three watersheds at different depths. From the west sill the pass is left of the peak.
-const climate={value:0},summer={value:0}
+const climate={value:0},summer={value:0},afterglow={value:0},keyLight={value:new V()}
+const passage={value:0}
 const ridges=new T.ShaderMaterial({
- side:T.DoubleSide,uniforms:{clockLight:climate,thaw:summer},
+ side:T.DoubleSide,uniforms:{clockLight:climate,thaw:summer,afterglow,keyLight,passage},
  vertexShader:`varying vec3 point;void main(){point=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying vec3 point;uniform float clockLight,thaw;
+ fragmentShader:mistGLSL+`varying vec3 point;uniform float clockLight,thaw,afterglow;uniform vec3 keyLight;
  void main(){
   vec3 n=normalize(cross(dFdx(point),dFdy(point)));
   if(n.y<0.)n=-n;
   float d=length(cameraPosition-point),y=point.y;
   float snow=smoothstep(.31,.73,n.y+.07*sin(point.x*.53)+.04*cos(point.z*.49))*smoothstep(9.+thaw*86.,50.+thaw*50.,y);
   float frost=smoothstep(15.,145.,y);
-  vec3 sunDir=normalize(clockLight==1.?vec3(-1.,.185,.18):vec3(-.63,.416,1.));
+  vec3 sunDir=keyLight;
   float diffuse=pow(max(0.,dot(n,sunDir)),.85);
   float hill=smoothstep(60.,190.,y);
   float shaft=smoothstep(44.,130.,y+sin(point.x*.02)*22.+point.x*.03);
@@ -325,7 +339,17 @@ const ridges=new T.ShaderMaterial({
   vec3 c=mix(stone,tint,snow);
   vec3 lit=mix(vec3(.78,.65,.54),vec3(1.,.94,.85),snow);
   if(clockLight>.5){c*=vec3(.86,.69,.81);lit*=vec3(1.14,.72,.51);shaft=smoothstep(85.,180.,y+sin(point.z*.021)*21.);}
-  c=mix(c,lit,diffuse*shaft);
+  // Late western light catches windward outcrops through a break in cloud.
+  // A shoulder in the high valley keeps the town below in cold skylight.
+  if(afterglow>.5){
+   float fold=sin(.128*point.x+.14*point.y+sin(.12*point.z))*.019+.021*cos(.084*point.z);
+   float altitude=y+.059*point.z+4.*cos(point.z*.049)+8.*sin(point.x*.035);
+   float cut=smoothstep(121.,167.,altitude);
+   float edge=clamp(.61+.45*n.y-.32*n.x+fold+.23*n.z,.0,1.);
+   vec3 blue=mix(vec3(.16,.18,.30),vec3(.44,.52,.72),snow);
+   vec3 gold=mix(vec3(.78,.327,.175),vec3(1.,.928,.692),edge);
+   c=mix(blue,gold,cut*edge*(.51+.49*snow));
+  }else c=mix(c,lit,diffuse*shaft);
   float base=smoothstep(-2.,40.,y);
   c=mix(mix(vec3(.648,.735,.857),vec3(.278,.324,.3),thaw),c,base);
   float haze=(1.-exp(-.00124*d))*(1.-.59*hill);
@@ -334,8 +358,10 @@ const ridges=new T.ShaderMaterial({
   haze=min(haze,.98);
   haze+=.08*exp(-abs(y-29.)*.051);
   vec3 air=clockLight<.5?vec3(.86,.90,.98):vec3(.99,.70,.565);
+  if(afterglow>.5)air=mix(vec3(.37,.44,.643),vec3(.963,.639,.525),smoothstep(32.,135.,y));
   if(clockLight>1.5){c=c*vec3(.36,.45,.64);air=vec3(.18,.288,.49);}
-  gl_FragColor=vec4(pow(max(mix(c,air,haze),vec3(.001)),vec3(2.2)),1.);
+  vec3 peak=passCloud(mix(c,air,haze),cameraPosition,point,clockLight,afterglow);
+  gl_FragColor=vec4(pow(max(peak,vec3(.001)),vec3(2.2)),1.);
   #include <colorspace_fragment>
  }`
 })
@@ -629,7 +655,7 @@ const snowy=needled.map
 shape.bough=new T.PlaneGeometry(1,1)
 function pine(x,z,h,near=false,terrain=ground){
  const y=terrain(x,z)-.14,turn=x+z
- const spread=h*(.375+.076*sin(x*13))
+ const spread=h*(.404+.115*sin(x*13)+.026*cos(z*1.7))
  const crossed=near?4:2
  for(let j=0;j<crossed;j++)
   put('bough',x,y+h*.5,z,spread,h,1,j%2?0xe6eaf3:0xffffff,turn+PI*j/crossed)
@@ -925,10 +951,10 @@ for(const p of smoke){
 }
 scene.add(vapour)
 const skyShader=new T.ShaderMaterial({
- side:T.BackSide,depthWrite:false,uniforms:{direction:{value:new V()},mode:{value:0}},
+ side:T.BackSide,depthWrite:false,uniforms:{direction:keyLight,mode:{value:0},afterglow},
  vertexShader:`varying vec3 d;
  void main(){d=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`,
- fragmentShader:`varying vec3 d;uniform vec3 direction;uniform float mode;
+ fragmentShader:`varying vec3 d;uniform vec3 direction;uniform float mode,afterglow;
  float hash(vec2 p){vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
  float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
@@ -944,6 +970,15 @@ const skyShader=new T.ShaderMaterial({
  bank*=vec3(1.,.78,.69);}
  c=mix(c,bank,amount);
  c+=vec3(1.,.75,.34)*(.69*exp(-r*5.)+1.1*exp(-r*30.)+.69*(1.-smoothstep(.02,.021,r)));
+ if(afterglow>.5){
+  float west=max(0.,dot(v.xz,normalize(direction.xz)));
+  float slit=smoothstep(.08,.185,t+.105*(s-.52)+.023*sin(v.z*12.));
+  vec3 band=mix(vec3(.74,.49,.51),vec3(1.,.824,.552),west);
+  vec3 upper=mix(vec3(.562,.406,.486),vec3(.122,.218,.391),smoothstep(.06,.51,t));
+  upper=mix(upper,vec3(.11,.169,.29)+vec3(.398,.31,.312)*smoothstep(-.12,.103,edge),smoothstep(.205,.584,s));
+  c=mix(band,upper,slit)+vec3(1.,.44,.12)*exp(-r*8.)*.48;
+  c+=vec3(.59,.284,.11)*west*west*(1.-slit)*exp(-35.*abs(t-.112));
+ }
  if(mode>1.5){
  c=mix(vec3(.219,.335,.517),vec3(.016,.031,.105),smoothstep(.01,.77,t));
  c+=.098*amount+smoothstep(.9982,1.,hash(floor(v.xy*573.+v.z*131.)))*(1.-amount)*.72;
@@ -963,8 +998,9 @@ const dir=winterSky.map(d=>d.clone())
 const widePlan={value:1}
 study.add(...scene.children.filter(o=>!shared.includes(o)))
 const sources=lanterns.length
-const bend=buildBend({scene,box,put,post,beam,ball,ring,local,only,roof,cat,bowl,lamp,grid,
- daylight,detail,thaw:summer,time:climate,pine,ridges,world:(x,y,z)=>new V(x,y,z).applyMatrix4(frame)})
+const reflection=mirrorRiver()
+const bend=buildBend({reflection,scene,box,put,post,beam,ball,ring,local,only,roof,cat,bowl,lamp,grid,
+ daylight,detail,afterglow,thaw:summer,time:climate,pine,ridges,world:(x,y,z)=>new V(x,y,z).applyMatrix4(frame)})
 finish()
 lanterns.splice(0,sources)
 const bankGlow=lanternMist(),plumes=new T.Group()
@@ -976,12 +1012,12 @@ for(const pos of bend.chimneys){
 scene.add(plumes)
 valley.add(...scene.children.filter(o=>!shared.includes(o)))
 scene.add(study,valley)
-const mainViews=riverViews(bend.sites,bend.ground,bend.blocks)
+const mainViews=riverViews(bend.sites,bend.ground,bend.blocks,bend.room)
 let views=mainViews,overview=true,seasonIndex=0,dragging=false
 const baseHeight=(x,z)=>overview?max(0,bend.ground(x,z)):ground(x,z)
 const flight=createFlight(cam,orbit,baseHeight)
 const movement=bindFlight(flight,render,light)
-let index=0,mode=0,spring=false,request=0
+let station=0,index=0,mode=0,spring=false,request=0
 // The low sun reaches the upper streets first. Wind scours the open ground;
 // the same broad shadow crosses the roofs, branches and marks in the lane.
 function daylight(shader){
@@ -1009,13 +1045,7 @@ function daylight(shader){
   vec3 tint=vec3(.82,.907,1.);
   outgoingLight=reflectedLight.directDiffuse*openSky+reflectedLight.indirectDiffuse*mix(tint,vec3(1.),.7*breaks);
   outgoingLight*=.963+.077*soft+.023*wind*snow;
-  float plank=place.y*5.;
-  float seam=1.-smoothstep(.055,.57,fwidth(plank));
-  float board=smoothstep(.41,.49,abs(fract(plank)-.5));
-  float wood=smoothstep(.008,.056,diffuseColor.r-diffuseColor.b)*(1.-snow);
-  outgoingLight*=1.-.29*wood*seam*board;
-  float localGrain=sin(62.*place.y+2.*sin(.93*place.x+1.35*place.z)+cos(1.14*place.y+place.z));
-  outgoingLight*=1.+(1.-snow)*localGrain*.052*(1.-distanceFade);
+  // surface response
   if(widePlan>.5){
 
    vec3 halo=place-stove;
@@ -1036,7 +1066,10 @@ function daylight(shader){
   if(widePlan>.5&&high>.52)outgoingLight*=(.52+.425*(1.-exp(-2.35*(high-.52))))/high;
   #include <opaque_fragment>`)
 }
-for(const m of [material,banded,groundMat,needled])m.onBeforeCompile=daylight
+for(const m of [groundMat,needled])m.onBeforeCompile=daylight
+for(const m of [material,hullMat])m.onBeforeCompile=s=>{daylight(s);surface(s,false)}
+for(const m of [furMat,banded])m.onBeforeCompile=s=>{daylight(s);surface(s,true)}
+
 // A single depth-aware contact pass. Static views redraw on demand.
 const plate=new T.WebGLRenderTarget(8,8,{samples:renderer.capabilities.maxSamples>=4?4:0,colorSpace:T.SRGBColorSpace})
 plate.depthTexture=new T.DepthTexture(8,8)
@@ -1073,14 +1106,24 @@ const grading=new T.ShaderMaterial({
  }`
 })
 screen.add(new T.Mesh(new T.PlaneGeometry(2,2),grading))
+// Reduce fill cost during continuous motion. On the first frame at rest,
+// redraw the full-size buffer, lighting, water and occlusion together.
+function pixelRatio(moving){
+ const limit=moving?840:1900
+ return min(devicePixelRatio,moving?1:1.65,limit/max(innerWidth,innerHeight))
+}
 function expose(){
- if(dragging||movement.active()){
+ const moving=dragging||movement.active(),ratio=pixelRatio(moving)
+ if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio)
+ if(moving){
+  reflection.u.wet.value=0
   renderer.render(scene,cam)
   return
  }
  const dim=grading.uniforms.size.value
  renderer.getDrawingBufferSize(dim)
  plate.setSize(dim.x,dim.y)
+ reflection.refresh(renderer,scene,cam,bend.water,overview&&(spring||seasonIndex===3||index===2||index===3))
  renderer.setRenderTarget(plate)
  renderer.render(scene,cam)
  renderer.setRenderTarget(null)
@@ -1097,51 +1140,68 @@ function render(){
  })
 }
 function light(){
- const night=mode===2,gold=mode===1
+ const dusk=mode===3,night=mode===2,gold=mode===1||dusk
+ const hour=dusk?1:mode
+ afterglow.value=Number(dusk)
+ spring=afloat(seasonIndex)
  const unlit=night?0x28416a:gold?0x78677a:0x768291
  windows.shut.color.set(unlit)
  windows.evening.color.set(gold?0xf1ce9a:unlit)
  windows.lit.color.set(night?0xffe3bf:gold?0xfaddbc:0x9c9790)
  bankGlow.opacity=halos.opacity=night?.76:gold?.4:0
- climate.value=mode;summer.value=Number(spring)
+ climate.value=hour;summer.value=Number(spring)
  needled.map=spring?dry:snowy
- sky.color.set([0xa2c2ff,0x819aef,0x87acff][mode])
+ sky.color.set([0xa2c2ff,0x819aef,0x87acff][hour])
  sky.groundColor.set(spring?0xad987f:0xc2d0fb)
- sky.intensity=[1.49,1.13,.49][mode]
- sun.color.set([0xffdfb2,0xffb673,0x98c7ff][mode])
- sun.intensity=[6.4,6.85,1.25][mode]
+ sky.intensity=[1.49,1.13,.49][hour]
+ sun.color.set([spring?0xffebcd:0xffdfb2,0xffb673,0x98c7ff][hour])
+ sun.intensity=[6.4,6.85,1.25][hour]
  lightPaper.color.set(night?0xffdfb7:gold?0xebcfa7:0xb4926e)
  lampLight.color.set(night?0xffeece:gold?0xffdbb2:0x984026)
  for(const [l,i] of lights)l.intensity=i*(night?1.41:1)
- dir[0].set(-.63,overview?[.416,1.08,1.8][seasonIndex]:.416,1).normalize()
- skyShader.uniforms.mode.value=mode;skyShader.uniforms.direction.value.copy(dir[mode])
- scene.fog=new T.FogExp2([0xa9c4ef,0xc1989f,0x364e78][mode],(night?.0038:.0031)*(overview?(index===1?.22:.54):1))
+ dir[0].set(-.63,overview?[.416,1.08,1.8,.764][seasonIndex]:.416,1).normalize()
+ dir[1].set(-1,dusk?.064:.197,dusk?.495:.298).normalize()
+ if(dusk){
+  sky.color.set(0xa6bffa);sky.groundColor.set(0x909cd1);sky.intensity=.82
+  sun.intensity=.26
+  lampLight.color.set(0xffe6c1)
+ }
+ skyShader.uniforms.mode.value=hour;skyShader.uniforms.direction.value.copy(dir[hour])
+ scene.fog=new T.FogExp2(dusk?0x8390b4:[0xa9c4ef,0xc1989f,0x364e78][hour],(night?.0038:.0031)*(overview?(index===1?.22:.54):1))
  for(const bank of banks)bank.visible=!spring
  vapour.visible=!spring
  for(const puff of vapour.children)puff.material.uniforms.ink.value.set(night?0x5d71a3:gold?0xffddcd:0xe9edff)
  for(let i=0;i<parts.length;i++){
   const m=parts[i],s=m.userData.season
-  m.visible=s==='both'||s===(spring?'thaw':'snow')||s==='bloom'&&seasonIndex===2
+  if(s==='sail'){
+   const {x,z,yaw}=bend.stops[station]
+   m.position.set(x,0,z);m.rotation.y=yaw
+  }
+  m.visible=s==='both'||s==='market'&&seasonIndex===0||s==='sail'&&spring||s===(spring?'thaw':'snow')||s==='bloom'&&seasonIndex===2
   if(m.userData.detail)m.visible&&=m.boundingSphere.distanceToPoint(cam.position)<53
  }
- plumes.visible=seasonIndex===0
- bend.season(seasonIndex)
+ plumes.visible=!spring
+ bend.season(seasonIndex,spring,station)
  groundMat.map=spring?bareTracks:footprints
  groundMat.color.set(spring?0x9e9d5d:0xeaf3ff)
  const v=orbit.target,d=cam.position.distanceTo(v),r=d>125?290:d>65?124:d>15?64:d>8?39:d>5?21:11
- sun.target.position.copy(v);sun.position.copy(v).addScaledVector(dir[mode],350)
+ sun.target.position.copy(v);sun.position.copy(v).addScaledVector(dir[hour],350)
  Object.assign(sun.shadow.camera,{left:-r,right:r,bottom:-r,top:r,near:1,far:765})
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-r*.0000018
  sun.shadow.normalBias=r*.00115;renderer.shadowMap.needsUpdate=true
  for(const [i,b] of [...$('seasons').children].entries()){
-  b.hidden=!overview&&i===2
+  b.hidden=!overview&&i>=2
   b.setAttribute('aria-pressed',i===seasonIndex)
  }
+ $('cloud').hidden=!overview||![0,2,3,13,23,24].includes(index)
  $('study').textContent=overview?'旧城近景':'返回江弯'
- $('menu').textContent=overview?'风物录 · 廿四景':'近景 · 十八景'
+ $('menu').textContent=overview?'风物录 · 三十四景':'近景 · 十八景'
  $('region').textContent=overview?'猫猫游记　／　江弯试景':'猫猫游记　／　原街区习作'
  $('all').textContent=overview?'全城':'街区'
- $('desc').textContent=spring&&views[index][6]||views[index][2]
+ $('desc').textContent=overview&&seasonIndex===3&&index===31?'从岸上挑一块冰，看看它能走多远。':
+  overview&&seasonIndex===3&&isBoatView(index)?'浮冰还在，船留在棚里。':
+  overview&&seasonIndex===3&&index===33?'岸冰还没散。':
+  overview&&seasonIndex===3&&index===16?'摊子已经撤了。':spring&&views[index][6]||views[index][2]
  document.querySelectorAll('#light button').forEach((b,i)=>b.setAttribute('aria-pressed',i===mode))
  render()
 }
@@ -1153,6 +1213,10 @@ function lensAngle(){
  if(overview&&index===1&&cam.aspect<1.25){
   return min(103,2*Math.atan(.585/cam.aspect)*180/PI)
  }
+ if(overview&&index===29){
+  const halfWidth=.373+.15*smooth(.54,1.04,cam.aspect)
+  return min(102,max(fov,2*Math.atan(halfWidth/cam.aspect)*180/PI))
+ }
  if(overview&&index===2)return min(106,max(fov+max(0,1.3-cam.aspect)*34,2*Math.atan(.585/cam.aspect)*180/PI))
  return min(100,fov+max(0,1.3-cam.aspect)*34)
 }
@@ -1161,6 +1225,39 @@ function frameView(){
  cam.position.set(...eye);orbit.target.set(...aim)
  if(views[index][1]==='东街 · 隔巷'){cam.position.add(frostEye);orbit.target.add(frostEye)}
  const narrow=1-smooth(.54,1.04,cam.aspect)
+ if(overview&&index===24){
+  // Back away from the sleeper without raising the ridge into the awning.
+  cam.position.x+=.35*narrow
+  cam.position.y-=.17*narrow
+  cam.position.z-=.75*narrow
+  orbit.target.z-=.595*narrow
+ }else if(overview&&index===25){
+  orbit.target.z-=.42*narrow
+ }else if(overview&&index===26){
+  orbit.target.x+=.225*narrow
+  orbit.target.z+=.155*narrow
+ }else if(overview&&index===27){
+  cam.position.z+=.24*narrow
+  cam.position.x-=.14*narrow
+ }else if(overview&&index===32){
+  cam.position.x+=.29*narrow
+  cam.position.z-=.32*narrow
+  cam.position.y+=.19*narrow
+ }else if(overview&&index===33){
+  cam.position.x+=.25*narrow
+  cam.position.z+=.255*narrow
+ }else if(overview&&index===30){
+  cam.position.z+=.23*narrow
+  cam.position.y+=.087*narrow
+  cam.position.x-=.137*narrow
+ }else if(overview&&index===29){
+  // Step inland along the crest. The tower and the skiff both need to fit.
+  cam.position.x-=47*narrow
+  cam.position.y+=13*narrow
+  cam.position.z+=5*narrow
+  orbit.target.y+=.91*narrow
+  orbit.target.z+=6*narrow
+ }
  if(overview&&index===1){
   cam.position.y+=128*narrow
   cam.position.z-=182*narrow
@@ -1183,7 +1280,11 @@ function look(i,reset=true){
  movement.reset()
  index=(i+views.length)%views.length
  const [title,area,,,,,,preferred]=views[index]
- if(reset)mode=preferred||0
+ if(reset){
+  mode=preferred||0
+  if(overview)seasonIndex=arrivalSeason(index,seasonIndex,views[index][8])
+  if(overview&&isBoatView(index))station=index-28
+ }
  frameView()
  $('title').textContent=title;$('where').textContent=String(index+1).padStart(2,'0')+'　／　'+area
  $('list').hidden=true
@@ -1192,7 +1293,7 @@ function look(i,reset=true){
 }
 function resize(){
  cam.aspect=innerWidth/innerHeight
- renderer.setPixelRatio(min(devicePixelRatio,1.65,1900/max(innerWidth,innerHeight)))
+ renderer.setPixelRatio(pixelRatio(false))
  renderer.setSize(innerWidth,innerHeight)
  if(cam.position.distanceToSquared(seatedEye)<1e-8&&orbit.target.distanceToSquared(seatedAim)<1e-8){
   frameView();light()
@@ -1202,10 +1303,12 @@ function resize(){
  }
 }
 function showMap(isMap){
+ $('openPlan').hidden=!isMap
+ passage.value=isMap?Number($('wind').value)*.01:0
  overview=isMap;widePlan.value=Number(isMap)
  study.visible=!isMap;valley.visible=isMap
  views=isMap?mainViews:closeViews
- if(!isMap&&seasonIndex===2)seasonIndex=1
+ if(!isMap&&seasonIndex>=2)seasonIndex=seasonIndex===2?1:0
  $('list').replaceChildren()
  views.forEach(([name],i)=>{
   const b=document.createElement('button');b.textContent=String(i+1).padStart(2,'0')+'　'+name
@@ -1214,7 +1317,19 @@ function showMap(isMap){
  look(0)
 }
 document.querySelectorAll('#light button').forEach((b,i)=>b.onclick=()=>{mode=i;light()})
-document.querySelectorAll('#seasons button').forEach((b,i)=>b.onclick=()=>{seasonIndex=i;spring=i!==0;light()})
+document.querySelectorAll('#seasons button').forEach((b,i)=>b.onclick=()=>{seasonIndex=i;light()})
+$('wind').oninput=()=>{
+ passage.value=Number($('wind').value)*.01
+ render()
+}
+$('wind').onkeydown=e=>{if(e.key.startsWith('Arrow'))e.stopPropagation()}
+let unfold
+$('openPlan').onclick=()=>{
+ movement.reset()
+ $('list').hidden=true
+ unfold??=streetPlan(bend,mainViews,n=>look(n))
+ unfold(index,cam.position,orbit.target,seasonIndex,station)
+}
 $('study').onclick=()=>showMap(!overview)
 $('reset').onclick=()=>look(index,false)
 $('all').onclick=()=>look(1)

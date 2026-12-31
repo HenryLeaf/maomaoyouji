@@ -1,11 +1,12 @@
+import {passage,iceField} from './river.js'
+import {westRoom} from './west.js'
 import {lot,inside,intersects,alleys} from './lots.js'
 import {settle} from './houses.js'
 import {neighbours,teaRoom,winterLane,roofWalk,riverMist} from './lanes.js'
 import * as T from 'three'
-import {river,routes,sites} from './atlas.js'
+import {river,routes,sites,scale,worldX as X,worldZ as Z} from './atlas.js'
 
 const {sin,cos,PI,min,max,hypot,abs,exp}=Math
-const scale=.58,X=u=>(u-600)*scale,Z=v=>(v-340)*scale
 const smooth=(a,b,v)=>T.MathUtils.smoothstep(v,a,b)
 const hill=(v,w)=>exp(-((v/w)**2))
 const bark=0x4b3029,clay=0x985336,oak=0x73412c,ink=0x362628,rock=0x736360,snow=0xf6faff
@@ -19,7 +20,7 @@ function sample(line,t){
  const p=line.getPointAtLength(t)
  return [X(p.x),Z(p.y)]
 }
-// A single river centreline drives channel, ice, terrain, planting and two boat sightings.
+// A single river centreline drives channel, ice, terrain, planting and three boat sightings.
 function valley(){
  const line=path(river.replace(/^M-65 836/,'M-810 1610 Q-405 958 -65 836')+' Q-320 -37 -930 -880')
  const lengths=line.getTotalLength(),spine=[],cells=new Map()
@@ -88,7 +89,7 @@ function relief(x,z){
  }
  return sum
 }
-function stream(scene,spine,thaw,time){
+function stream(scene,spine,thaw,time,breakup,afterglow,boat,reflect){
  const positions=[],indices=[],tex=[]
  for(let i=0;i<spine.length;i++){
   const [x,z,nx,nz,t]=spine[i]
@@ -103,10 +104,15 @@ function stream(scene,spine,thaw,time){
  g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
  g.setAttribute('uv',new T.Float32BufferAttribute(tex,2))
  g.setIndex(indices)
- const mat=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{thaw,time},vertexShader:`
+ const mat=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{thaw,time,breakup,afterglow,boat,...reflect},vertexShader:`
  varying vec2 along;varying vec3 p;
  void main(){p=position;along=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying vec2 along;varying vec3 p;uniform float thaw,time;
+ fragmentShader:`varying vec2 along;varying vec3 p;uniform float thaw,time,breakup,afterglow;
+ uniform vec3 boat;
+ uniform sampler2D image;
+ uniform float wet;
+ uniform mat4 mirror;
+ ${iceField}
  void main(){
   float x=along.x,v=along.y;
   float h=sin(x*.22+v*2.7+2.*cos(x*.37-v*.25))+.6*cos(x*.75-v*2.4)+.3*sin(v*6.+sin(x*1.7));
@@ -119,14 +125,45 @@ function stream(scene,spine,thaw,time){
   blue+=rim*vec3(.35,.34,.36)+.018*h+.27*smoothstep(1.6,1.87,h);
   vec3 sheet=mix(vec3(.27,.55,.67),vec3(.76,.89,.93),smoothstep(0.,7.,edge+1.-lead*8.4));
   sheet+=.011*h+.031*sin(x*.052+sin(v*.6+cos(x*.42)))+.04*rim;
+  vec2 sunPath=normalize(vec2(-1.,.298));
+  vec2 here=(p.xz-cameraPosition.xz);
+  float foot=length(here);
+  float line=pow(max(0.,dot(here/max(foot,.001),sunPath)),64.);
+  blue+=line*rim*vec3(.87,.48,.22)*smoothstep(.28,1.49,h+.35)*(step(.5,time)-step(1.5,time));
+  if(wet>.5){
+   vec4 view=mirror*vec4(p,1.);
+   vec2 q=.5+.5*view.xy/view.w;
+   float ripples=sin(p.x*5.+sin(p.z*2.))+sin(p.z*7.+h*.8);
+   q+=vec2(sin(p.z*3.+h),ripples)*vec2(.004,.009)*(.23+.77*rim);
+   vec3 light=pow(texture2D(image,clamp(q,.002,.998)).rgb,vec3(.4545));
+   blue=mix(blue*vec3(.48,.72,.83),light,.17+rim*.68)+vec3(.011,.023,.018)*h;
+  }
+  if(breakup>.5){
+   vec2 pan=iceAt(vec2(.215*x+.23*sin(v*.68),.294*v+.25*sin(x*.87)) +vec2(.12,.15)*h*.27);
+   float gap=.051+.164*pan.y+.079*sin(.11*x)+h*.034;
+   float shelf=smoothstep(12.,15.,edge+1.7*sin(x*.16)+h*.43);
+   float solid=smoothstep(.46,.65,pan.y+.3*cos(x*.071+v*.34)+.04*h+.025*edge);
+   ice=max(shelf,solid*smoothstep(gap,gap+.053,pan.x));
+   sheet=mix(vec3(.37,.61,.71),vec3(.84,.91,.965),smoothstep(gap,gap+.18,pan.x)+.075*h+.13*(pan.y-.6));
+   sheet=mix(sheet,vec3(.78,.86,.93),shelf);
+   blue=blue*vec3(.68,.76,.96)+.065*rim;
+  }
+  if(thaw>.5){
+   vec2 delta=p.xz-boat.xy;
+   vec2 track=vec2(dot(delta,vec2(cos(boat.z),-sin(boat.z))),dot(delta,vec2(sin(boat.z),cos(boat.z))));
+   float wave=abs(track.x)+.28*track.y-.91;
+   blue*=1.-.53*exp(-dot(track*vec2(.94,.33),track*vec2(.94,.33)));
+   blue+=.23*exp(-abs(wave)*4.)*smoothstep(-15.,-4.,track.y)*(1.-smoothstep(0.,3.,track.y))*(1.+h*.55);
+  }
   vec3 c=mix(blue,sheet,ice);
   if(time>.5)c=mix(c*vec3(.88,.68,.72),vec3(1.,.64,.36),rim*.61);
   if(time>1.5)c=mix(blue,sheet,ice)*vec3(.29,.39,.59);
+  c=mix(c,mix(blue,sheet,ice)*vec3(.59,.61,.8)+vec3(.39,.136,.041)*line*rim,afterglow);
   c=mix(c,time>1.5?vec3(.17,.23,.42):vec3(.74,.79,.89),haze*.53);
   gl_FragColor=vec4(pow(max(c,vec3(.001)),vec3(2.2)),1.);
   #include <colorspace_fragment>
  }`})
- scene.add(new T.Mesh(g,mat))
+ const mesh=new T.Mesh(g,mat);scene.add(mesh);return mesh
 }
 
 export function buildBend(kit){
@@ -227,7 +264,8 @@ export function buildBend(kit){
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
   return tex
  }
- stream(scene,spine,thaw,time)
+ const breakup={value:0},boat={value:new T.Vector3()}
+ const water=stream(scene,spine,thaw,time,breakup,kit.afterglow,boat,kit.reflection.u)
  // White Ridge lies west by south. Keep the opposite, northern skyline low.
  for(let k=0;k<3;k++){
   const hills=grid([310,512,984][k],[28,42,80][k],(u,t)=>{
@@ -314,7 +352,7 @@ export function buildBend(kit){
   const x=west[1]+dx,z=west[3]+dz
   if(!nearRoad(x,z,2.1)&&!homes.some(([a,b])=>hypot(a-x,b-z)<4.9))pine(x,z,h,true,ground)
  }
- lodge(X(219),Z(296),8,6,.06,2,true)
+ const room=westRoom(neighbourhood)
  // Well at the fork. Leave the actual path clear past its curb.
  site(2,(x,y,z)=>{
   const a=-4,b=3.4
@@ -391,7 +429,7 @@ export function buildBend(kit){
     beam([s*1.78,3,0],[s*1.78,3+h,-3.15],.25,ink)
     if(j>1&&s===1){
      box(1.85,1.74+h*.46,-1.57,.16,2.5,3.15,oak)
-     only('snow',()=>{
+     only('market',()=>{
       box(1.32,.91+h*.47,-1.52,.89,.19,2.72,clay)
       if(j%3===1){
        for(let i=0;i<2;i++){
@@ -423,17 +461,42 @@ export function buildBend(kit){
  }
  const snowLane=[neighbours(neighbourhood,lodge),...winterLane(neighbourhood),
   ...roofWalk(neighbourhood,station,angle),riverMist(neighbourhood,spine)]
- function skiff(x,y,z,a,red=false){
+ function skiff(x,y,z,a,red=false,familiar=false){
   local(x,y,z,a,()=>{
-   for(let j=-8;j<=8;j++){
-    const u=j/8,k=1-.73*u*u
-    box(0,.12+.25*u*u,j*.4,1.84*k,.25,.44,oak)
-    for(const side of [-1,1])box(side*.86*k,.39+.36*u*u,j*.4,.17,.73,.44,0x573624)
+   put('hull',0,0,0,1,1,1,0xffffff)
+   for(const s of [-1,1]){
+    box(0,.652,3.367*s,.14,.96,.164,bark)
+    for(let j=0;j<16;j++){
+     const rail=i=>{
+      const t=i/8-1
+      return [s*(.94-.84*t*t),.693+.39*t*t,3.42*t]
+     }
+     beam(rail(j),rail(j+1),.091,oak)
+    }
    }
-   for(const v of [-2.1,0,2.1])box(0,.55,v,1.29,.1,.28,clay)
+   for(const v of [-2.1,0,2.1]){
+    // The longer bench supports a curled tail as well as the front paws.
+    const half=familiar&&v>=0?5:2
+    for(let j=-half;j<=(v===0?half:2);j++){
+     const u=v+j*.125
+     box(0,.55,u,1.62-.153*u*u,.1,.124,clay)
+    }
+   }
+   if(familiar){
+    // The same light repair on the cap rail is visible in both seasons.
+    for(const s of [-1,1]){
+     beam([s*.924,.733,.13],[s*.888,.747,.61],.095,0xba8051)
+     for(const u of [.19,.53])kit.ball(s*.889,.782,u,.014,.008,.014,ink)
+    }
+   }
    if(red){
-    for(const a of [-1,1])for(const b of [-1,1])post(a*.68,.63,b,.043,1.08)
+    for(const a of [-1,1])for(const b of [-1,1])post(a*.68,.25,b,.047,1.48)
     for(let i=-4;i<=4;i++)box(.22*i,1.98-i*i*.018,0,.25,.095,2.56,0xa92e16,0,0,-i*.15)
+    for(const s of [-1,1]){
+     beam([s*.68,.48,-1],[s*.68,1.67,-1],.079,oak)
+     beam([s*.68,.48,1],[s*.68,1.67,1],.079,oak)
+     box(s*.894,1.692,0,.041,.142,2.58,0x77311c)
+    }
     cat(0,.61,2.1,-.53,0xe9ca95)
    }
   })
@@ -447,24 +510,90 @@ export function buildBend(kit){
     for(let j=-5;j<=5;j++)box(j*.65,1.84,-4,.63,3.24,.22,oak)
     roof(8.46,9.62,3.55,2.89,.3)
     for(const s of [-1,1]){
-     const park=()=>{
-      for(const b of [-1.65,1.65])box(s*1.64,.475,b,2.28,.58,.35,bark)
-      skiff(s*1.64,.68,0,.01)
+     // The timber cradles remain when the boats are launched.
+     for(const b of [-1.65,1.65]){
+      box(s*1.64,.475,b,2.28,.58,.35,bark)
+      for(const i of [-1,1])box(s*1.64+i*.91,.867,b,.39,.28,.347,clay,0,0,i*.4)
      }
+     const park=()=>skiff(s*1.64,.68,0,.01,false,j===1&&s===1)
      if(j===0&&s===1)park()
      else only('snow',park)
     }
     if(j===1){
-     cat(.12,.21,3.8,-.75,0xe2b569)
-     only('snow',()=>cat(1.5,1.31,2.12,2.38,0x423432,'loaf'))
+     // Worn walkway between the boats. Kittens are smaller than the winter visitors.
+     for(let i=-10;i<=10;i++)box(0,.288,i*.364,1.27,.155,.355,i%2?clay:oak)
+     for(const side of [-1,1])box(side*.69,.344,0,.083,.25,7.61,bark)
+     only('snow',()=>cat(.319,.366,1.92,1.59,0xe2b569,'sit',.76))
+     only('snow',()=>cat(1.627,1.285,2.075,-1.58,0x493830,'sit',.69))
     }
    })
   }
  })
  const boatpath=path(river)
- for(const t of [645,1360,2110]){
+
+ // Above the south shore the skids run downhill from the boat sheds.
+ // Two old posts remain on the same stone lip all through the year.
+ for(const side of [-1,1]){
+  const x=-102.7+side*1.86
+  beam([x,2.184,86],[x,.11,94],.23,oak)
+  for(const z of [87.93,91.28]){
+   const a=x+side*.28,top=z>90?1.92:3.42
+   post(a,-1,z,.176,1+top,bark)
+   for(let j=0;j<4;j++)kit.ring(a,top-.215-j*.039,z,.187,0xb58855)
+   only('snow',()=>put('bank',a,top,z,.201,.096,.201,snow))
+  }
+ }
+ for(let j=0;j<14;j++){
+  const z=86+j*.598
+  box(-102.7,2.102-(z-86)*.259,z,4.05,.14,.344,j%3?bark:oak,0,.254)
+ }
+ // A flat stone below the north path. Small ears pick up the boat first.
+ put('bank',-126.79,3.011,-56.18,1.57,.913,1.26,rock,.22)
+ only('thaw',()=>cat(-126.8,3.916,-56.19,-2.89,0xb5683e,'sit',.88))
+ only('snow',()=>put('bank',-126.79,3.171,-56.18,1.644,.926,1.341,snow,.22))
+ const stops=[0,1,2].map(i=>passage(t=>sample(boatpath,t),i))
+ only('sail',()=>skiff(0,-.125,0,0,true))
+ // Off the end of the western slip, after the ice has passed. The boat
+ // lies parallel to the river. The shore kitten cannot reach its friend.
+ const prow=1.326
+ only('thaw',()=>{
+  skiff(-126.9,-.125,91.64,prow,false,true)
+  local(-126.9,-.125,91.64,prow,()=>{
+   cat(.619,.602,.004,1.539,0x493830,'loaf',.69)
+  })
+  cat(-125.62,.624,87.07,-.278,0xe2b569,'sit',.76)
+ })
+ local(-125.62,0,87.07,-.244,()=>{
+  for(let j=-3;j<4;j++)box(0,.52,.319*j,2.37,.205,.31,j%2?oak:clay)
+  for(const s of [-1,1])for(const t of [-1,1])post(s*1.038,-1.42,t*.921,.105,1.881,bark)
+  only('snow',()=>box(0,.682,0,2.431,.125,2.267,snow))
+ })
+ for(const t of [912,1840]){
   const [x,z]=sample(boatpath,t),[u,v]=sample(boatpath,t+1)
-  only('thaw',()=>skiff(x,-.125,z,Math.atan2(u-x,v-z),t===1360))
+  only('thaw',()=>skiff(x,-.125,z,Math.atan2(u-x,v-z)))
+ }
+ // Discontinuous shelves of rock, snow lips and reed beds along the
+ // actual waterline. Never root a tree or a reed in the navigation channel.
+ for(let t=260;t<2620;t+=3.27){
+  if(sin(t*.034)+.67*cos(t*.066)<-.46)continue
+  const [cx,cz]=sample(boatpath,t),[bx,bz]=sample(boatpath,t+1)
+  const inv=1/hypot(bx-cx,bz-cz)
+  for(const side of [-1,1]){
+   const nx=side*(bz-cz)*inv,nz=side*(cx-bx)*inv
+   const x=cx+nx*(26+sin(t*.53)*1.2),z=cz+nz*(26+sin(t*.53)*1.2)
+   const h=ground(x,z)
+   if(abs(h)>1.35||hypot(x+102.7,z-93)<4||hypot(x+126,z-87)<3.42)continue
+   const r=.68+.51*cos(4*t)+.35*sin(t*.18)**2
+   if(sin(t*.382+side)<.44){
+    put('bank',x,h-.11,z,r*1.61,r*.75,r*1.24,cos(t)>.12?0x655954:0x514c51,t,.25)
+    only('snow',()=>put('bank',x,h-.09+r*.385,z,r*1.46,r*.436,r,0xe3edf8,t,.23))
+   }else if(h>-.38)only('thaw',()=>{
+    for(let j=0;j<7;j++){
+     const a=x+.08*j*nz,b=z-.08*j*nx
+     beam([a,h-.5,b],[a+.12+.3*cos(j),h+.68+.34*sin(t+j),b+.14*sin(j)],.048,j%3?0x8b763e:0x66672c)
+    }
+   })
+  }
  }
  teaRoom(neighbourhood)
  // The edge of an older bank of stone. A short run of boards survives
@@ -597,6 +726,17 @@ export function buildBend(kit){
    vec2 patchUV=.5+vec2(place.x,-place.z)/600.;
    vec2 reach=texture2D(nearby,patchUV).rg;
    outgoingLight+=vec3(.55,.224,.057)*(reach.r+(1.-step(1.5,tide))*reach.g)*max(0.,tide-.69)*(.35+.65*snow);
+   // A ridge catches the light before the whole bank warms. At a
+   // distance the same grooves dissolve into different patches of grass.
+   vec2 at=place.xz;
+   float roll=sin(.33*at.x+.67*at.y+2.*sin(.2*at.y))+cos(.564*at.x-.42*at.y+.98*cos(.23*at.y));
+   float grain=sin(12.*at.y+cos(5.*at.x))*cos(14.*at.x+sin(13.*at.y));
+   float near=1.-smoothstep(.05,1.6,length(fwidth(at)));
+   outgoingLight*=1.+(.013+.019*melt)*roll+.059*near*grain;
+   if(melt>.5){
+    outgoingLight*=mix(vec3(.62,.78,.89),vec3(1.08,1.,.84),smoothstep(-1.6,1.95,.45*roll+soft-.2+wind));
+    outgoingLight*=mix(vec3(.42,.56,.74),vec3(1.),smoothstep(.05,1.3,place.y));
+   }
    if(melt<.5){
     for(int i=0;i<2;i++){
      vec2 uv=(place.xz-here[i])/16.+.5;
@@ -609,9 +749,12 @@ export function buildBend(kit){
    #include <opaque_fragment>`)
  }
 
- return {ground:bed,sites:sites3,chimneys,blocks,season(s){
-  for(const bank of snowLane)bank.visible=!s
-  groundMat.map=s?green:winter
-  groundMat.color.set(s===1?0xffe8cc:0xffffff)
+ return {water,ground:bed,sites:sites3,chimneys,blocks,room,stops,season(s,afloat,stop){
+  breakup.value=Number(s===3)
+  const {x,z,yaw}=stops[stop]
+  boat.value.set(x,z,yaw)
+  for(const bank of snowLane)bank.visible=!afloat
+  groundMat.map=afloat?green:winter
+  groundMat.color.set(s===1?0xcee4ed:0xf1ffed)
  }}
 }
