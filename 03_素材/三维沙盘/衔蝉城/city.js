@@ -1,3 +1,4 @@
+import {walkable,walker} from './roam.js'
 import {promenade} from './promenade.js'
 import {still} from './still.js'
 import {resident} from './residents.js'
@@ -189,7 +190,7 @@ const water=new Reflector(new T.PlaneGeometry(2600,2600),{
 water.position.y=tide;water.rotation.x=-PI/2;water.renderOrder=3
 const reflect=water.onBeforeRender
 water.onBeforeRender=function(r,sc,c,...rest){
- if(dragging||c.position.y<tide)return
+ if(dragging||walkingKeys||c.position.y<tide)return
  reflect.call(this,r,sc,c,...rest)
 }
 scene.add(water)
@@ -2228,10 +2229,14 @@ for(const [m] of groups.get('lamp')){
 }
 const dots=new T.BufferGeometry()
 dots.setAttribute('position',new T.Float32BufferAttribute(spark,3))
+const haloRange={value:2400}
 const halos=new T.Points(dots,new T.ShaderMaterial({
+ uniforms:{haloRange},
  transparent:true,depthWrite:false,blending:T.AdditiveBlending,
- vertexShader:`void main(){
+ vertexShader:`uniform float haloRange;
+ void main(){
  vec4 loc=modelViewMatrix*vec4(position,1.);
+ if(length(loc.xyz)>haloRange){gl_Position=vec4(2.,2.,2.,1.);return;}
  gl_Position=projectionMatrix*loc;
  gl_Position.z-=.00008;
  gl_PointSize=clamp(1850./max(1.,-loc.z),5.,94.);
@@ -2524,6 +2529,103 @@ function nearestLamp(){
  }
  glow.intensity=night&&closest<144?6:0
 }
+// Keep manual travel separate from both the orbit camera and guided walk.
+const freeView=-3
+let free,returnView=54,walkingKeys=false
+const slopeFloor=(x,y)=>insideSlope(x,y)?sampleSlope(x,y,settled):-Infinity
+function stopKeys(){
+ free?.keys.clear()
+ if(walkingKeys){walkingKeys=false;draw()}
+}
+function freeEye(){
+ const {x,z,yaw,pitch}=free.p
+ cam.position.x=x;cam.position.z=z
+ control.target.set(x+sin(yaw),cam.position.y+Math.tan(pitch),z-cos(yaw))
+ cam.lookAt(control.target)
+ if(cam.position.distanceToSquared(sun.target.position)>14*14)lightField(cam.position,32)
+ if(night)nearestLamp()
+ $('#cross').hidden=z<210
+}
+function beginFree(cross=false){
+ if(!free)free=walker(walkable([land,stonesRoad,stairSurface],districts,shapes,slopeFloor,tide))
+ if(current!==freeView)returnView=current
+ const eye=cam.position,dir=cam.getWorldDirection(new V())
+ const aerial=eye.distanceTo(control.target)>36||current<0||current===44
+ const yaw=Math.atan2(dir.x,-dir.z)
+ const pitch=max(-.7,min(.7,Math.atan2(dir.y,hypot(dir.x,dir.z))))
+ let placed=false
+ if(!cross&&!aerial)placed=free.place(eye.x,eye.z,eye.y-.64,yaw,pitch)
+ if(!cross&&!placed&&current>=37&&current<=48){
+  const p=route.view(0,1)
+  placed=free.place(p.x,-p.y,p.h-.64,Math.atan2(p.aim[0]-p.x,p.aim[1]-p.y),.24)
+ }
+ // Distant panoramas and river views have no ground at the camera.
+ if(!placed&&!free.place(.48,130,apron(-130),0,.06))return
+ current=freeView
+ activities(current)
+ control.enabled=false
+ $('#info').hidden=$('#panel').hidden=$('#pins').hidden=true
+ $('#travel').hidden=false
+ $('#roam').setAttribute('aria-pressed','true')
+ $('#roam').classList.add('on')
+ for(const b of [$('#map'),$('#top'),...buttons])b.classList.remove('on')
+ cam.fov=cam.aspect<1?88:72;cam.updateProjectionMatrix()
+ cam.position.y=free.p.feet+.64
+ freeEye()
+ lightField(cam.position,32)
+ time(night)
+ previous=0
+ draw()
+}
+function advanceFree(dt){
+ const moving=free.advance(dt)
+ const goal=free.p.feet+.64
+ const offset=goal-cam.position.y
+ cam.position.y=abs(offset)<.002?goal:mix(cam.position.y,goal,1-Math.exp(-dt*24))
+ freeEye()
+ return moving||cam.position.y!==goal
+}
+function leaveFree(){look(returnView,true)}
+$('#roam').onclick=()=>current===freeView?leaveFree():beginFree()
+$('#cross').onclick=()=>beginFree(true)
+$('#return').onclick=leaveFree
+window.addEventListener('blur',stopKeys)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopKeys()})
+const moveKeys=['KeyW','KeyA','KeyS','KeyD']
+const turnKeys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']
+function handleTravel(e){
+ const code=e.code
+ if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing||!$('#panel').hidden)return false
+ if(e.target.isContentEditable||e.target.matches?.('textarea,select,input:not([type=range])'))return false
+ const shift=code==='ShiftLeft'||code==='ShiftRight'
+ if(!moveKeys.includes(code)&&!(current===freeView&&(shift||turnKeys.includes(code))))return false
+ if(!shift)e.preventDefault()
+ if(e.repeat)return true
+ if(current!==freeView){
+  beginFree()
+  if(current!==freeView)return false
+ }
+ if(e.shiftKey&&!shift&&!free.keys.has('ShiftRight'))free.keys.add('ShiftLeft')
+ free.keys.add(code)
+ if(!shift&&!walkingKeys){
+  walkingKeys=true
+  // A short tap must still move even if keyup precedes the next frame.
+  previous=performance.now()
+  free.advance(.016)
+  draw()
+ }
+ return true
+}
+window.addEventListener('keyup',e=>{
+ if(current!==freeView)return
+ free.keys.delete(e.code)
+ if(!e.shiftKey){free.keys.delete('ShiftLeft');free.keys.delete('ShiftRight')}
+ if(!walkingKeys)return
+ // Releasing one of two opposing keys must restart an idle frame loop.
+ if(![...moveKeys,...turnKeys].some(code=>free.keys.has(code)))walkingKeys=false
+ if(!frame)previous=performance.now()
+ draw()
+})
 function walk(){
  if(!stroll.active){
   stroll.direction=current===38||current===42?-1:1
@@ -2580,6 +2682,10 @@ function act(){
 }
 action.onclick=act
 function activities(i){
+ stopKeys()
+ $('#travel').hidden=true
+ $('#roam').setAttribute('aria-pressed','false')
+ $('#roam').classList.remove('on')
  stroll.active=stroll.running=false
  control.enabled=true
  document.body.classList.remove('walking')
@@ -2599,6 +2705,7 @@ function activities(i){
 function animate(now){
  const dt=previous?min(stroll.running?.45:.22,(now-previous)/1000):0
  previous=now
+ if(current===freeView)return advanceFree(max(0,min(.14,dt)))
  if(stroll.running){
   const s=stroll
   const speed=s.fast?5.9:1.72
@@ -2634,16 +2741,20 @@ function draw(change=true){
   }
   dirty=false
   const fullRatio=min(devicePixelRatio,1.6)
-  const moving=stroll.running||dragging&&current!==8&&!isFlag()
+  const moving=walkingKeys||stroll.running||dragging&&current!==8&&!isFlag()
   const ratio=moving?min(fullRatio,Math.sqrt(650000/(innerWidth*innerHeight))):fullRatio
   if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio)
   const distance=cam.position.distanceTo(control.target)
   // Omit the river for inland views facing away from the bank.
   const courtyard=[2,3,4,5,6,7,8,9,10,12,13,14,16,52,53].includes(current)&&distance<14
   land.visible=stonesRoad.visible=!courtyard
-  water.visible=!courtyard&&!stroll.active&&(control.target.z>cam.position.z||cam.position.y>150||cam.position.z> -310)
-  const range=stroll.active?(stroll.running?68:130):distance<13&&current!==26&&current!==30&&current<37?133:current===-2?2000:1140
-  const nearFog=stroll.active?.95:current>=0&&current!==26&&current!==30&&current<37?Math.max(0,Math.min(1,(24-distance)/11)):0
+  const manual=current===freeView,river=manual&&cam.position.z>98
+  water.visible=(!manual||river)&&!courtyard&&!stroll.active&&(control.target.z>cam.position.z||cam.position.y>150||cam.position.z> -310)
+  const street=stroll.active||manual&&cam.position.z<=210
+  const closeView=!manual&&distance<13&&current!==26&&current!==30&&current<37
+  const range=street?(stroll.running||walkingKeys?68:130):closeView?133:current===-2?2000:1140
+  haloRange.value=manual?range:2400
+  const nearFog=street?.95:current>=0&&current!==26&&current!==30&&current<37?Math.max(0,Math.min(1,(24-distance)/11)):0
   const overview=current===-2
   water.material.uniforms.plan.value=overview?1:0
   scene.fog.density=overview?.00026:T.MathUtils.lerp(night?.00108:.00078,.019,nearFog)
@@ -2652,7 +2763,7 @@ function draw(change=true){
   stairSurface.visible=builtSlope.visible=!rawSlope.visible&&!courtyard
   for(const mesh of districts){
    const b=mesh.boundingSphere
-   mesh.visible=!(rawSlope.visible?mesh.userData.east:mesh.userData.raw)&&cam.position.distanceTo(b.center)<(courtyard?(mesh.userData.fine?21:94):mesh.userData.fine?(stroll.active?37:94):range)+b.radius
+   mesh.visible=!(rawSlope.visible?mesh.userData.east:mesh.userData.raw)&&cam.position.distanceTo(b.center)<(courtyard?(mesh.userData.fine?21:94):mesh.userData.fine?(street?37:94):range)+b.radius
   }
   for(const {root,east,dayOnly} of residents)root.visible=!(dayOnly&&night)&&(!east||!rawSlope.visible)&&cam.position.distanceToSquared(root.position)<10000
   cam.layers.enable(1)
@@ -2662,7 +2773,7 @@ function draw(change=true){
   const used=[]
   for(let [b,p] of markers){
    let v=p.clone().project(cam),x=(1+v.x)*innerWidth/2,y=(1-v.y)*innerHeight/2
-   b.hidden=!pins||current>=0||v.z>1||x<48||x>innerWidth-48||y<90||y>innerHeight-108||used.some(([a,c])=>abs(x-a)<96&&abs(y-c)<44)
+   b.hidden=!pins||current===freeView||current>=0||v.z>1||x<48||x>innerWidth-48||y<90||y>innerHeight-108||used.some(([a,c])=>abs(x-a)<96&&abs(y-c)<44)
    if(!b.hidden){used.push([x,y]);b.style.left=x+'px';b.style.top=y+'px'}
   }
  })
@@ -2682,7 +2793,8 @@ function time(dark){
  lit.color.set(dark?0xffbe55:0xe68539).multiplyScalar(dark?3.5:.4)
  scene.userData.windowLight.intensity=dark?.3:22
  glow.intensity=dark?9:0;glow.position.copy(control.target).add(new V(0,1.65,1.5))
- if(stroll.active){
+ if(stroll.active||current===freeView){
+  glow.color.set(0xffa053)
   nearestLamp()
  }else if(current===54){
   glow.position.copy(point(-1.8,-305.06,tide+2.67))
@@ -2762,8 +2874,11 @@ function resize(){
  cam.aspect=innerWidth/innerHeight
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))
  renderer.setSize(innerWidth,innerHeight);backdrop.clear()
- if(stroll.active){
-  cam.fov=cam.aspect<1?88:72;cam.updateProjectionMatrix();routeEye();draw()
+ if(stroll.active||current===freeView){
+  cam.fov=cam.aspect<1?88:72;cam.updateProjectionMatrix()
+  if(stroll.active)routeEye()
+  else freeEye()
+  draw()
  }else look(current,true)
 }
 function rain(show){
@@ -2781,7 +2896,8 @@ $('#menu').onclick=()=>{
  $('#panel').hidden=!$('#panel').hidden
  if(!$('#panel').hidden){
   if(stroll.running)run(false)
-  buttons[current]?.scrollIntoView({block:'center'})
+  stopKeys()
+  buttons[viewIndex()]?.scrollIntoView({block:'center'})
  }
 }
 $('#hide').onclick=()=>$('#panel').hidden=true
@@ -2789,9 +2905,10 @@ $('#story').onclick=()=>{
  $('#note').hidden=!$('#note').hidden
  $('#story').setAttribute('aria-expanded',!$('#note').hidden)
 }
-$('#back').onclick=()=>look((max(0,current)+places.length-1)%places.length)
-$('#next').onclick=()=>look((current+1)%places.length)
-$('#reset').onclick=()=>look(current,true)
+const viewIndex=()=>current===freeView?returnView:current
+$('#back').onclick=()=>look((max(0,viewIndex())+places.length-1)%places.length)
+$('#next').onclick=()=>look((viewIndex()+1)%places.length)
+$('#reset').onclick=()=>look(viewIndex(),true)
 for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{
  const i=+b.dataset.view
  look(i)
@@ -2812,13 +2929,18 @@ $('#clear').onclick=clearView
 let startTap
 const screenCanvas=renderer.domElement
 screenCanvas.addEventListener('pointerdown',e=>{
- startTap={x:e.clientX,y:e.clientY,id:e.pointerId,yaw:stroll.yaw,pitch:stroll.pitch}
- if(stroll.active)screenCanvas.setPointerCapture(e.pointerId)
+ const view=current===freeView?free.p:stroll
+ startTap={x:e.clientX,y:e.clientY,id:e.pointerId,yaw:view.yaw,pitch:view.pitch}
+ if(stroll.active||current===freeView)screenCanvas.setPointerCapture(e.pointerId)
 })
 screenCanvas.addEventListener('pointermove',e=>{
- if(!stroll.active||startTap?.id!==e.pointerId)return
+ if((!stroll.active&&current!==freeView)||startTap?.id!==e.pointerId)return
  const dx=e.clientX-startTap.x,dy=e.clientY-startTap.y
  if(hypot(dx,dy)<4)return
+ if(current===freeView){
+  free.turn(startTap.yaw+dx*4/innerWidth,startTap.pitch-dy*2/innerHeight)
+  freeEye();draw();return
+ }
  if(stroll.running)run(false)
  stroll.yaw=startTap.yaw+dx*4/innerWidth
  stroll.pitch=max(-1.2,min(1.2,startTap.pitch+dy*2/innerHeight))
@@ -2841,14 +2963,16 @@ screenCanvas.addEventListener('pointerup',e=>{
  }else if(current===8&&ray.intersectObjects(winch.targets).length)act()
 })
 window.onkeydown=e=>{
+ if(handleTravel(e))return
  if(e.key==='Escape'){
   if(document.body.classList.contains('clean'))clearView()
   else if(!$('#panel').hidden)$('#panel').hidden=true
+  else if(current===freeView)leaveFree()
   else if(stroll.active)$('#leave').click()
   else if(!$('#note').hidden)$('#story').click()
  }
  if(e.key.toLowerCase()==='h')clearView()
- if(e.target.tagName==='INPUT')return
+ if(e.target.tagName==='INPUT'||current===freeView&&turnKeys.includes(e.code))return
  if(e.key==='ArrowRight')$('#next').click()
  if(e.key==='ArrowLeft')$('#back').click()
  if(e.code==='Space'&&e.target.tagName!=='BUTTON'){
