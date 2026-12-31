@@ -74,7 +74,7 @@ export function walkable(surfaces,districts,shapes,slope,tide){
    if(post&&a*a+b*b>(w+radius)**2)continue
    const top=block.top+a*block.sx+b*block.sz
    if(top<=feet+step){
-    if(dx<.012&&dz<.012&&!post)level=max(level,top)
+    if(post?w>1&&a*a+b*b<w*w:dx<.012&&dz<.012)level=max(level,top)
    }else ceiling=min(ceiling,base)
   }
   if(level>feet+step||ceiling<level+.78)return null

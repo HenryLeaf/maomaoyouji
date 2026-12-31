@@ -1,5 +1,5 @@
 // Local coordinates in the cat's frame. +z is the nose, y=0 is the floor.
-// Keep each body in one mesh. Only cats following something need a neck joint.
+// A fixed body, a turning head and a pair of eyes that can close together.
 import * as T from 'three'
 const {PI,sin,cos,abs}=Math
 const black=0x29242a,milk=0xffeed6
@@ -81,15 +81,22 @@ export function contact(root,x,y,z,w,d){
  return m
 }
 
-export function resident(scene,position,{coat,cloth,pose='sit',size=1,yaw=0,turn=0,tilt=0,tail=1,moving=false}){
+export function resident(scene,position,{coat,cloth,pose='sit',size=1,yaw=0,turn=0,tilt=0,tail=1,moving=false,walking=false,elder=false}){
  const [fur,ink,light,iris]=coats[coat]
  const root=new T.Group(),head=new T.Group()
  root.position.copy(position);root.rotation.y=yaw;root.scale.setScalar(size)
  scene.add(root);root.add(head)
+ const kitten=size<.76
+ const stout=['marmalade','smoke'].includes(coat)&&size>=.93
+ const longhair=coat==='seal'||coat==='snow'&&size>.9
+ if(stout)root.scale.x*=1.15
+ if(kitten)root.scale.y*=.92
+ if(elder)root.scale.set(size*1.13,size*.91,size*1.04)
  const sitting=pose==='sit',sleep=['curl','nap','belly'].includes(pose)
  const belly=pose==='belly',up=pose==='stand',low=pose==='watch',curl=pose==='curl'
  const white=['marmalade','calico','tux','snow'].includes(coat),patch=coat==='calico'
  const stripe=['ginger','tabby','marmalade'].includes(coat),mask=coat==='seal'
+ const feet=[]
  const toe=white?milk:mask?ink:light
  const height=sitting?.673:up?.52:low?.295:belly?.152:.162
  const body=model(root,false),o=body.oval
@@ -120,6 +127,18 @@ export function resident(scene,position,{coat,cloth,pose='sit',size=1,yaw=0,turn
    o(s*.133,.223,-.299,.089,.104,.146,fur,.18,-s*.4)
    o(s*.191,.314,-.396,.055,.05,.084,toe,-.3)
    o(s*.191,.36,-.387,.028,.012,.029,0xc68172)
+  }else if(walking){
+   for(const front of [true,false]){
+    const pivot=new T.Group()
+    pivot.position.set(s*(front?.086:.117),.346,front?.219:-.245)
+    root.add(pivot)
+    const limb=model(pivot,false)
+    limb.oval(0,-.132,front?-.015:.031,.066,.172,.08,fur,front?-.13:.22)
+    limb.oval(0,-.248,0,.047,.083,.047,light)
+    limb.oval(0,-.306,.026,.062,.04,.092,toe)
+    limb.finish()
+    feet.push({pivot,offset:(front?0:1.58)+(s<0?Math.PI:0)})
+   }
   }else{
    const q=up?.24:sitting?.232:.31
    o(s*.142,up?.266:sitting?.173:.113,-.086,.094,up?.165:sitting?.173:.111,.17,patch&&s<0?ink:fur,.26)
@@ -140,16 +159,29 @@ export function resident(scene,position,{coat,cloth,pose='sit',size=1,yaw=0,turn
  if(belly)wrap(body,0,.166,-.087,.222,.16,.142,PI,cloth,1)
  else if(sitting)wrap(body,0,.375,.031,.227,.207,.183,-.95,cloth,tail)
  else wrap(body,0,b,-.04,w+.022,h+.021,.16,0,cloth,tail)
+ if(longhair&&!belly){
+  for(let j=-4;j<=4;j++){
+   const a=j*.345
+   o(.156*sin(a),height-.117,.228+.115*cos(a),.063,.106,.071,white?milk:light,.2,0,-a*.39)
+  }
+ }
  body.finish()
  contact(root,0,.001,-.02,w*3.1,sitting?.84:1.11)
  head.position.set(curl?.071:0,height,belly?.343:sitting?.213:.287)
  head.rotation.set(-tilt,turn,belly?1.31:curl?.22:0,'YXZ')
- const face=model(head,moving),f=face.oval
+ if(kitten)head.scale.set(1.14,1.19,1.09)
+ if(elder)head.scale.set(1.03,.94,1.06)
+ const face=model(head,true),f=face.oval
+ const lids=new T.Group()
+ lids.position.y=.013
+ head.add(lids)
+ const eyes=model(lids,true)
  f(0,0,0,.193,.158,.163,(x,y,z)=>{
   if(patch){
    if(x<-.23+.24*y&&y>-.36)return ink
    if(x>.12+.19*y&&y>-.15)return light
   }
+  if(elder&&y<-.14&&z>.45)return milk
   if(mask&&y<.33&&z>.5)return ink
   if(white&&(y<-.31||abs(x)<.145-.19*y&&z>.65))return milk
   if(stripe&&((y>.33&&z>.2&&cos(23*x-1.4*abs(y))>.37)||(y<.02&&abs(x)>.64&&cos(y*25+z*4)>.4)))return ink
@@ -168,16 +200,29 @@ export function resident(scene,position,{coat,cloth,pose='sit',size=1,yaw=0,turn
   }
   if(sleep)face.tube([[.044*s,-.001,.158],[.083*s,-.012,.148],[.119*s,.005,.124]],.0054,black,8)
   else{
-   f(.079*s,.013,.139,.038,.031,.014,black,0,s*.38)
-   f(.079*s,.013,.142,.034,.027,.014,iris,0,s*.38)
-   f(.082*s,.013,.15,.018,.026,.009,0x172026,0,s*.38)
-   f(.085*s-.009,.025,.157,.007,.007,.006,0xffffea)
+   eyes.oval(.079*s,0,.139,.038,.031,.014,black,0,s*.38)
+   eyes.oval(.079*s,0,.142,.034,.027,.014,iris,0,s*.38)
+   eyes.oval(.082*s,0,.15,.018,.026,.009,0x172026,0,s*.38)
+   eyes.oval(.085*s-.009,.012,.157,.007,.007,.006,0xffffea)
   }
   f(.034*s,-.049,.148,.053,.041,.042,mask?0x896c61:white?milk:light)
   for(let j=-1;j<=1;j++)face.tube([[s*.062,-.048,.183],[s*.137,-.043+j*.012,.187],[s*.235,-.05+j*.034,.164]],.0016,0xf0dfbc,7)
  }
  f(0,-.078,.136,.048,.028,.037,white?milk:light)
  f(0,-.03,.186,.023,.014,.013,mask?black:0xa65b50)
+ if(!sleep)eyes.finish()
  face.finish()
- return {root,head}
+ // The still-camera colour/depth cache can retain the street and the
+ // bodies at rest. The walking cat, including its contact shade, moves.
+ if(walking)root.traverse(part=>{part.castShadow=false;part.layers.set(1)})
+ function stride(distance,amount){
+  const t=distance/size*2*PI/.76
+  for(const {pivot,offset} of feet){
+   const phase=t+offset
+   pivot.rotation.x=amount*Math.sin(phase)*.54
+   pivot.position.y=.346+amount*(.069*Math.max(0,Math.cos(phase))-.306*(1-Math.cos(pivot.rotation.x)))
+  }
+  head.position.y=height+.014*amount*sin(2*t)
+ }
+ return {root,head,moving,walking,sleep,stride,lids}
 }
