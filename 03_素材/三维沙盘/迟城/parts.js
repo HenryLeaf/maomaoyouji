@@ -1,0 +1,117 @@
+import * as T from 'three'
+import {PI,sin,cos} from './atlas.js'
+export const V=T.Vector3,C=c=>new T.Color(c),scene=new T.Scene()
+let seed=239
+export const rnd=()=>((seed=seed*16807%2147483647)/2147483647), rand=(a,b)=>a+(b-a)*rnd(), pick=a=>a[Math.floor(rnd()*a.length)]
+export const tint=(c,a,b)=>C(c).multiplyScalar(rand(a,b))
+export const paint=new T.MeshLambertMaterial(), lamp=new T.MeshLambertMaterial({emissive:0xff8c30,emissiveIntensity:0})
+export const shape={
+ block:new T.BoxGeometry(), post:new T.CylinderGeometry(1,1,1,10),
+ limb:new T.CylinderGeometry(.71,1,1,6), pebble:new T.DodecahedronGeometry(1),
+ ball:new T.SphereGeometry(1,12,9),
+ shade:new T.PlaneGeometry(),light:new T.BoxGeometry(),globe:new T.SphereGeometry(1,9,7),
+ crown:new T.DodecahedronGeometry(1,0),leaf:new T.PlaneGeometry(),tuft:new T.PlaneGeometry(),
+ rim:new T.TorusGeometry(1,.065,5,24)
+}
+export function geo(p,idx,colors){
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(idx)
+ if(colors)g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ g.computeVertexNormals()
+ return g
+}
+function texture(kind){
+ const a=document.createElement('canvas');a.width=a.height=256
+ const ctx=a.getContext('2d')
+ if(kind==='shade'){
+  const r=ctx.createRadialGradient(128,128,0,128,128,127)
+  r.addColorStop(0,'#1a1321b5');r.addColorStop(.5,'#201a3244');r.addColorStop(1,'#1c122000')
+  ctx.fillStyle=r;ctx.fillRect(0,0,256,256)
+ }else{
+  const grass=kind==='grass'
+  for(let i=0;i<(grass?49:400);i++){
+   const a=rnd()*PI*2,r=Math.sqrt(rnd())*118,x=128+cos(a)*r,y=128+sin(a)*r
+   ctx.fillStyle='hsl(60,13%,'+rand(74,100)+'%)';ctx.beginPath()
+   if(grass){
+    const u=rand(28,228),h=rand(52,248)
+    ctx.moveTo(u-4,256);ctx.lineTo(u+rand(-35,35),256-h);ctx.lineTo(u+3,256)
+   }else ctx.ellipse(x,y,rand(1.8,4.5),rand(4,10),a+rand(-.6,.6),0,PI*2)
+   ctx.fill()
+  }
+ }
+ const tex=new T.CanvasTexture(a);return tex
+}
+const foliage=new T.MeshLambertMaterial({map:texture('leaf'),alphaTest:.35,side:T.DoubleSide})
+const tuft=new T.MeshLambertMaterial({map:texture('grass'),alphaTest:.27,side:T.DoubleSide})
+const contact=new T.MeshBasicMaterial({map:texture('shade'),transparent:true,depthWrite:false})
+const crown=new T.MeshLambertMaterial({flatShading:true})
+const mats={tile:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),shade:contact,light:lamp,globe:lamp,crown,leaf:foliage,tuft}
+const stacks=new Map(),instances=[],obj=new T.Object3D()
+let base=new T.Matrix4(),lod=0,fall=0
+export function local(x,y,z,yaw,f){
+ const prev=base
+ base=new T.Matrix4().multiplyMatrices(prev,new T.Matrix4().makeRotationY(yaw).setPosition(x,y,z))
+ f();base=prev
+}
+export function detail(f){const old=lod;lod=1;f();lod=old}
+export function seasonal(type,f){const old=fall;fall=type;f();fall=old}
+function emit(type,color){
+ obj.updateMatrix()
+ const m=new T.Matrix4().multiplyMatrices(base,obj.matrix),e=m.elements
+ if(!e.every(Number.isFinite)||m.determinant()<=0)throw Error('几何尺寸有误 '+type)
+ const span=lod?12:(fall===3?120:32),key=[type,fall,lod,Math.floor(e[12]/span),Math.floor(e[14]/span)].join('/')
+ if(!stacks.has(key))stacks.set(key,{type,lod,fall,items:[]})
+ stacks.get(key).items.push([m,C(color)])
+}
+export function put(type,x,y,z,w,h,d,c,a=0,b=0,r=0){
+ obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.set(b,a,r,'YXZ');emit(type,c)
+}
+export const box=(...p)=>put('block',...p),ball=(...p)=>put('ball',...p)
+export const post=(x,y,z,r,h,c)=>put('post',x,y+h/2,z,r,h,r,c)
+export const shadow=(x,y,z,w,d)=>put('shade',x,y+.002,z,w,d,1,0xffffff,0,-PI/2)
+export function beam(a,b,w,c,d=w,branch=false){
+ const p=new V(...a),q=new V(...b),l=p.distanceTo(q)
+ obj.position.lerpVectors(p,q,.5)
+ if(branch)obj.scale.set(w,l,d);else obj.scale.set(w,d,l)
+ obj.quaternion.setFromUnitVectors(branch?new V(0,1,0):new V(0,0,1),q.sub(p).normalize())
+ emit(branch?'limb':'block',c)
+}
+export function finish(){
+ for(let batch of stacks.values()){
+  const {type,lod,fall,items}=batch
+  const m=new T.InstancedMesh(shape[type],mats[type]||paint,items.length)
+  items.forEach(([mat,col],i)=>{m.setMatrixAt(i,mat);m.setColorAt(i,col)})
+  m.name=type
+  m.castShadow=!['shade','tuft','light','globe'].includes(type)
+  m.receiveShadow=m.castShadow||type==='tuft'
+  m.computeBoundingSphere()
+  scene.add(m);instances.push({type,lod,fall,m,items:fall?items:null})
+ }
+ stacks.clear()
+}
+export function zoom(eye){
+ for(const {m,lod} of instances)if(lod)m.visible=m.boundingSphere.distanceToPoint(eye)<17
+}
+export function season(t){
+ const mat=new T.Matrix4()
+ for(const {type,m,fall,items} of instances){
+  if(!fall)continue
+  if(fall===4){m.visible=t>0;m.count=t===1?Math.ceil(items.length*.18):items.length;continue}
+  if(fall===5){m.visible=t===2;continue}
+  const swatches=t===0?[0x457449,0x789b49,0x98ad59]:t===1?[0x73925d,0xc8bb50,0xf1af4b,0xdd7536,0x9eae4e]:[0xde8737,0xc15521,0xf6bc4c,0xb97938]
+  let n=0
+  items.forEach(([mt,c],i)=>{
+   // Consistent autumn colour per tree. Blue channel carries a stable thinning key.
+   const k=c.g
+   if(t===2 && c.b < (fall===3?.45:.79))return
+   const factor=t===2?(fall===3?.67:.43):t===1?.94:1.06
+   mat.copy(mt).scale(new V(factor,factor,factor))
+   const a=t===1?(k<.48?0:k<.73?4:k<.87?1:k<.965?2:3):Math.floor(k*swatches.length)%swatches.length
+   m.setColorAt(n,C(swatches[a]).multiplyScalar(c.r*(type==='leaf'?1.25:1)))
+   m.setMatrixAt(n++,mat)
+  })
+  m.count=n;m.instanceMatrix.needsUpdate=true
+  if(m.instanceColor)m.instanceColor.needsUpdate=true
+  m.visible=!!n
+ }
+}

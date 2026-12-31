@@ -1,0 +1,15 @@
+{
+  "name": "chicheng",
+  "version": "1.0.0",
+  "description": "迟城 · 猫眼行路和三季榆荫的离线三维沙盘",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node check.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.180.0"
+  },
+  "private": true
+}

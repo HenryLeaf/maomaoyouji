@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>迟城 · 榆荫与秋水 | 猫猫游记</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#132921e8;--rule:#fff4c13d;--bright:#fff4d5;--gold:#f8d591}
+body{margin:0;color:#fff8e6;background:#344e46;overflow:hidden;font:15px/1.6 'Songti SC','STSong','Noto Serif CJK SC','SimSun',serif}
+button{font:inherit;cursor:pointer;color:inherit;background:none;border:0;white-space:nowrap;line-height:1.45;min-height:40px;padding:9px 13px}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+button:not([aria-pressed=true]):hover{background:#fff7ba21}
+button[aria-pressed=true]{color:#172e26;background:var(--gold)}
+canvas{display:block;touch-action:none}
+header,article,footer,aside,#corner,#glow,#tools,#card,#ruler,#compass,#labels,#route,#open,#status{position:fixed}
+#glow,#labels,#route{inset:0;pointer-events:none;width:100%;height:100%}
+#glow{background:linear-gradient(135deg,#15251d88,transparent 25%),linear-gradient(0deg,#0e201dd6,transparent 29%)}
+header{top:25px;left:32px;text-shadow:0 1px 10px #081d18aa;pointer-events:none}
+small{font:12px/1.55 'Noto Serif CJK SC',serif;letter-spacing:.21em}
+header small{border-left:2px solid var(--gold);padding-left:9px}
+h1,h2,p{margin:0;font-weight:500}
+h1{font-size:48px;line-height:1.35;letter-spacing:.18em}
+.seal{display:inline-block;font:12px/1 serif;border:1px solid #ffd6ad;padding:4px 3px;height:37px;vertical-align:middle;letter-spacing:.1em;writing-mode:vertical-rl;color:#fff3d5;background:#a8432e;box-shadow:inset 0 0 0 1px #ac4736,inset 0 0 0 2px #f5cc9e}
+.bar,aside,#card,#compass,#open,#trip{background:var(--ink);backdrop-filter:blur(9px);border:1px solid var(--rule);border-radius:6px;box-shadow:0 4px 22px #18291f27}
+.bar{display:flex;overflow:hidden;align-items:stretch}
+.bar button+button{border-left:1px solid var(--rule)}
+#corner{right:26px;top:24px;display:flex;gap:9px}
+#tools{right:26px;bottom:24px}
+#compass{top:81px;right:26px;padding:0 5px 3px;background:#18291fd4;display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--gold)}
+#rose{height:32px;width:32px}
+article{left:32px;bottom:80px;max-width:480px;text-shadow:0 1px 4px #0c211e,0 0 14px #102f25}
+h2{letter-spacing:.13em;font-size:29px;margin:2px 0}
+article small{color:var(--gold)}
+article p{font-size:15px;letter-spacing:.055em;line-height:1.76}
+footer{left:50%;bottom:24px;transform:translateX(-50%);font-size:15px}
+#prev,#next{font:23px/1 Georgia;padding:7px 14px}
+#menu{color:var(--gold);min-width:136px}
+#help{position:fixed;left:32px;bottom:32px;font:12px/1.55 sans-serif;color:#fff7e4c9;letter-spacing:.07em;pointer-events:none}
+#trip{position:fixed;display:flex;align-items:center;gap:8px;bottom:85px;left:50%;transform:translateX(-50%);width:min(460px,94%);padding:3px 6px;font-size:14px;white-space:nowrap}
+#trip input{width:100%;min-width:40px;accent-color:var(--gold);cursor:pointer}
+#trip span{color:var(--gold);min-width:5em}
+#trip button{padding-inline:8px}
+aside{bottom:82px;left:50%;transform:translateX(-50%);width:min(520px,94%);max-height:min(70vh,560px);overflow:auto;padding:16px}
+#list{display:grid;grid-template-columns:repeat(2,1fr);gap:3px}
+#list button{text-align:left;border-top:1px solid var(--rule)}
+#list em{display:inline-block;font:12px Georgia;margin-right:12px;color:#dfbc83}
+#list [aria-current=true]{background:#ffdba827;color:var(--gold)}
+#list span{display:block;font-size:11px;padding-left:25px;opacity:.73}
+aside h3,#card h3{font-weight:500;margin:6px 0 15px;font-size:18px;letter-spacing:.12em}
+.close{float:right;font:23px/1 Georgia;padding:1px 10px}
+#card{right:24px;bottom:82px;width:294px;padding:16px 18px;font-size:14px}
+#card p{font-size:12px;line-height:1.7;opacity:.88}
+dl{display:grid;grid-template-columns:1fr auto;line-height:2.1}
+dd{margin:0;color:var(--gold)}
+#ruler{bottom:26%;left:50%;transform:translateX(-50%);text-align:center;color:#fff6df;background:#0c241acc;border-radius:4px;font:13px/1.5 sans-serif;padding:6px 12px}
+#bar{margin:6px auto 2px;height:8px;border:solid #ffe2a0;border-width:0 1px 2px;background:repeating-linear-gradient(90deg,#ffe2a0 0 1px,transparent 1px 10%)}
+#labels button{position:absolute;pointer-events:auto;min-height:0;padding:5px 10px;background:#12281edb;border:1px solid #e9dfbc8c;color:var(--bright);border-radius:3px;font-size:13px;line-height:1.45;letter-spacing:.1em;transform:translate(-50%,-100%) translateY(-17px);box-shadow:0 2px 7px #101e2266}
+#labels button:hover{background:#833e28}
+#labels button:before,#labels button:after{position:absolute;left:50%;content:"";top:100%;background:var(--gold);width:1px;height:17px}
+#labels button:after{border-radius:50%;width:6px;height:6px;transform:translate(-42%,15px);box-shadow:0 0 0 2px #12281e85}
+#route path{stroke:#ffe5a2;stroke-width:2.5;stroke-dasharray:5 5;fill:none;filter:drop-shadow(0 1px 1px #292215)}
+#open{bottom:24px;right:26px;opacity:.58}#open:hover,#open:focus-visible{opacity:1}
+[hidden],.clean #ui{display:none!important}
+#status{inset:0;display:grid;place-items:center;text-align:center;letter-spacing:.15em;background:#233c34}
+@media(max-width:1160px){#help{display:none}footer{left:25px;transform:none}}
+@media(max-width:790px){
+ #corner{right:13px;top:14px;flex-direction:column;gap:6px}button{padding:8px 10px;min-height:36px;font-size:14px}
+ #compass{top:109px;right:13px}header{top:14px;left:16px}h1{font-size:34px}small{font-size:11px}
+ article{left:17px;bottom:113px;max-width:82%}article p{font-size:14px}h2{font-size:22px}
+ footer{left:50%;transform:translateX(-50%);bottom:12px}#tools{left:50%;transform:translateX(-50%);right:auto;bottom:59px}
+ #card,aside{left:50%;right:auto;transform:translateX(-50%);bottom:107px;width:min(94%,405px);max-height:64vh;overflow:auto}
+ #list button{padding:6px 3px}#list span{padding-left:21px}#list em{margin-right:7px}
+ #menu{min-width:105px;padding:6px}#prev,#next{padding:4px 9px}
+ #ruler{bottom:auto;top:17%;font-size:11px}
+ #trip{bottom:108px;font-size:12px;gap:4px}#trip button{padding-inline:5px;font-size:13px}
+ #card{max-height:min(60vh,calc(83vh - 162px))}
+ #labels button{font-size:12px}
+}
+@media(max-height:520px){
+ header{top:10px;left:12px}h1{font-size:24px}#corner{flex-direction:row;top:9px;right:9px}
+ #compass{top:57px;right:10px}#tools{right:9px;left:auto;transform:none;bottom:9px}
+ button{font-size:13px;padding:6px 9px;min-height:33px}footer{bottom:9px;left:10px;transform:none}
+ article{left:14px;bottom:58px;max-width:72%}article p{font-size:13px}h2{font-size:20px}
+ #card,aside{max-height:65vh;bottom:55px}#trip{bottom:56px}
+ #card{right:14px;left:auto;transform:none;width:248px}#ruler{left:23%;top:41%;bottom:auto}
+}
+@media(max-width:640px) and (max-height:520px){#tools{bottom:51px}article p,#compass{display:none}#corner{flex-direction:column}#card,aside{bottom:92px}#trip{bottom:93px}#card{width:56%;max-height:54vh}}
+@media(max-width:371px){
+ footer button,#tools button{padding-inline:7px;font-size:13px}
+ #menu{min-width:90px}#prev,#next{padding-inline:7px}#list button{font-size:12px}
+ #corner button{padding-inline:8px}#trip button{font-size:12px}
+}
+</style>
+<body>
+<div id="ui">
+<div id="glow"></div>
+<svg id="route" aria-hidden="true"><path></path></svg><div id="labels"></div>
+<header><small>猫猫游记　／　未晞州</small><h1>迟城<span class="seal">试景</span></h1></header>
+<div id="corner">
+<div id="seasons" class="bar" aria-label="季节"><button>盛夏</button><button>初秋</button><button>深秋</button></div>
+<div id="time" class="bar" aria-label="光照"><button>晴昼</button><button>斜阳</button><button>月夜</button></div>
+</div>
+<button id="compass" aria-label="转向正北" title="转向正北">北<svg id="rose" viewBox="0 0 40 40"><path fill="#ffe6ad" d="M20 1L28 26L20 22L12 26Z"/><path fill="#a6b7a8" d="M20 39L28 26L20 22L12 26Z"/></svg></button>
+<article id="caption"><small id="where"></small><h2 id="title"></h2><p id="desc"></p></article>
+<div id="trip" hidden><button id="play">猫眼出发</button><input type="range" id="position" min="0" max="1000" value="0" aria-label="沿路行进"><span id="stage">旧渡</span><button id="return" aria-label="结束行路">×</button></div>
+<div id="help">拖动旋转　滚轮缩放　右键平移</div>
+<footer class="bar"><button id="all">全城</button><button id="top">俯瞰</button><button id="prev" aria-label="上一景">‹</button><button id="menu">风物录 · 十六景</button><button id="next" aria-label="下一景">›</button><button id="reset">复位</button></footer>
+<div id="tools" class="bar"><button id="cats" title="切换看猫的地方，点猫看它的反应">看猫</button><button id="pins">地名</button><button id="walk">行路</button><button id="scale">尺度</button><button id="clear">净览</button></div>
+<aside id="panel" hidden><button class="close" aria-label="关闭风物录">×</button><h3>迟城　／　风物录</h3><div id="list"></div></aside>
+<section id="card" hidden><button class="close" aria-label="关闭尺度">×</button><h3>一只猫的尺度</h3>
+<p>H 取成年猫自然站立的肩高，约 26 厘米。城内尺寸按此试摆。</p>
+<dl><dt>小猫肩高</dt><dd>0.7 H</dd><dt>猫眼机位</dt><dd>约 32 厘米</dd><dt>店门净宽 × 净高</dt><dd>1.55 × 2.12 H</dd><dt>矮案高度</dt><dd>0.5 H</dd><dt>石阶级高</dt><dd>0.135 H</dd><dt>摆渡船长</dt><dd>约 3.6 米</dd></dl>
+<p>标尺按画面中心的对焦距离换算。近处与远处的物件不在同一平面，不能直接比量。</p>
+</section>
+<div id="ruler" hidden><span></span><div id="bar"></div></div>
+</div>
+<button id="open" hidden>恢复</button>
+<div id="status">迟城　·　正铺开三维沙盘</div>
+<script>window.addEventListener('error',()=>{document.getElementById('status').textContent='沙盘未能载入，请用支持 WebGL 2 的浏览器打开。'})</script>
+<script>/*CITY*/</script></body></html>
