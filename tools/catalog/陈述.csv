@@ -47,3 +47,11 @@ F45,E19,inProvince,world,确认,E16,,,S21
 F46,E20,name,catalog,确认,,霜尾洲,,S22
 F47,E20,inProvince,world,确认,E16,,,S22
 F48,E20,name,catalog,确认,,芳草洲,F46,S24
+F49,E21,name,catalog,确认,,扑蝶州,,S25
+F50,E22,name,catalog,确认,,杏花镇,,S25
+F51,E22,inProvince,world,确认,E21,,,S26
+F52,E23,name,catalog,确认,,蝶塘镇,,S25
+F53,E23,name,catalog,确认,,花间溪,F52,S25
+F54,E23,inProvince,world,确认,E21,,,S26
+F55,E24,name,catalog,确认,,吹花渡,,S25
+F56,E24,inProvince,world,确认,E21,,,S26
