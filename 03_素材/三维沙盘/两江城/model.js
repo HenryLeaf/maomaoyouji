@@ -91,22 +91,22 @@ export function terrain(positions,indices,colors,parent=world) {
   return m
 }
 // 四坡瓦顶，长脊两端收山，四角翘起。
-function roof() {
+function roof(steps=4,tiers=2) {
   const p=[],uv=[],idx=[]
   const corners=[[-1,-1],[-1,1],[1,1],[1,-1]]
   for(let side=0;side<4;side++) {
     const [a,b]=corners[side],[c,d]=corners[(side+1)%4]
     const start=p.length/3
-    for(let v=0;v<3;v++){
-      const t=v/2
-      for(let j=0;j<=4;j++){
-        const f=j/4,x=a+(c-a)*f,z=b+(d-b)*f
+    for(let v=0;v<=tiers;v++){
+      const t=v/tiers
+      for(let j=0;j<=steps;j++){
+        const f=j/steps,x=a+(c-a)*f,z=b+(d-b)*f
         const y=(1-t)**1.45+(abs(f-.5)*2)**4*(.08+.16*t)
         p.push(.5*x*(.55+.45*t),y,.5*z*t)
         uv.push(f,1-t)
         if(v&&j){
-          const k=start+5*v+j
-          idx.push(k-6,k,k-5,k-6,k-1,k)
+          const k=start+(steps+1)*v+j
+          idx.push(k-steps-2,k,k-steps-1,k-steps-2,k-1,k)
         }
       }
     }
@@ -115,18 +115,18 @@ function roof() {
 }
 const cube=new T.BoxGeometry()
 const shapes={
-  flame:new T.ConeGeometry(1,1,7),box:cube, wall:cube, light:cube, roof:roof(), ball:new T.SphereGeometry(1,12,8),
+  flame:new T.ConeGeometry(1,1,7),box:cube, wall:cube, light:cube, roof:roof(),ridge:roof(2,1), ball:new T.SphereGeometry(1,12,8),
   crown:new T.IcosahedronGeometry(1,0), post:new T.CylinderGeometry(1,1,1,8),
   dot:new T.SphereGeometry(1,7,5), tip:new T.ConeGeometry(1,1,6),
   rim:new T.TorusGeometry(1,.11,6,16), window:new T.SphereGeometry(1,8,5)
 }
 shapes.pebble=shapes.crown
-const materials={flame:glow,light:glow,roof:snow,wall:sash,window:glow}
+const materials={flame:glow,light:glow,roof:snow,ridge:snow,wall:sash,window:glow}
 let parent=world, frame=new T.Matrix4()
 const batches=new Map(), tmp=new T.Object3D()
-export function local(x,y,z,angle,fn) {
+export function local(x,y,z,angle,fn,scale=1) {
   const saved=frame
-  frame=saved.clone().multiply(new T.Matrix4().makeRotationY(angle).setPosition(x,y,z))
+  frame=saved.clone().multiply(new T.Matrix4().makeRotationY(angle).scale(new T.Vector3(scale,scale,scale)).setPosition(x,y,z))
   fn()
   frame=saved
 }
@@ -141,7 +141,7 @@ function emit(type,c) {
   const matrix=frame.clone().multiply(tmp.matrix),e=matrix.elements
   if(!e.every(Number.isFinite)||matrix.determinant()<=0) throw Error('模型坐标有误 '+type)
   // 按街区合批。近景时，镜后和两侧的大多数屋舍都无需绘制。
-  const tile = parent===world ? Math.floor(e[12]/148)+','+Math.floor(e[14]/148) : ''
+  const tile = parent===world ? Math.floor(e[12]/320)+','+Math.floor(e[14]/320) : ''
   const key=[parent.id,tile,type].join('/')
   if(!batches.has(key)) batches.set(key,{parent,type,items:[]})
   batches.get(key).items.push([matrix,new T.Color(c)])

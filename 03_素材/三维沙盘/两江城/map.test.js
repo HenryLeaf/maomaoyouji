@@ -1,9 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Matrix4, Vector3} from 'three'
-import {views, waters, coast, islands, crossing, bed, pools} from './map.js'
+import {coast,islands,radius,west,east,mid,section,settlement,terrainPoint,resolution,grade,bankPoint} from './basin.js'
+import {views, waters, crossing, bed, pools,dockEast,dockWest} from './map.js'
 import {scene, finish, feast, summer, winter} from './model.js'
-import {buildLand} from './land.js'
+import {buildLand,parcels} from './land.js'
 import {buildFleet, moveFleet} from './fleet.js'
 import {setLight} from './atmosphere.js'
 
@@ -18,20 +19,71 @@ test('风物录机位互异且有限',()=>{
   }
 })
 
-test('冬桥从岸到岸有干路，石窝有水，春涨横断，平水淹没',()=>{
-  assert.equal(crossing(1,0)[0],coast(islands[0],0)[0])
-  assert.equal(crossing(1,1)[0],coast(islands[1],Math.PI)[0])
+test('六岛的方位、岸顶面积、四座散岛长宽与 v10 一致',()=>{
+  assert.deepEqual(islands.map(i=>[i.x,i.z]),[[515,42],[-403,-5],[-934,-802],[1120,652],[-386,834],[1625,-339]])
+  const bounds=[[936.20,1256.83],[550.82,812.42],[181.65,129.71],[153.14,108.59],[354.41,39.08],[50.20,33.95]]
+  const areas=islands.map((_,i)=>{
+    const [n,steps]=resolution(i)
+    const p=Array.from({length:n},(_,m)=>terrainPoint(i,steps,m))
+    const span=k=>Math.max(...p.map(a=>a[k]))-Math.min(...p.map(a=>a[k]))
+    assert.deepEqual([span(0),span(2)].map(x=>Number(x.toFixed(2))),bounds[i])
+    return p.reduce((area,[x,,z],j)=>area+x*p[(j+1)%n][2]-z*p[(j+1)%n][0],0)/20000
+  })
+  assert.ok(Math.abs(areas[0]-82.26)<.005&&Math.abs(areas[1]-32.90)<.005)
+  assert.ok(Math.abs(areas[1]/areas[0]-.4)<.00001)
+  const peak=i=>Math.max(...Array.from({length:100},(_,j)=>
+    Math.max(...Array.from({length:180},(_,m)=>coast(i,m*Math.PI/90,j/100)[1]))))
+  assert.ok(peak(0)>158&&peak(1)<15)
+})
+test('按地块统计住宅，留出街岛树院与江心独户',()=>{
+  const count=islands.map((_,i)=>{
+    const houses=i<2?parcels(i).homes:settlement(i).sites.filter(s=>s.n)
+    for(const {x,z} of houses)assert.ok(radius(i,x,z)<1)
+    return houses.length
+  })
+  assert.deepEqual(count,[4063,1862,20,20,43,1])
+  assert.equal(settlement(4).sites.filter(s=>!s.n).length,11)
+})
+test('按常水面与原版断面的交点复核上游、江盆、下游与清水江口宽度',()=>{
+  function width(x,z,dx,dz){
+    const cuts=[]
+    for(const side of [-1,1,0]){
+      let last
+      for(let j=-310;j<=310;j++){
+        const a=bankPoint(side,j*24,0),b=bankPoint(side,j*24,17)
+        const f=-a[1]/(b[1]-a[1]),u=a[0]+f*(b[0]-a[0])-x,v=a[2]+f*(b[2]-a[2])-z
+        if(last){
+          const [U,V]=last,t=(u*dz-v*dx)/((u-U)*dz-(v-V)*dx)
+          if(t>=0&&t<1)cuts.push(((u+t*(U-u))*dx+(v+t*(V-v))*dz)/Math.hypot(dx,dz))
+        }
+        last=[u,v]
+      }
+    }
+    cuts.sort((a,b)=>a-b)
+    return cuts.find(x=>x>0)-cuts.filter(x=>x<0).pop()
+  }
+  for(const [x,target] of [[-2950,2138],[480,3406],[2700,2558]]){
+    const w=width(x,x*grade,-grade,1)
+    assert.ok(Math.abs(w-target)<1,String(w))
+  }
+  assert.ok(Math.abs(width(-1450,1450,1,1)-1369)<1)
+})
+test('冬桥岸间长 216 米，中段宽 30 米，冬天能通行，春水横断，平水淹没',()=>{
+  assert.equal(east-west,216)
+  assert.deepEqual([west,mid,east].map(x=>section(x).w*2),[90,30,90])
+  assert.equal(crossing(1,0)[0],dockEast)
+  assert.equal(crossing(1,1)[0],dockWest)
   for(let j=0;j<=1300;j++)assert.ok(crossing(1,j/1300)[1]>waters[1].y)
   for(const [x,z] of pools)assert.ok(bed(x,z)<waters[1].y)
-  for(let z=-26;z<=26;z+=.1)assert.ok(bed(-6,z)<waters[2].y)
-  for(let x=-54;x<=54;x+=.5)for(let z=-26;z<=26;z+=.5)assert.ok(bed(x,z)<waters[0].y)
+  for(let z=-46;z<=46;z+=.1)assert.ok(bed(mid,z)<waters[2].y)
+  for(let x=west;x<=east;x+=.5)for(let z=-50;z<=50;z+=.5)assert.ok(bed(x,z)<waters[0].y)
 })
-
 test('平水短渡与春水绕行线都留出船体吃水',()=>{
   for(const w of [0,2])for(let j=0;j<=490;j++){
     const [x,y,z]=crossing(w,j/490)
     for(let u=-6;u<=6;u+=.5)for(let v=-2;v<=2;v+=.5){
       assert.ok(y-bed(x+u,z+v)>.2)
+      for(const i of [0,1])assert.ok(radius(i,x+u,z+v)>1)
     }
   }
 })
@@ -52,7 +104,7 @@ function residents(w,l,t=.5){
       const matrix=new Matrix4()
       m.getMatrixAt(j,matrix)
       const position=new Vector3().setFromMatrixPosition(matrix.premultiply(m.matrixWorld))
-      for(const other of places)assert.ok(other.distanceTo(position)>.85,'两只猫挤在一起')
+      for(const other of places)assert.ok(other.distanceTo(position)>.32,'两只猫挤在一起')
       assert.ok(position.y>waters[w].y,'猫身落入水中')
       places.push(position)
       styles.push(m.instanceColor.getX(j))
@@ -67,7 +119,7 @@ function residents(w,l,t=.5){
         m.getMatrixAt(j,matrix)
         const center=new Vector3().setFromMatrixPosition(matrix)
         const radius=matrix.getMaxScaleOnAxis()
-        for(const p of places)assert.ok(Math.hypot(p.x-center.x,p.z-center.z)>radius+.6,'碎石侵入猫的落脚处')
+        for(const p of places)assert.ok(Math.hypot(p.x-center.x,p.z-center.z)>radius+.32,'碎石侵入猫的落脚处')
       }
     })
   }
@@ -75,7 +127,7 @@ function residents(w,l,t=.5){
   assert.equal(counts.shawl,counts.coat)
   assert.equal(counts.tail,counts.coat)
   assert.equal(new Set(styles).size,8)
-  assert.equal(places.filter(v=>v.x>430&&v.z>190).length,1)
+  assert.equal(places.filter(v=>radius(5,v.x,v.z)<1).length,1)
   return {places,styles}
 }
 test('各水位有八种花色和完整披挂，那一户独住；冬夜才聚到火边',()=>{

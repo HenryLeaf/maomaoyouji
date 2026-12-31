@@ -4,7 +4,7 @@ import {scene,finish,prepareMaterials} from './model.js'
 import {setLight,frameLight} from './atmosphere.js'
 import {buildLand} from './land.js'
 import {buildFleet,moveFleet} from './fleet.js'
-import {views,waters,crossing} from './map.js'
+import {views,waters,crossing,quayPoint,dockWest,dockEast} from './map.js'
 
 const $=id=>document.getElementById(id)
 const paths={
@@ -38,17 +38,17 @@ function start(){
   const canvas=renderer.domElement
   $('map').append(canvas)
   canvas.setAttribute('aria-label','两江城三维沙盘')
-  const camera=new T.PerspectiveCamera(50,1,.09,4100)
+  const camera=new T.PerspectiveCamera(50,1,.05,34000)
   const controls=new OrbitControls(camera,canvas)
-  controls.minDistance=.68;controls.maxDistance=1500;controls.maxPolarAngle=Math.PI*.58
+  controls.minDistance=.68;controls.maxDistance=9800;controls.maxPolarAngle=Math.PI*.58
   controls.screenSpacePanning=false
-  controls.maxTargetRadius=810
+  controls.maxTargetRadius=3800
   prepareMaterials();buildLand();buildFleet();finish()
   let index=0,water=0,light=0,changed=true,labels=true,tour=false,running=false,step=0,time=0
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
   const slider=$('progress').querySelector('input')
   const pins=[]
-  const catViews=['等船的猫','屋顶晒台','逛船','临江低窗','一条街的岛','荫下小睡','石窝','篝火宴']
+  const catViews=['等船的猫','屋顶晒台','逛船','临江低窗','街岛','荫下小睡','石窝','篝火宴']
   const number=n=>String(n).padStart(2,'0')
   function menu(open){
     $('book').hidden=!open
@@ -83,7 +83,7 @@ function start(){
   }
   function look(eye,aim,fov) {
     camera.fov=fov
-    camera.near=Math.max(.04,Math.min(1.2,new T.Vector3(...eye).distanceTo(new T.Vector3(...aim))*.003))
+    camera.near=Math.max(.036,Math.min(12,new T.Vector3(...eye).distanceTo(new T.Vector3(...aim))*.003))
     camera.updateProjectionMatrix()
     camera.position.set(...eye)
     controls.target.set(...aim);controls.update()
@@ -92,26 +92,41 @@ function start(){
   function follow(){
     const [x,y,z]=crossing(water,step)
     if(water===1){
-      const next=crossing(water,Math.min(1,step+.052))
-      look([x-1.7,y+1.66,z+1.18],[x+6.4,next[1]+1.04,next[2]],59)
+      const next=crossing(water,Math.min(1,step+.024))
+      const eyeX=Math.min(dockEast-.38,x+.76)
+      const finish=Math.max(0,1-(x-dockWest)/8)
+      look([eyeX+finish*2.4,y+1.23-finish*.46,z+.41],[x-5,next[1]+.55,next[2]+finish*5],61)
     }
-    else look([x-6.3,y+4.4,z+9],[x+1.4,y+1.12,z],56)
+    else look([x+3.6,y+3.6,z+(water===0?-8.9:8.9)],[x-1.4,y+.78,z],56)
     slider.value=Math.round(step*1000)
   }
   function reset(){
     if(tour)return follow()
-    const {eye,aim,fov}=views[index]
+    let {eye,aim,fov}=views[index]
+    if(views[index].title==='荫下小睡'){
+      eye=[eye[0],eye[1]+waters[water].y,eye[2]]
+      aim=[aim[0],aim[1]+waters[water].y,aim[2]]
+    }
     const ratio=camera.aspect
-    const fit=index===0||index===views.length-1
-    const dist=fit?Math.max(1,(index===views.length-1?1.15:.58)/ratio):1
+    const fit=index===0||views[index].title==='江盆'||index===views.length-1
+    const dist=fit?Math.max(1,(index===0?1.45:1.08)/ratio):1
     const catScene=catViews.includes(views[index].title)
     const portrait=catScene&&ratio<.7
-    const scale=portrait?Math.min(1.44,.66/ratio):Math.min(1.63,dist)
+    const scale=portrait?Math.min(1.44,.66/ratio):Math.min(2.48,dist)
     const pos=eye.map((v,i)=>aim[i]+(v-aim[i])*scale)
-    if(index===0&&ratio<.8)pos[1]*=1.43
+    if(fit&&ratio<.8){
+      // 竖屏把岛群置于文字上方，留出两岸和外围散岛。
+      if(index===0){
+        const height=(innerWidth<365?2550:2370)/ratio
+        const z=innerWidth<365?181:132
+        look([-1530,height,z],[-235,0,z],60)
+      }
+      else look([342,3140/ratio,265],[342,0,135],60)
+      return
+    }
     // 低窗里不能向后穿墙，稍偏向窗沿的猫。
     if(portrait&&views[index].title==='临江低窗'){
-      look(eye,[-59,4.54,7.65],76)
+      look(eye,quayPoint(-59,4.54,7.65),76)
     }else look(pos,aim,Math.min(83,fov+(ratio<.93?fit?16:12:0)))
   }
   function jump(i,defaults=true){
@@ -145,13 +160,16 @@ function start(){
     camera.updateMatrixWorld()
     for(const {el,p,river} of pins){
       el.hidden=true
-      if(!labels||tour||camera.position.y<37||document.body.classList.contains('clean'))continue
-      if(river&&index!==views.length-1)continue
+      if(!labels||tour||camera.position.y<190||document.body.classList.contains('clean'))continue
+      if(small&&el.textContent==='内湾渡口')continue
+      if(river&&index!==views.length-1&&views[index].title!=='江盆')continue
       const v=p.clone().project(camera)
       if(v.z>1||v.z< -1)continue
       const x=(1+v.x)*innerWidth/2,y=(1-v.y)*innerHeight/2-23
-      if(x<(small?33:60)||x>innerWidth-(small?46:66)||y<112||y>innerHeight-(small?240:132))continue
-      if(used.some(([u,v])=>Math.abs(x-u)<(small?84:108)&&Math.abs(y-v)<67))continue
+      const margin=small?el.textContent.length*6+14:60
+      if(x<margin||x>innerWidth-margin||y<(small?87:112)||y>innerHeight-(small?225:132))continue
+      if(small&&x>innerWidth-61-margin&&y>innerHeight-424)continue
+      if(used.some(([u,v])=>Math.abs(x-u)<(small?67:108)&&Math.abs(y-v)<(small?48:67)))continue
       used.push([x,y]);el.hidden=false
       el.style.left=x+'px';el.style.top=y+'px'
     }
@@ -169,7 +187,7 @@ function start(){
       pins.push({el,p:new T.Vector3(...pin)})
     }
   })
-  for(const [text,x,z] of [['长须江',-413,-85],['清水江',-302,327],['长须江',391,22]]){
+  for(const [text,x,z] of [['长须江',-1520,-365],['清水江',-1210,1210],['长须江',1710,384]]){
     const el=document.createElement('span')
     el.className='rivername'
     el.textContent=text
@@ -179,7 +197,14 @@ function start(){
   for(const key of ['lights','waters']){
     Array.from($(key).children).forEach((el,n)=>el.onclick=()=>{
       if(key==='lights')light=n
-      else {water=n;if(tour)follow()}
+      else {
+        const dy=waters[n].y-waters[water].y
+        water=n
+        if(tour)follow()
+        else if(views[index].title==='荫下小睡'){
+          camera.position.y+=dy;controls.target.y+=dy;controls.update()
+        }
+      }
       menu(false);setLight(water,light);describe()
     })
   }
@@ -254,7 +279,11 @@ function start(){
       camera.position.y=waters[water].y+.19
       camera.lookAt(controls.target)
     }
-    if(changed)locate()
+    if(changed){
+      const near=Math.max(.036,Math.min(12,camera.position.distanceTo(controls.target)*.003))
+      if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix()}
+      locate()
+    }
     frameLight(renderer,camera,controls.target,time,changed)
     renderer.render(scene,camera)
     changed=false

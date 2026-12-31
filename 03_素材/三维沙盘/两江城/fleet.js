@@ -1,9 +1,11 @@
 import {cat} from './cats.js'
 import * as T from 'three'
-import {nearMainland, crossing} from './map.js'
+import {nearLand,grade} from './basin.js'
+import {nap,crossing} from './map.js'
 import {world,river,box,part,post,beam,group,local,lantern,wood,dark,cream,red,gold,pick,range,rnd,terrain} from './model.js'
 const {PI,cos,sin}=Math
 const ferry=new T.Group(), craft=[]
+const colors=[cream,cream,red,0xffbd60,0xef6c37]
 river.add(ferry)
 
 function hull() {
@@ -59,36 +61,40 @@ function vessel(parent,x,z,yaw,size,style,tint=cream){
       }
     }
     if(style==='ferry'||style==='nap'){
-      cat(-.46*s,.75*s,2.34*s,.13,1.07*s,0,style==='nap')
+      cat(-.46*s,.75*s,2.34*s,.13,.405,0,style==='nap')
       if(style==='ferry'){
-        cat(.66*s,.75*s,1.88*s,.87,.76*s,6,true)
-        cat(-.35*s,.75*s,-2.59*s,2.53,.98*s,2)
-        cat(.59*s,.75*s,-1.84*s,1.63,.82*s,7,true)
+        cat(.66*s,.75*s,1.88*s,.87,.292,6,true)
+        cat(-.35*s,.75*s,-2.59*s,2.53,.382,2)
+        cat(.59*s,.75*s,-1.84*s,1.63,.324,7,true)
       }
     }
   }))
 }
 export function buildFleet(){
-  vessel(ferry,0,0,0,1.18,'ferry',0x37716b)
-  vessel(river,-63,-236,-1.25,1,'nap',0x558271)
-  vessel(river,455,232,-.15,.76,'skiff')
-  for(let j=0;j<4;j++)vessel(river,55+2*(j%2),24+j*9.9,-1.24,1.27,j%2?'home':'canopy',pick([red,0xb07339,0x418073]))
-  for(const i of [-1,1])for(const j of [-1,1]){
-    for(let k=0;k<11;k++){
-      const z=j*(60+12*k),x=i*range(28,70)
-      if(nearMainland(x,z)||z>139&&x>50||z< -167||x>45&&z<90||z<0&&z> -75)continue
-      vessel(river,x,z,range(-.57,.57)+(rnd()<.5?PI:0),range(.83,1.46),pick(['sail','canopy','skiff']),pick([cream,red,0xf4b350,0x396568]))
-    }
-  }
+  vessel(ferry,0,0,0,.888,'ferry',0x37716b)
+  ferry.scale.x=1.856/(.888*3.16)
+  vessel(river,...nap,-1.25,.69,'nap',0x558271)
+  vessel(river,1630,-316,.94,.58,'skiff')
+  for(let j=0;j<3;j++)vessel(river,-137,-6-j*4,.92,.71,j%2?'home':'canopy',pick([red,0xb07339,0x418073]))
   const spots=[]
-  for(let j=0;j<285;j++){
-    const x=range(-448,391),z=range(-368,340)
-    if(nearMainland(x,z)||Math.abs(z)<68||Math.abs(x)<58||x>310&&z>100||z< -310||z>278)continue
-    if(Math.abs(z)>155&&Math.abs(z)<283||spots.some(([u,v])=>Math.hypot(x-u,z-v)<15))continue
-    spots.push([x,z])
-    vessel(river,x,z,range(-2.2,2.2),range(.85,1.73),rnd()<.67?'sail':'canopy',pick([cream,cream,red,0xffbd60,0xef6c37]))
+  function launch(x,z,yaw,size){
+    if(Math.hypot(x-nap[0],z-nap[1])<65||nearLand(x,z)||Math.hypot(x-1625,z+339)<280||Math.abs(x)<203&&Math.abs(z)<108)return
+    if(spots.some(([u,v,l])=>Math.hypot(x-u,z-v)<(size+l)*6.5+4))return
+    spots.push([x,z,size])
+    vessel(river,x,z,yaw,size,rnd()<.75?'sail':pick(['canopy','home']),pick(colors))
   }
-  for(const [x,z,size,yaw,color] of [[-35,136,2.22,.68,0xe54a24],[17,112,1.73,-.75,cream],[-5,178,1.6,-.6,0xffb241],[36,61,1.54,.91,red],[-20,-88,1.8,.8,cream],[9,-144,1.77,-.46,red],[-20,41,1.12,-.77,cream],[4,69,1,.9,0xec893d],[5,-74,1.28,.5,0xffd889]]){
+  // 长须江上下游、清水江口和两岛外侧的船流。内湾留给短渡。
+  for(let j=0;j<970;j++){
+    const x=range(-2200,2350),z=grade*x+range(-1430,1430)
+    const yaw=(rnd()<.5?PI:0)+PI*5/12+range(-.41,.41)
+    launch(x,z,yaw,range(1,2.76))
+  }
+  for(let j=0;j<165;j++){
+    const z=range(510,2310)
+    launch(-z+range(-650,650),z,-PI/4+range(-.33,.33),range(1.24,2.45))
+  }
+  for(let j=0;j<92;j++)launch(range(-141,80),range(-399,419),range(-.46,.46),range(.8,1.78))
+  for(const [x,z,size,yaw,color] of [[-35,136,2.22,.68,0xe54a24],[17,112,1.73,-.75,cream],[-5,178,1.6,-.6,0xffb241],[36,61,1.54,.91,red],[-20,-110,1.8,.8,cream],[9,-144,1.77,-.46,red],[-20,41,1.12,-.77,cream],[4,69,1,.9,0xec893d],[-97,117,1.28,.5,0xffd889]]){
     const b=new T.Group()
     vessel(b,0,0,0,size,'sail',color)
     river.add(b)
