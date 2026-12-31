@@ -1,5 +1,9 @@
+import {grid,heading,streets,flights,wharf} from './streets.js'
+import {harbor,cutInlets} from './harbor.js'
+import {front,garden,streetLife,roofPaths,traders} from './neighbors.js'
 import {east,west,section,islands,terrainPoint,resolution,coast,ground,radius,bankPoint,settlement,tau} from './basin.js'
 import {cat} from './cats.js'
+import {pierHeight,berths} from './vessels.js'
 import * as T from 'three'
 import {nap,bed,channel,pools,quayOrigin,quayScale,steps,dockEast,dockWest} from './map.js'
 import {group,summer,winter,feast,terrain,range,rnd,pick,part,box,post,beam,ball,wood,dark,red,gold,cream,slate,stone,leaf,blossom,local,tree,house,tile,lantern} from './model.js'
@@ -10,7 +14,7 @@ const rock=[0xb6936d,0xc8ac83,0x897860,0xa68d76]
 const color=new T.Color()
 
 // 依照旧版的径向、环向采样和对角线连接顶点。外岸则沿河岸铺网。
-function mesh(rows,cols,point){
+function mesh(rows,cols,point,port=false){
   const p=[],idx=[],c=[]
   for(let j=0;j<rows;j++)for(let m=0;m<cols;m++){
     const [x,y,z,tint,shade=1]=point(j,m),k=j*cols+m
@@ -18,7 +22,7 @@ function mesh(rows,cols,point){
     color.set(tint).multiplyScalar(shade).toArray(c,c.length)
     if(j&&m)idx.push(k-cols-1,k-cols,k,k-cols-1,k,k-1)
   }
-  return terrain(p,idx,c)
+  return terrain(p,port?cutInlets(p,idx,c):idx,c)
 }
 function landscape(){
   for(const side of [-1,1,0]){
@@ -32,26 +36,32 @@ function landscape(){
   }
   islands.forEach((island,i)=>{
     const [n,steps]=resolution(i)
-    mesh(steps+3,n+1,(j,m)=>{
+    const land=mesh(steps+3,n+1,(j,m)=>{
       const [x,y,z]=terrainPoint(i,j,m)
       const tint=j>steps?0x76685b:j===steps?stone:i>=2?0x8ca253:
         i===0&&y>18?0x737d51:i===1?0xb59873:0xaa996a
-      return [x,y,z,tint,range(.91,1.07)]
-    })
-    if(i<2)mainIsland(i)
+      return [x,y,z,i<2?0xffffff:tint,range(.91,1.07)]
+    },i===1)
+    land.name='island-'+i
+    if(i<2)mainIsland(i,land)
     else smallIsland(i)
   })
 }
-function home({x,y,z,w,n,angle},i){
+function home(site,i){
+  const {x,y,z,w,n,angle}=site
   const shop=i===4||i===1&&n>1,wall=pick(walls),roof=pick(roofs)
   const height=1.6*n+(shop&&n>1?.3:0),rise=n===1?1.1:shop?1.2:1.3
   const foundation=i===0?6.4:1.65
   local(x,y+.26,z,angle,()=>{
     box(0,-foundation/2,0,w,foundation,5,0x8e7a60)
-    part('wall',0,height/2,0,w,height,5,wall)
-    if(n>1)box(0,height-1.6,0,w+.4,.15,5.44,roof)
+    for(let level=0;level<n;level++){
+      part('wall',0,height-(level+.5)*1.6,0,w,1.6,5,wall)
+      if(level)box(0,height-level*1.6,0,w+.4,.15,5.44,roof)
+    }
+    if(height>1.6*n)box(0,.15,0,w,.3,5,wood)
     if(i<2){
       part('ridge',0,height,0,w+.71,rise,6.12,roof)
+      front(i,site,height,rise,roof)
       return
     }
     tile(0,height,0,w+.6,6.12,rise*.89,roof)
@@ -98,26 +108,36 @@ export function parcels(i){
   let seed=17011+i
   function roll(){seed=seed*16807%2147483647;return seed/2147483647}
   for(let j=-Math.ceil(d*.13);j<=d*.13;j++)for(let k=-Math.ceil(w*.15);k<=w*.15;k++){
-    const u=x+k*10.6+2*sin(j*.11)+1.7*sin(j*.38)+4*Math.floor(k/8)
-    const v=z+j*9.26+2.7*sin(k*.13)+.6*cos(k*.4)+3*Math.floor(j/9)
+    const [u,v]=grid(i,j,k)
+    if(i===1&&wharf(u,v))continue
     if(radius(i,u,v)>.981||abs(v)<25&&(i===0?u<89:u> -164))continue
     if(towers[i].some(([a,b,,width])=>hypot(u-a,v-b)<width*.5+9))continue
     const y=ground(i,u,v)
     const slope=hypot(ground(i,u+3,v)-ground(i,u-3,v),ground(i,u,v+3)-ground(i,u,v-3))/6
     const s=roll(),score=roll()+slope*.29+.043*cos(u*.073)*sin(v*.043)
-    sites.push({x:u,y:y+max(0,slope*2.2),z:v,w:s<.44?6:9,n:1+Math.floor(roll()**1.43*3),
-      angle:(j%2?PI:0)+.12*cos(k*.13)+.03*sin(j*.11),score})
+    const shop=i===1&&((j+1)%9===0||j%9===0||cos(k*.33+j*.13)>.68)
+    sites.push({x:u,y:y+max(0,slope*2.2),z:v,w:shop?9:s<.44?6:8.35,n:1+Math.floor(roll()**1.43*3),
+      angle:heading(i,j,k),score,j,k,shop,slope})
   }
   sites.sort((a,b)=>a.score-b.score)
-  return {homes:sites.slice(0,homes),gardens:sites.slice(homes)}
+  return {homes:sites.slice(0,homes),gardens:sites.slice(homes).map(s=>({...s,garden:true}))}
 }
-function mainIsland(i){
+function mainIsland(i,land){
   const lots=parcels(i)
+  if(typeof document!=='undefined')streets(land,i,lots)
+  flights(i)
   for(const site of lots.homes)home(site,i)
-  for(const {x,y,z} of lots.gardens)if(rnd()<.58)grove(x,y,z,range(6,15))
+  if(i===0)roofPaths(lots.homes)
+  else traders(lots.homes)
+  for(const site of lots.gardens){
+    const {x,z}=site,y=ground(i,x,z)
+    if(!garden(i,site,y)&&rnd()<.58)grove(x,y,z,range(6,15))
+  }
+  if(i===1)harbor()
   for(const [x,z,n,w] of towers[i])lookout(x,ground(i,x,z),z,n,w)
   for(let m=0;m<360;m++){
     const a=tau*m/360,[x,y,z]=coast(i,a),[u,,v]=coast(i,a+tau/360)
+    if(i===1&&wharf(x,z))continue
     if(abs(z)<22&&abs(x)<172)continue
     const angle=-Math.atan2(v-z,u-x)
     box((x+u)/2,-.99,(z+v)/2,hypot(u-x,v-z)+.1,6.25,1.76,stone,angle)
@@ -147,6 +167,7 @@ function smallIsland(i){
   if(i===4){
     box(x,2.97,z,296,2.26,5.8,0xb9a586)
     for(let j=-72;j<=72;j++)box(x+2*j,4.09,z,1.99,.04,4.2,j%3===0?0xc1ab88:0xd0b697)
+    streetLife(sites)
     for(const [u,v,a,s] of [[-138,1,-2,.87],[-138.43,-.23,2.14,1.13],[-132,-1,-.7,1],[-128,1,-1.45,.86],[-115,-.98,2,1.11],[-79,1.32,2.8,.73]]){
       cat(x+u,4.11,z+v,a,s*.38,undefined,u===-132)
     }
@@ -203,9 +224,9 @@ function quay(s){
       box((64.5-j)*s,top-.18,z,1,.36,3.9,j%2?wood:0xac6036)
       if(j%3===0)for(const k of [-1,1])post((64.5-j)*s,-7,z+k*1.87,.17,top+7.4,dark)
     }
-    // 每级约十厘米，末端和渡船甲板齐平。
+    // 末段留平，给跳板的绳环和横档留位置。
     for(let j=0;j<20;j++){
-      const x=(47.62-j*.75)*s,top=3.14-(j+1)*.25
+      const x=(47.62-j*.75)*s,top=3.14+Math.min(1,(j+1)/16)*((pierHeight-1.4)/quayScale-3.14)
       box(x,top-.19,z,.76,.38,3.9,wood)
       if(j%4===3)for(const k of [-1,1])post(x,-7,z+k*1.87,.15,top+7.4,dark)
     }
@@ -294,13 +315,14 @@ function riverbed(){
   }
   for(const [x,dir] of [[east,-1],[west,1]]){
     // 北侧深水汊的备用埠。随春水走的船在栈桥末端外侧回转。
-    const start=x===east?71:-175
+    const start=berths[2].x[x===east?0:1]-dir*17
+    const height=j=>2.26+Math.min(1,j/16)*(-1.04+pierHeight-2.26)
     for(let j=0;j<18;j++){
-      const h=2.26-j*.15
+      const h=height(j)
       box(start+dir*j,h-.12,-63,1.01,.24,3,wood)
       if(j%3===0)for(const k of [-1,1])post(start+dir*j,-4,-63+k*1.4,.15,h+4.4,dark)
     }
-    for(let j=0;j<3;j++)cat(start+dir*(5+j*3),1.51-.45*j,-63+.38*j,dir*1.53,j===0?.29:.39)
+    for(let j=0;j<3;j++)cat(start+dir*(5+j*3),height(5+j*3),-63+.38*j,dir*1.53,j===0?.29:.39)
   }
   group(winter,()=>{
     for(const [x,dir] of [[dockEast,-1],[dockWest,1]]){
@@ -358,6 +380,7 @@ function shoreDetails(){
       if(j%5===0)continue
       const a=tau*(j+.5)/360
       const [x,,z]=coast(i,a)
+      if(i===1&&wharf(x,z))continue
       if(abs(x)<225&&abs(z)<84)continue
       if(i===0&&a>3.67&&a<5.22)continue
       const [x0,,z0]=coast(i,a-.002),[x1,,z1]=coast(i,a+.002)

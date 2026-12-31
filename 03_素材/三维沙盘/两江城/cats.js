@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {part,local,register,surface} from './model.js'
+import {part,local,register,surface,detail} from './model.js'
+import {standardCat} from './vessels.js'
 
 const white=0xffefd2,ink=0x312b2a,orange=0xf29a46
 const coats=[
@@ -85,9 +86,11 @@ export function cat(x,y,z,yaw,s=1,style,rest=false) {
   const cloth=scarves[(j*5+Math.floor(j/6))%scarves.length]
   const [base,mark,paw,left,right]=coats[i]
   const tex=new T.Color(i,0,0)
-  const width=.95+.1*cos(5.4*j),kitten=s<.86,neck=rest?.35:.599
+  // 旧短埠局部 1 单位折合 0.4 米。统一以成年坐猫的头顶（不含耳）校准全身。
+  const width=.95+.1*cos(5.4*j),kitten=(s>.55?s*.4:s)<.344,neck=rest?.35:.599
+  s*=standardCat.seated/(.4*(.881+.277))
   const pose=rest?.28:.4
-  local(x,y,z,yaw,()=>{
+  detail(()=>local(x,y,z,yaw,()=>{
     const piece=(type,x,y,z,w,h,d,c,ry=0,rx=0,rz=0)=>part(type,x*s,y*s,z*s,w*s,h*s,d*s,c,ry,rx,rz)
     const oval=(...p)=>piece('dot',...p)
     if(rest)oval(0,.26,.236,.243,.211,.27,i===5?base:white)
@@ -123,5 +126,5 @@ export function cat(x,y,z,yaw,s=1,style,rest=false) {
       }
       oval(0,-.045,.307*scale,.035,.023,.017,0xc16a61)
     })
-  })
+  }))
 }

@@ -1,87 +1,149 @@
 import {cat} from './cats.js'
 import * as T from 'three'
 import {nearLand,grade} from './basin.js'
-import {nap,crossing} from './map.js'
-import {world,river,box,part,post,beam,group,local,lantern,wood,dark,cream,red,gold,pick,range,rnd,terrain} from './model.js'
+import {nap,crossing,sailing} from './map.js'
+import {vessels,berths,passengers,deck,gangway,pierHeight} from './vessels.js'
+import {world,river,box,part,post,beam,group,local,lantern,wood,dark,cream,red,pick,range,rnd,terrain} from './model.js'
 const {PI,cos,sin}=Math
-const ferry=new T.Group(), craft=[]
+const ferry=new T.Group(), craft=[],ramps=[]
 const colors=[cream,cream,red,0xffbd60,0xef6c37]
 river.add(ferry)
 
-function hull() {
-  // 船舷朝两端收窄上翘。
-  const p=[],c=[],idx=[]
-  for(let j=0;j<=10;j++){
-    const t=j/5-1,z=t*5,w=1.58*(1-.998*t**4),h=.72+.64*t**4
-    const sides=[[-w*.66,-.16],[-w,h],[-w*.87,h],[0,h-.26],[w*.87,h],[w,h],[w*.66,-.16]]
-    sides.forEach(([x,y],i)=>{
-      p.push(x,y,z);new T.Color([dark,wood,0xdf9952,0xd59143,wood,wood,dark][i]).toArray(c,c.length)
-      const k=p.length/3-1
-      if(j&&i)idx.push(k-8,k-7,k,k-8,k,k-1)
+// 各船型独立放样。甲板、低船帮和底板共用同一断面，靠埠处留平口。
+function hull(kind){
+  const {length,width,draft}=vessels[kind],top=deck(kind)
+  const p=[],c=[],idx=[],n=16
+  for(let j=0;j<=n;j++){
+    const t=2*j/n-1,z=t*length/2,w=width/2*(1-.95*t**4)
+    const entry=kind==='ferry'&&Math.abs(t)<.2
+    const rail=entry?top:top+.05+.18*t**6,lip=entry?top:top+.012+.18*t**6
+    const section=[[-w*.68,-draft],[-w,rail],[-w*.91,rail],[-w*.91,lip],[-w*.89,top],
+      [w*.89,top],[w*.91,lip],[w*.91,rail],[w,rail],[w*.68,-draft]]
+    const count=section.length
+    section.forEach(([x,y],k)=>{
+      p.push(x,y,z)
+      new T.Color([dark,wood,0xedab63,wood,0xc47b46,0xc47b46,wood,0xedab63,wood,dark][k])
+        .multiplyScalar(j%2?.95:1).toArray(c,c.length)
+      const b=j*count+k,d=j*count+(k+1)%count
+      if(j)idx.push(b-count,d-count,b,d-count,d,b)
     })
+    if(j===0||j===n)for(let k=2;k<count;k++)idx.push(j*count,j*count+k-1,j*count+k)
   }
-  return [p,idx,c]
+  const mesh=terrain(p,idx,c)
+  world.remove(mesh)
+  return mesh
 }
-const hullData=hull()
-// 同一副船体的几何用实例复用。水面移动时泊船与渡船一起升降。
 const boats=new Map()
-function vessel(parent,x,z,yaw,size,style,tint=cream){
-  if(!boats.has(parent))boats.set(parent,[])
-  boats.get(parent).push(new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(size,size,size)).setPosition(x,0,z))
-  group(parent,()=>local(x,0,z,yaw,()=>{
-    const s=size
-    box(0,.62*s,0,2.54*s,.25*s,6.8*s,wood)
-    if(style==='sail'){
-      const h=range(6.9,10.9)
-      post(0,.61*s,-.5*s,.089*s,h*s,dark)
-      const stripes=6
-      for(let i=0;i<stripes;i++){
-        const t=i/stripes,w=(5.85-2.3*t)*s,y=(1.41+t*h*.82)*s,d=h*.82/stripes*s
-        const v=k=>s*(sin(k*PI)*1.15-.55)
-        const z0=v(t),z1=v(t+1/stripes)
-        box(-.19*s,y+d*.5,(z0+z1)*.5,w,Math.hypot(d,z1-z0)+.04*s,.069*s,tint,0,Math.atan2(z1-z0,d))
-        box(-.19*s,y,z0,w+.22*s,.072*s,.14*s,wood)
+function floorboards(kind){
+  const {length,width}=vessels[kind]
+  // 依照同一船身断面裁板缝，两端收在船帮内。
+  for(let j=1;j<width*.44/.116;j++){
+    const x=.116*j
+    const span=length*((1-x/(width*.445))/.95)**.25-.08
+    for(const k of [-1,1])box(k*x,.0005,0,.006,.002,span,0x86452b)
+  }
+}
+function vessel(parent,x,z,yaw,kind,tint=cream,style=''){
+  if(!boats.has(parent))boats.set(parent,new Map())
+  const types=boats.get(parent)
+  if(!types.has(kind))types.set(kind,[])
+  types.get(kind).push(new T.Matrix4().makeRotationY(yaw).setPosition(x,0,z))
+  const top=deck(kind)
+  group(parent,()=>local(x,top,z,yaw,()=>{
+    if(kind==='ferry'||style==='nap')floorboards(kind)
+    if(kind==='cargo'){
+      const h=vessels.cargo.mast
+      post(0,0,-.58,.056,h,dark)
+      for(let i=0;i<10;i++){
+        const t=i/10,w=4.44-1.6*t,y=.62+t*5
+        const v=k=>sin(k*PI)*.87-.6
+        const z0=v(t),z1=v(t+.1)
+        box(-.14,y+.25,(z0+z1)*.5,w,Math.hypot(.5,z1-z0)+.014,.024,tint,0,Math.atan2(z1-z0,.5))
+        box(-.14,y,z0,w+.1,.034,.068,wood)
       }
-      beam([0,h*s,-.5*s],[0,1.05*s,4.68*s],.039*s,dark)
-      box(.72*s,(h+.28)*s,-.5*s,1.6*s,.5*s,.09*s,red)
-      box(0,1.03*s,-2.34*s,2.28*s,.88*s,2.71*s,dark)
-    } else if(style!=='skiff'){
+      beam([0,h-.06,-.58],[0,.18,3.54],.023,dark)
+      box(.42,h-.2,-.58,.84,.24,.04,red)
+      box(0,.19,-1.91,1.48,.38,2.19,dark)
+      box(0,.39,-1.91,1.54,.06,2.24,wood)
+    }else if(kind==='passenger'){
+      const {cabin,door,headroom}=vessels.passenger
       for(const k of [-1,1]){
-        post(k*1.12*s,.56*s,-1.8*s,.09*s,1.8*s,dark)
-        post(k*1.12*s,.56*s,1*s,.09*s,1.8*s,dark)
-        box(k*.725*s,2.32*s,-.51*s,1.66*s,.14*s,4.58*s,tint,0,0,-k*.31)
-        lantern(k*1.06*s,1.73*s,1.08*s,.19*s)
-      }
-      if(style==='home'){
-        box(0,1.36*s,-1*s,2.14*s,1.51*s,2.67*s,0xbf7a45)
-        for(let j=0;j<3;j++){
-          post(-.85*s,.75*s,(j*.55+1)*s,.25*s,.44*s,red)
-          part('crown',-.85*s,1.37*s,(j*.55+1)*s,.33*s,.41*s,.35*s,0x76a043)
+        for(const end of [-1,1])post(k*.72,0,-.32+end*1.47,.041,cabin+.08,dark)
+        box(k*.425,cabin+.152,-.32,.92,.064,3.56,tint,0,0,-k*.26)
+        if(style==='home'){
+          // 两侧低窗各 30 cm 见方，舱门和低窗都是开口。
+          for(const f of [-1,1]){
+            box(k*.69,cabin/2,-.45+f*.75,.065,cabin,1.2,0xa66336)
+            box(k*(.72+door/2)/2,cabin/2,-.45+f*1.35,.72-door/2,cabin,.07,wood)
+          }
+          box(k*.69,.11,-.45,.065,.22,.3,wood)
+          box(k*.69,.685,-.45,.065,.33,.3,wood)
         }
       }
-    }
-    if(style==='ferry'||style==='nap'){
-      cat(-.46*s,.75*s,2.34*s,.13,.405,0,style==='nap')
-      if(style==='ferry'){
-        cat(.66*s,.75*s,1.88*s,.87,.292,6,true)
-        cat(-.35*s,.75*s,-2.59*s,2.53,.382,2)
-        cat(.59*s,.75*s,-1.84*s,1.63,.324,7,true)
+      if(style==='home')for(const f of [-1,1])box(0,(cabin+headroom)/2,-.45+f*1.35,door,cabin-headroom,.07,dark)
+      lantern(.71,.63,1.19,.095)
+      if(style==='nap')cat(-.24,0,1.88,.13,.405,0,true)
+    }else if(kind==='ferry'){
+      box(0,.105,-.51,.91,.05,.18,wood)
+      box(0,.065,-1.32,.31,.13,.082,wood)
+      box(0,.918,0,.04,.039,1.82,wood)
+      for(const k of [-1,1]){
+        box(.37*k,.046,-.51,.05,.092,.18,dark)
+        for(const end of [-1,1]){
+          post(k*.45,0,end*.76,.022,.79,dark)
+          beam([0,.896,end*.76],[k*.57,.727,end*.76],.038,wood)
+        }
+        box(.29*k,.836,0,.623,.034,1.8,tint,0,0,-k*.29)
+        box(.58*k,.739,0,.034,.039,1.82,wood)
+        // 双桨搁在横凳与尾架上，不横在乘客面前。
+        box(k*.056,.141,-.803,.022,.022,1.06,0xd7a45f)
+        box(k*.056,.141,-1.43,.09,.022,.28,wood)
       }
+      post(0,0,1.5,.019,.9,dark)
+      box(0,.89,1.397,.029,.027,.235,wood)
+      lantern(0,.78,1.315,.067)
+      for(const [u,v,a,s,color,rest] of passengers)cat(u,0,v,a,s,color,rest)
+    }else{
+      box(0,.072,-.25,.51,.044,.15,dark)
+      beam([-.16,.09,-.67],[-.16,.12,.71],.023,wood)
     }
   }))
 }
+function gangways(){
+  const {length,width,thickness,tread}=gangway
+  berths.forEach((pier,w)=>{
+    if(!pier)return
+    for(const [end,x] of pier.x.entries()){
+      const plank=new T.Group()
+      plank.name='gangway'
+      plank.position.set(x,pierHeight+thickness,pier.hinge)
+      river.add(plank)
+      ramps.push({plank,w,end,sign:pier.sign})
+      group(plank,()=>{
+        box(0,-thickness/2,pier.sign*length/2,width,thickness,length,0xce884c)
+        for(let j=1;j*tread<length;j++)box(0,.005,pier.sign*j*tread,width,.01,.024,dark)
+        for(const k of [-1,1])for(const d of [.04,length-.04]){
+          part('rim',k*(width/2-.033),.007,pier.sign*d,.027,.027,.027,cream,0,PI/2)
+        }
+      })
+    }
+  })
+}
 export function buildFleet(){
-  vessel(ferry,0,0,0,.888,'ferry',0x37716b)
-  ferry.scale.x=1.856/(.888*3.16)
-  vessel(river,...nap,-1.25,.69,'nap',0x558271)
-  vessel(river,1630,-316,.94,.58,'skiff')
-  for(let j=0;j<3;j++)vessel(river,-137,-6-j*4,.92,.71,j%2?'home':'canopy',pick([red,0xb07339,0x418073]))
+  vessel(ferry,0,0,0,'ferry',0x37716b)
+  gangways()
+  vessel(river,...nap,-1.25,'passenger',0x558271,'nap')
+  vessel(river,1630,-316,.94,'skiff')
+  for(let j=0;j<3;j++)vessel(river,-137,-6-j*4,.92,'passenger',pick([red,0xb07339,0x418073]),j%2?'home':'canopy')
+  for(const x of [-638,-624,-603])vessel(river,x,87.18,PI/2,'passenger',0xf4c77e,'home')
+  for(const x of [-648,-634,-601])vessel(river,x,93.08,PI/2,'skiff')
+  vessel(river,-635,125,PI/2,'skiff')
   const spots=[]
-  function launch(x,z,yaw,size){
+  function launch(x,z,yaw,spacing){
     if(Math.hypot(x-nap[0],z-nap[1])<65||nearLand(x,z)||Math.hypot(x-1625,z+339)<280||Math.abs(x)<203&&Math.abs(z)<108)return
-    if(spots.some(([u,v,l])=>Math.hypot(x-u,z-v)<(size+l)*6.5+4))return
-    spots.push([x,z,size])
-    vessel(river,x,z,yaw,size,rnd()<.75?'sail':pick(['canopy','home']),pick(colors))
+    if(spots.some(([u,v,l])=>Math.hypot(x-u,z-v)<(spacing+l)*6.5+4))return
+    spots.push([x,z,spacing])
+    vessel(river,x,z,yaw,rnd()<.75?'cargo':'passenger',pick(colors),pick(['home','canopy']))
   }
   // 长须江上下游、清水江口和两岛外侧的船流。内湾留给短渡。
   for(let j=0;j<970;j++){
@@ -94,16 +156,18 @@ export function buildFleet(){
     launch(-z+range(-650,650),z,-PI/4+range(-.33,.33),range(1.24,2.45))
   }
   for(let j=0;j<92;j++)launch(range(-141,80),range(-399,419),range(-.46,.46),range(.8,1.78))
-  for(const [x,z,size,yaw,color] of [[-35,136,2.22,.68,0xe54a24],[17,112,1.73,-.75,cream],[-5,178,1.6,-.6,0xffb241],[36,61,1.54,.91,red],[-20,-110,1.8,.8,cream],[9,-144,1.77,-.46,red],[-20,41,1.12,-.77,cream],[4,69,1,.9,0xec893d],[-97,117,1.28,.5,0xffd889]]){
+  for(const [x,z,yaw,color] of [[-35,136,.68,0xe54a24],[17,112,-.75,cream],[-5,178,-.6,0xffb241],[36,61,.91,red],[-20,-110,.8,cream],[9,-144,-.46,red],[-20,41,-.77,cream],[4,69,.9,0xec893d],[-97,117,.5,0xffd889]]){
     const b=new T.Group()
-    vessel(b,0,0,0,size,'sail',color)
+    vessel(b,0,0,0,'cargo',color)
     river.add(b)
     craft.push({b,x,z,yaw})
   }
-  const source=terrain(...hullData)
-  world.remove(source)
-  for(const [parent,items] of boats){
+  const shapes=new Map()
+  for(const [parent,types] of boats)for(const [kind,items] of types){
+    if(!shapes.has(kind))shapes.set(kind,hull(kind))
+    const source=shapes.get(kind)
     const mesh=new T.InstancedMesh(source.geometry,source.material,items.length)
+    mesh.name='boat-'+kind
     items.forEach((m,i)=>mesh.setMatrixAt(i,m))
     mesh.castShadow=mesh.receiveShadow=true
     parent.add(mesh)
@@ -112,10 +176,17 @@ export function buildFleet(){
 }
 export function moveFleet(water,time,t,forward){
   ferry.visible=water!==1
-  const [x,,z]=crossing(water,t)
-  const [u,,v]=crossing(water,t+.001)
-  ferry.position.set(x,0,z)
-  ferry.rotation.y=Math.atan2(u-x,v-z)+(forward?0:PI)
+  if(ferry.visible){
+    const [x,,z]=crossing(water,t)
+    ferry.position.set(x,0,z)
+    const slope=(water===0?1.8:-16)*PI*sin(2*PI*sailing(t))/(berths[water].x[1]-berths[water].x[0])
+    ferry.rotation.y=-PI/2-Math.atan(slope)+(forward?0:PI)
+  }
+  for(const {plank,w,end,sign} of ramps){
+    plank.visible=w===water
+    const lift=Math.min(1,Math.abs(t-end)/.04)
+    plank.rotation.x=sign*((1-lift)*Math.asin((pierHeight-deck('ferry'))/gangway.length)-lift*1.5)
+  }
   for(const {b,x,z,yaw} of craft){
     const d=sin(time*.082+x)*12
     b.position.set(x+sin(yaw)*d,.055*sin(time*1.56+x),z+cos(yaw)*d)

@@ -1,3 +1,5 @@
+import {inWater} from './streets.js'
+import {support} from './walking.js'
 import {Matrix4,Vector3} from 'three'
 import {islands,ground,radius,east,west} from './basin.js'
 import {waters,bed,steps,dockEast,dockWest} from './map.js'
@@ -45,6 +47,7 @@ function floor(x,z,water){
     }
   }
   for(let i=0;i<islands.length;i++){
+    if(i===1&&inWater(x,z))continue
     if(radius(i,x,z)<=1)y=Math.max(y,ground(i,x,z))
   }
   const street=islands[4]
@@ -60,6 +63,7 @@ export function createMover(camera,controls,world){
   let blocked,zoom=0,lastDistance=0
   function moveTo(x,y,z,water,close){
     if(y<=190)y=Math.max(y,floor(x,z,water))
+    if(close)y=Math.max(y,support(x,z,eye.y,water))
     if(close&&blocked(eye,x,z,y))return false
     eye.set(x,y,z)
     return true
