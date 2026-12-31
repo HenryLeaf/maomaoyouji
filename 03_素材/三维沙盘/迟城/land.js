@@ -1,18 +1,29 @@
 import * as T from 'three'
 import {ground,shore,pier,PI,sin,cos,abs,min,smooth,cross,lane} from './atlas.js'
+import {radius} from './districts.js'
 import {seasonal,scene,geo,C,rnd,rand,pick,tint,beam,box,shadow,put} from './parts.js'
 export const grassMaterial=new T.MeshLambertMaterial({vertexColors:true})
 function axis(){
  const a=[]
- for(let x=-580;x<580;){a.push(x);x+=abs(x)>108?4:abs(x)>56?1:abs(x)>23?.45:.25}
+ for(let x=-2450;x<2450;){
+  a.push(x)
+  x+=abs(x)>850?42:abs(x)>110?6:abs(x)>56?2:abs(x)>23?.59:.28
+ }
  return a
 }
 function terrain(){
  const a=axis(),n=a.length,p=[],colors=[],ids=[]
  for(const z of a)for(const x of a){
   const h=ground(x,z),f=p.length/3
-  const wave=.26*sin(.47*x+sin(z*1.74)*.43)*cos(z*.38)+.19*sin(x*.17-z*.48)+.45*sin(z*.059+x*.085)
+  const broad=.24*sin(.042*x+.4*sin(z*.063))*cos(z*.055)+.23*sin(x*.029-z*.028)+.42*sin(z*.017+x*.012)
+  const wave=Math.hypot(x,z)>80?broad:.26*sin(.47*x+sin(z*1.74)*.43)*cos(z*.38)+.19*sin(x*.17-z*.48)+.45*sin(z*.059+x*.085)
   let c=C(0x758a51).lerp(C(0xb6b574),smooth(.5+wave+rand(-.13,.13)))
+  const r=radius(x,z)
+  if(r<1.06)c.lerp(C(0xab9e69),.55*(1-smooth((r-.91)/.15))*smooth((Math.hypot(x,z)-30)/55))
+  else if(abs(x)<1300&&abs(z)<1200){
+   const field=sin(.015*x+.01*z+cos(x*.006))+.5*sin(.06*z+.002*x)
+   c.lerp(C(field>.25?0xbccc7c:0x7b9959),.3*smooth((r-1.06)/.23))
+  }
   if(abs(x-3)<30 && abs(z)<26)c.lerp(C(0xb09a71),.36*smooth((30-abs(x-3))/5)*smooth((26-abs(z))/5))
   c.lerp(C(0xcbad7b),1-smooth((h-.1)/.45))
   // 合水口以下的两岸露出褐黑色江土。城西浅泽边仍留浅草。
@@ -104,22 +115,22 @@ export function leaves(x,y,z,n,r){
 }
 export function land(){
  terrain()
- road(z=>[z<19?lane(z):lane(19)+(4-lane(19))*smooth((z-19)/6),z],-82,pier-1,2.46)
- for(const j of [-1,1])road(x=>[x,cross(x,j)],-12.7,85,1.84)
+ road(z=>[z<19?lane(z)+(1.5-lane(z))*smooth((-z-22)/7):lane(19)+(4-lane(19))*smooth((z-19)/6),z], -29,pier-1,2.46)
+ for(const j of [-1,1])road(x=>[x,cross(x,j)], -12.7,51,1.84)
  road(x=>[x,9+12*smooth((x-23)/14)],22,48,.96,false)
  road(z=>[42+.15*sin(z),z],0,20,.86,false)
  road(z=>[-12.4-.15*sin(z),z],-10,10,1.16,false)
  road(x=>[x,2],-12.74,-11.91,1.12,false)
  road(x=>[x,shore(x)-3.1],-32,46,1.06,false)
- for(let i=0;i<780;i++){
-  const x=rand(-255,255),z=rand(-212,211)
-  if(ground(x,z)<.6 || (abs(x)<57&&abs(z)<70)||sin(x*.061)+cos(z*.08)<-.53)continue
-  grove(x,z,rand(1.9,6.2))
+ for(let i=0;i<2150;i++){
+  const x=rand(-1070,1210),z=rand(-1120,870)
+  if(ground(x,z)<.6 ||radius(x,z)<1.03|| (abs(x)<57&&abs(z)<70)||sin(x*.061)+cos(z*.08)<-.53)continue
+  grove(x,z,rand(3.2,12.7))
  }
  for(let i=0;i<136;i++){
   const x=rand(-61,62),z=rand(-55,49)
   if(ground(x,z)<.6||(abs(x-1)<25&&abs(z)<26)||abs(shore(x)-3.1-z)<1.5||abs(x-3)<5||abs(z-9)<2||abs(z+9)<2||x>26&&z>-12)continue
-  if(abs(x)>31||abs(z)>37)grove(x,z,rand(2.3,5.6))
+  if(radius(x,z)>1&&(abs(x)>31||abs(z)>37))grove(x,z,rand(2.3,5.6))
  }
  for(let i=0;i<2300;i++){
   const a=rand(0,PI*2),x=i<1150?-48+29*rand(.97,1.12)*cos(a):rand(-47,53)

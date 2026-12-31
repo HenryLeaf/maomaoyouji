@@ -239,4 +239,24 @@ function shoreLife(){
   })
  }
 }
-export function life(){garden();pavilion();docks();shoreLife()}
+// 城东长街。门口留出一条通路，两只半大猫占了日光里的一块砖。
+function eastStreet(){
+ const flags=[]
+ for(let i=0;i<71;i++){
+  const z=-134-.417*i
+  const x=385.47+.104*Math.sin((z+139)*-.085)
+  for(let j=-4;j<=4;j++){
+   const a=x+j*.467
+   box(a,ground(a,z)+.041,z,.459,.033,.409,tint(0xbfae91,.87,1.11))
+  }
+  flags.push([x,z])
+ }
+ for(const [i,offset,coat,pose,yaw,scale=1] of [
+  [11,-.56,'peach','sit',-.05,.74],[12,-.94,'socks','stand',1.2,.7],
+  [16,1.63,'snow','loaf',-.9],[20,1.57,'grey','sleep',.97],
+  [24,-1.3,'tortie','stand',1.4],[30,-.5,'saddle','sit',1.32]]){
+  const [u,z]=flags[i],x=u+offset,look=pose==='stand'?1.42:.46
+  catModel(scene,animals,{x,y:ground(x,z)+.058,z,coat,pose,size:scale,yaw:yaw-look,look,seed:i})
+ }
+}
+export function life(){garden();pavilion();docks();shoreLife();eastStreet()}

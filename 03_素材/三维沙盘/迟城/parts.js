@@ -2,6 +2,7 @@ import * as T from 'three'
 import {PI,sin,cos} from './atlas.js'
 export const V=T.Vector3,C=c=>new T.Color(c),scene=new T.Scene()
 let seed=239
+export function reseed(s){seed=s}
 export const rnd=()=>((seed=seed*16807%2147483647)/2147483647), rand=(a,b)=>a+(b-a)*rnd(), pick=a=>a[Math.floor(rnd()*a.length)]
 export const tint=(c,a,b)=>C(c).multiplyScalar(rand(a,b))
 export const paint=new T.MeshLambertMaterial(), lamp=new T.MeshLambertMaterial({emissive:0xff8c30,emissiveIntensity:0})
@@ -45,9 +46,10 @@ const foliage=new T.MeshLambertMaterial({map:texture('leaf'),alphaTest:.35,side:
 const tuft=new T.MeshLambertMaterial({map:texture('grass'),alphaTest:.27,side:T.DoubleSide})
 const contact=new T.MeshBasicMaterial({map:texture('shade'),transparent:true,depthWrite:false})
 const crown=new T.MeshLambertMaterial({flatShading:true})
-const mats={tile:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),shade:contact,light:lamp,globe:lamp,crown,leaf:foliage,tuft}
+const mats={bough:crown,ridge:new T.MeshLambertMaterial({side:T.DoubleSide,flatShading:true}),tile:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),shade:contact,light:lamp,globe:lamp,crown,leaf:foliage,tuft}
 const stacks=new Map(),instances=[],obj=new T.Object3D()
-let base=new T.Matrix4(),lod=0,fall=0
+let base=new T.Matrix4(),lod=0,fall=0,outer=false
+export function outskirts(f){outer=true;f();outer=false}
 export function local(x,y,z,yaw,f){
  const prev=base
  base=new T.Matrix4().multiplyMatrices(prev,new T.Matrix4().makeRotationY(yaw).setPosition(x,y,z))
@@ -59,8 +61,8 @@ function emit(type,color){
  obj.updateMatrix()
  const m=new T.Matrix4().multiplyMatrices(base,obj.matrix),e=m.elements
  if(!e.every(Number.isFinite)||m.determinant()<=0)throw Error('几何尺寸有误 '+type)
- const span=lod?12:(fall===3?120:32),key=[type,fall,lod,Math.floor(e[12]/span),Math.floor(e[14]/span)].join('/')
- if(!stacks.has(key))stacks.set(key,{type,lod,fall,items:[]})
+ const span=outer?(lod?72:220):lod?12:(fall===3?120:32),key=[type,fall,lod,outer,Math.floor(e[12]/span),Math.floor(e[14]/span)].join('/')
+ if(!stacks.has(key))stacks.set(key,{type,lod,fall,outer,items:[]})
  stacks.get(key).items.push([m,C(color)])
 }
 export function put(type,x,y,z,w,h,d,c,a=0,b=0,r=0){
@@ -78,19 +80,22 @@ export function beam(a,b,w,c,d=w,branch=false){
 }
 export function finish(){
  for(let batch of stacks.values()){
-  const {type,lod,fall,items}=batch
+  const {type,lod,fall,items,outer}=batch
   const m=new T.InstancedMesh(shape[type],mats[type]||paint,items.length)
   items.forEach(([mat,col],i)=>{m.setMatrixAt(i,mat);m.setColorAt(i,col)})
   m.name=type
   m.castShadow=!['shade','tuft','light','globe'].includes(type)
   m.receiveShadow=m.castShadow||type==='tuft'
   m.computeBoundingSphere()
-  scene.add(m);instances.push({type,lod,fall,m,items:fall?items:null})
+  scene.add(m);instances.push({type,lod,fall,outer,m,items:fall?items:null})
  }
  stacks.clear()
 }
-export function zoom(eye){
- for(const {m,lod} of instances)if(lod)m.visible=m.boundingSphere.distanceToPoint(eye)<17
+export function zoom(eye,aerial=false){
+ for(const {m,lod,outer} of instances){
+  if(lod)m.visible=m.boundingSphere.distanceToPoint(eye)<(outer?65:17)
+  else if(outer)m.visible=!!m.count&&(aerial||m.boundingSphere.distanceToPoint(eye)<350)
+ }
 }
 export function season(t){
  const mat=new T.Matrix4()

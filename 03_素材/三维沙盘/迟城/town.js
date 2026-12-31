@@ -1,5 +1,5 @@
 import {size,floor,ground,lane,PI,sin,cos,max,hypot,abs} from './atlas.js'
-import {put,box,beam,post,local,shadow,detail,rnd,rand,pick,tint,geo,shape} from './parts.js'
+import {reseed,put,box,beam,post,local,shadow,detail,rnd,rand,pick,tint,geo,shape} from './parts.js'
 import {elm,leaves} from './land.js'
 const wood=0x603623,stone=0x827660
 // Tile courses follow two gently bowed slopes. Both ends rise above the street.
@@ -120,7 +120,9 @@ function facade(w,h,d,levels,shop){
   }
  }else if(rnd()<.44)lantern(.37,.584,z+.143,.062)
 }
+let original=0
 function house(x,z,ang,w,d,n,shop=false){
+ original++
  const h=.95*n+.115,step=size.step[1],q=ground(x,z)
  const y=max(q,ground(x-.9,z-.91),ground(x+.9,z+.91),ground(x+.9,z-.91),ground(x-.9,z+.91))+.02
  const coat=pick([0xf1dab6,0xf1dfc9,0xe4cba4,0xd9c6ac,0xe6cfa4,0xe6dbc4])
@@ -149,6 +151,8 @@ function house(x,z,ang,w,d,n,shop=false){
  })
 }
 export function buildTown(){
+ // 固定原来那 63 栋房屋的随机序列，地形加宽不改变旧街坊。
+ original=0;reseed(795288748)
  const lots=[]
  // Long yards open between the market and the water. Only the centre-facing shops
  // touch the winding lane. The rows behind them turn towards the two side streets.
@@ -207,4 +211,5 @@ export function buildTown(){
   elm(x,z,rand(4.13,7.9))
  }
  for(const [x,z] of trees)leaves(x,null,z,116,2.45)
+ return original
 }

@@ -31,7 +31,7 @@ const skyShader=new T.ShaderMaterial({
  #include <colorspace_fragment>
  }`
 })
-const dome=new T.Mesh(new T.SphereGeometry(1290,40,20),skyShader)
+const dome=new T.Mesh(new T.SphereGeometry(3870,40,20),skyShader)
 dome.frustumCulled=false;dome.renderOrder=4;scene.add(dome)
 const fill=new T.HemisphereLight(),sun=new T.DirectionalLight()
 sun.castShadow=true
@@ -40,7 +40,7 @@ sun.shadow.camera.near=1;sun.shadow.camera.far=184
 sun.shadow.radius=2.4
 scene.add(fill,sun,sun.target)
 const base=Reflector.ReflectorShader
-const water=new Reflector(new T.PlaneGeometry(1400,1400),{
+const water=new Reflector(new T.PlaneGeometry(5400,5400),{
  textureWidth:640,textureHeight:384,multisample:0,clipBias:0,
  shader:{...base,
  vertexShader:'varying vec3 wp;\n'+base.vertexShader.replace('vUv =','wp=(modelMatrix*vec4(position,1.)).xyz;vUv ='),
@@ -54,18 +54,21 @@ const water=new Reflector(new T.PlaneGeometry(1400,1400),{
    float w=(a+.6*b)*.55;
    vec2 uv=vUv.xy/vUv.w+vec2(.34*sin(p.x*7.+w),w)*.0036;
    vec3 ref=texture2D(tDiffuse,uv).rgb;
+   float reflection=smoothstep(69.,102.,cameraPosition.y);
+   vec3 sky=hour>1.5?vec3(.035,.074,.162):hour>.5?vec3(.91,.52,.29):vec3(.55,.762,.809);
+   ref=mix(ref,sky*(.94+.08*sin(p.y*.056+sin(p.x*.043))),reflection);
    float f=pow(1.-abs(look.y),3.);
    vec3 deep=hour>1.5?vec3(.009,.028,.045):hour>.5?vec3(.102,.177,.182):vec3(.077,.239,.235);
    vec3 c=mix(deep,ref,.29+.65*f)+(.014*w+.022*smoothstep(.73,.88,w))*(hour>1.5?.14:1.);
    vec3 air=hour>1.5?vec3(.038,.078,.169):hour>.5?vec3(.96,.53,.28):vec3(.83,.857,.761);
-   c=mix(c,air,smoothstep(34.,225.,dist)*.88);
+   c=mix(c,air,smoothstep(96.,2210.,dist)*.88);
    gl_FragColor=vec4(c,1.);
  `)}})
 water.material.uniforms.hour={value:0}
 water.rotation.x=-Math.PI/2;water.position.y=0
 water.renderOrder=2
 scene.add(water)
-export function lighting(t,season,focus,wide,renderer){
+export function lighting(t,season,focus,wide,renderer,distance){
  const [hi,low,ambient,clr,power,air,vec]=[
   [0xe5f2ff,0xb69e8d,1.76,0xffe3ac,2.08,0xe6ecdf,[-.83,1.06,.48]],
   [0xe2e7ff,0xb08179,1.32,0xffbb73,2.93,0xffd5a2,[-1,.376,.29]],
@@ -75,15 +78,17 @@ export function lighting(t,season,focus,wide,renderer){
  skyShader.uniforms.direction.value.copy(dir);skyShader.uniforms.mode.value=t
  fill.color.set(hi);fill.groundColor.set(low);fill.intensity=ambient
  sun.color.set(clr);sun.intensity=power
- sun.position.copy(focus).addScaledVector(dir,90);sun.target.position.copy(focus)
- const span=wide?50:14
+ const span=wide?Math.min(615,Math.max(50,distance*.68)):14
+ const range=Math.max(90,span*2.2)
+ sun.position.copy(focus).addScaledVector(dir,range);sun.target.position.copy(focus)
+ sun.shadow.camera.far=range*2+5
  Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span})
  sun.shadow.camera.updateProjectionMatrix()
- sun.shadow.bias=-.000035;sun.shadow.normalBias=wide?.037:.012
+ sun.shadow.bias=-.000035;sun.shadow.normalBias=wide?Math.max(.037,span*.00072):.012
  lamp.emissiveIntensity=[0,.19,1.27][t]
  grassMaterial.color.set([0xabe1ac,0xfffdea,0xffcf99][season])
  water.material.uniforms.hour.value=t
- scene.fog=new T.FogExp2(air,[.0063,.0078,.007][t])
+ scene.fog=new T.FogExp2(air,Math.min(1,76/Math.max(1,distance)) * [.0042,.0051,.0043][t])
  renderer.shadowMap.needsUpdate=true
 }
 // Keep the last reflection during a gesture. Recompute it once the camera settles.
@@ -101,7 +106,7 @@ const grading=new T.ShaderMaterial({
  uniforms:{photo:{value:plate.texture},depths:{value:plate.depthTexture},size:{value:new T.Vector2()},near:{value:.012}},
  vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
  fragmentShader:`varying vec2 st;uniform sampler2D photo,depths;uniform vec2 size;uniform float near;
- float z(vec2 p){return near/max(near/1450.,1.-texture2D(depths,p).x*(1.-near/1450.));}
+ float z(vec2 p){return near/max(near/4200.,1.-texture2D(depths,p).x*(1.-near/4200.));}
  float grain(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.005837))));}
  void main(){
   float noise=grain(gl_FragCoord.xy),angle=noise*6.28318,depth=z(st);

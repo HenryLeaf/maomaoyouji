@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {Box3,Matrix4,Vector3} from 'three'
+import {district, boundary, radius} from './districts.js'
 import {H,size,eye,ground,tread,views,stairN,floor,passage,length,stairEnd,pier} from './atlas.js'
 
 const close=(v,w)=>assert.ok(Math.abs(v-w)<1e-6,`${v} ≠ ${w}`)
@@ -16,7 +17,7 @@ assert.deepEqual(size.ferry,[3.6,1.15,.45,.18])
 assert.deepEqual(size.skiff,[2,.62,.28,.08])
 range(floor-stairN*step[1],-step[1],0)
 close(tread(stairEnd,2),floor-stairN*step[1])
-assert.equal(new Set(views.map(v=>v[0])).size,16)
+assert.equal(new Set(views.map(v=>v[0])).size,20)
 for(const [title,,,from,to,fov,pin,time=0] of views){
  assert.ok([...from,...to,...(pin||[]),fov].every(Number.isFinite),title)
  assert.ok(from[1]>Math.max(0,ground(from[0],from[2])),title)
@@ -34,7 +35,35 @@ const {scene,finish,season}=await import('./parts.js')
 const {land}=await import('./land.js')
 const {buildTown}=await import('./town.js')
 const {life,animals}=await import('./life.js')
-land();buildTown();life();finish();scene.updateMatrixWorld()
+const {buildWards}=await import('./wards.js')
+land()
+const original=buildTown()
+life()
+const {homes,yards,roads}=buildWards(original)
+finish();scene.updateMatrixWorld()
+// 两江城六岛江盆中商埠岛岸顶的 360 段多边形面积和住宅地块数。
+// 此处量取迟城的实际外缘和实际生成的房屋，独立目录也能运行。
+let area=0
+for(let i=0;i<3600;i++){
+ const [x,z]=boundary(i*Math.PI/1800),[u,v]=boundary((i+1)*Math.PI/1800)
+ area+=(x*v-z*u)*.5
+}
+range(Math.abs(area-329044.46),0,1)
+range(Math.abs(area-district.area),0,1)
+const count=kind=>scene.children.filter(m=>m.name===kind).reduce((n,m)=>n+m.count,0)
+assert.equal(original,63)
+assert.equal(homes.length,count('hut'))
+assert.equal(original+count('hut'),1862)
+assert.equal(yards.length,7)
+assert.ok(roads.length>20)
+for(const [x,z] of [...homes,...yards].map(o=>[o.x,o.z])){
+ assert.ok(radius(x,z)<1)
+ assert.ok(ground(x,z)>0)
+}
+for(const axis of ['x','z']){
+ const a=homes.map(o=>o[axis])
+ range(Math.max(...a)-Math.min(...a),...(axis==='x'?[760,825]:[485,555]))
+}
 const canopies=t=>{
  season(t)
  return scene.children.filter(m=>m.name==='leaf').reduce((n,m)=>n+m.count,0)
@@ -44,12 +73,12 @@ assert.ok(fall<summer*.4&&fall>0)
 assert.equal(canopies(1),summer)
 const obstacles=[],tmp=new Matrix4(),box=new Box3()
 for(const m of scene.children){
- if(!['block','limb','post','pebble'].includes(m.name))continue
+ if(!['block','limb','post','pebble','hut','wood'].includes(m.name))continue
  m.geometry.computeBoundingBox()
  for(let j=0;j<m.count;j++){
   m.getMatrixAt(j,tmp)
   box.copy(m.geometry.boundingBox).applyMatrix4(tmp)
-  if(box.max.y-box.min.y<.11||box.min.y>2.3)continue
+  if(box.min.x>6||box.max.x<-19||box.max.z<-11||box.min.z>36||box.max.y-box.min.y<.11||box.min.y>2.3)continue
   obstacles.push({box:box.clone(),type:m.name,inverse:tmp.clone().invert(),bounds:m.geometry.boundingBox})
  }
 }
@@ -77,4 +106,30 @@ close(kitten.root.scale.y/adult.root.scale.y,size.kitten)
 range(top(adult,adult.body)/H,.99,1.01)
 range(top(adult,adult.head)/H,1.30,1.36)
 assert.ok(pier>30&&ground(4,pier+1.29)<-size.ferry[3])
-console.log(`通过 · ${views.length} 景、${animals.length} 只猫、三季树冠、器物比例、${stairN} 级石阶及 ${length.toFixed(1)} 米试走路线`)
+
+// 核对分区房址的间距，按房屋朝向分别投影，避免只看中心距离。
+function separated(a,b){
+ for(const angle of [a.angle,b.angle])for(const theta of [angle,angle+Math.PI/2]){
+  const distance=Math.abs((a.x-b.x)*Math.cos(theta)-(a.z-b.z)*Math.sin(theta))
+  const half=p=>.5*(Math.abs(Math.cos(theta-p.angle))*p.w+Math.abs(Math.sin(theta-p.angle))*p.d)
+  if(distance>half(a)+half(b)+.95)return true
+ }
+ return false
+}
+const plots=homes.concat(yards.map(o=>({...o,w:28,d:24}))).sort((a,b)=>a.x-b.x)
+for(let i=0;i<plots.length;i++)for(let j=i+1;j<plots.length&&plots[j].x-plots[i].x<40;j++){
+ if(Math.abs(plots[i].z-plots[j].z)<40)assert.ok(separated(plots[i],plots[j]),'屋檐间距')
+}
+const {createMover,surface}=await import('./roam.js')
+const {PerspectiveCamera}=await import('three')
+const cam=new PerspectiveCamera(),move=createMover(scene)
+const ctrl={target:new Vector3(),update(){cam.lookAt(this.target)}}
+const [,, ,pos,aim]=views[17]
+cam.position.fromArray(pos);ctrl.target.fromArray(aim);ctrl.update()
+for(let i=0;i<30;i++)move(cam,ctrl,1,0,.05,false)
+assert.ok(cam.position.z<pos[2]-1.8)
+assert.ok(cam.position.y>=surface(cam.position.x,cam.position.z))
+cam.position.set(0,450,100);ctrl.target.set(0,0,-250);ctrl.update()
+move(cam,ctrl,1,0,.1,true)
+assert.ok(cam.position.y<440&&cam.position.z<90)
+console.log(`通过 · ${(area/10000).toFixed(2)} 公顷、${original+homes.length} 处房址、${views.length} 景、${animals.length} 只猫、三季树冠、器物比例、${stairN} 级石阶及 ${length.toFixed(1)} 米试走路线`)
