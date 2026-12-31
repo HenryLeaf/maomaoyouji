@@ -137,6 +137,8 @@ export function buildFleet(){
   gangways()
   vessel(river,...nap,-1.25,'passenger',0x558271,'nap')
   vessel(river,1630,-316,.94,'skiff')
+  vessel(river,1116.94,588.68,-.09,'passenger',0xbb5535,'home')
+  vessel(river,1122.64,587.94,.1,'skiff')
   for(let j=0;j<3;j++)vessel(river,-137,-6-j*4,.92,'passenger',pick([red,0xb07339,0x418073]),j%2?'home':'canopy')
   for(const x of [-638,-624,-603])vessel(river,x,87.18,PI/2,'passenger',0xf4c77e,'home')
   for(const x of [-648,-634,-601])vessel(river,x,93.08,PI/2,'skiff')

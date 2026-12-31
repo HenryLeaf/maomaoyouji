@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {part,local,register,surface,detail,group,world,river} from './model.js'
+import {resident,liveNearby,span} from './life.js'
 import {standardCat,bayPassage} from './vessels.js'
 
 const white=0xffefd2,ink=0x312b2a,orange=0xf29a46
@@ -90,11 +91,16 @@ export function cat(x,y,z,yaw,s=1,style,rest=false,walking=null,head=null) {
   const width=.95+.1*cos(5.4*j),kitten=(s>.55?s*.4:s)<.344,neck=rest?.35:.599
   s*=standardCat.seated/(.4*(.881+.277))
   const pose=rest?.28:.4
+  let rig
   detail(()=>local(x,y,z,yaw,()=>{
+    const asleep=rest&&(j%3!==1||style===0)
+    const chin=walking?.94:rest?.475:.881,snout=walking?.507:rest?.426:.228
+    rig=resident(j,s,{rest,asleep,walk:!!walking,external:!!head,chin,snout})
+    const {attach}=rig
     const piece=(type,x,y,z,w,h,d,c,ry=0,rx=0,rz=0)=>part(type,x*s,y*s,z*s,w*s,h*s,d*s,c,ry,rx,rz)
     const oval=(...p)=>piece('dot',...p)
     if(walking){
-      piece('coat',0,.654,-.09,.289*width,.316,.616,tex)
+      attach('breath',()=>piece('coat',0,.654,-.09,.289*width,.316,.616,tex))
       // 腿各有独立的肩、胯支点。落地时脚掌向后蹬，收回时抬离地面。
       for(const side of [-1,1])for(const front of [-1,1]){
         const leg=new T.Group()
@@ -108,20 +114,24 @@ export function cat(x,y,z,yaw,s=1,style,rest=false,walking=null,head=null) {
         })
       }
       walking.scale=s
-      piece('tail',-.157,1.166,-.623,.71,1,1,tex,0,-1.96)
+      attach('tail',()=>piece('tail',-.157,1.166,-.623,.71,1,1,tex,0,-1.96))
       piece('shawl',0,.655,.343,width*.94,.968,1.06,cloth,0,-.14,.044)
       piece('scarf',0,.718,.339,width,.96,1,cloth,0,.79)
     }else{
       if(rest)oval(0,.26,.236,.243,.211,.27,i===5?base:white)
-      piece('coat',0,pose,-.123,.337*width,pose,.485,tex)
-      if(!rest)oval(0,.51,.113,.273*width,.361,.267,i===5?base:white,0,.31)
-      for(const k of [-1,1]){
+      attach('breath',()=>{
+        piece('coat',0,pose,-.123,.337*width,pose,.485,tex)
+        if(!rest)oval(0,.51,.113,.273*width,.361,.267,i===5?base:white,0,.31)
+      })
+      for(const k of [-1,1])attach('leg'+k,()=>{
         if(rest)oval(k*.136,.149,.306,.108,.116,.258,base,0,.235)
         else oval(k*.134,.251,.182,.103,.251,.118,base)
         oval(k*.134,.079,rest?.485:.247,.104,.08,.155,paw)
-      }
-      piece('tail',0,0,0,width,1,rest?1.1:1,tex)
-      oval(.25*width,.072,rest?.374:.34,.073,.071,.075,base)
+      })
+      attach('tail',()=>{
+        piece('tail',0,0,0,width,1,rest?1.1:1,tex)
+        oval(.25*width,.072,rest?.374:.34,.073,.071,.075,base)
+      })
       // 一片弧形短披巾随肩背落下，前足处敞开。
       const fold=rest?.45:.65
       piece('shawl',0,rest?.36:.54,rest?.13:.1,width*1.04,rest?.92:1,.98+.22*sin(j*2),cloth,0,-.05,.12*cos(j))
@@ -129,29 +139,36 @@ export function cat(x,y,z,yaw,s=1,style,rest=false,walking=null,head=null) {
       const side=j%2?1:-1
       oval(side*.201,fold-.08,rest?.32:.31,.064,.072,.066,j%3?0xfabc56:cloth)
     }
-    const scale=kitten?1.09:1,chin=walking?.94:rest?.475:.881
+    const scale=kitten?1.09:1
     const face=()=>{
-      piece('head',0,0,0,.325*scale,.277*scale,.283*scale,tex)
-      for(const k of [-1,1]){
-        const ear=k<0?left:right
-        piece('tip',k*.202,.259*scale,0,.141,.301,.12,ear,0,0,-.18*k)
-        piece('tip',k*.202,.273*scale,.046,.085,.195,.079,0xe4927a,0,0,-.18*k)
-        const shut=rest&&(j%3!==1||style===0)
-        oval(k*.126,.019,.259*scale,.049,shut?.009:.052,.022,shut?0x201711:0xb3bd72)
-        if(!shut){
-          oval(k*.126,.019,.276*scale,.028,.044,.014,0x151313)
-          oval(k*.126-.009,.04,.289*scale,.009,.011,.005,0xfffbe6)
+      attach('face',()=>{
+        piece('head',0,0,0,.325*scale,.277*scale,.283*scale,tex)
+        for(const k of [-1,1]){
+          oval(k*.057,-.072,.26*scale,.075,.06,.049,i===5?0x554749:white)
+          for(const n of [-1,0,1])piece('box',k*.193,-.083+n*.032,.268*scale,.228,.004,.004,0xeed3a6,k*.17,0,k*n*.13)
         }
-        oval(k*.057,-.072,.26*scale,.075,.06,.049,i===5?0x554749:white)
+        oval(0,-.045,.307*scale,.035,.023,.017,0xc16a61)
+      })
+      for(const k of [-1,1]){
+        attach('ear'+k,()=>{
+          piece('tip',k*.202,.259*scale,0,.141,.301,.12,k<0?left:right,0,0,-.18*k)
+          piece('tip',k*.202,.273*scale,.046,.085,.195,.079,0xe4927a,0,0,-.18*k)
+        })
+        attach('eyes',()=>{
+          oval(k*.126,.019,.259*scale,.049,asleep?.009:.052,.022,asleep?0x201711:0xb3bd72)
+          if(!asleep){
+            oval(k*.126,.019,.276*scale,.028,.044,.014,0x151313)
+            oval(k*.126-.009,.04,.289*scale,.009,.011,.005,0xfffbe6)
+          }
+        })
       }
-      oval(0,-.045,.307*scale,.035,.023,.017,0xc16a61)
     }
-    const forward=(walking?.507:rest?.426:.228)*s
     if(head){
-      head.position.set(0,chin*s,forward)
+      head.position.set(0,chin*s,snout*s)
       group(head,face)
-    }else local(0,chin*s,forward,walking?0:.26*sin(j*3.61),face)
+    }else local(0,chin*s,snout*s,walking?0:.18*sin(j*3.61),face)
   }))
+  return rig
 }
 
 // 伏在栈边的两只猫离水道的距离不同。身子压在原处，近船走到跟前才转脸。
@@ -169,42 +186,68 @@ export function watchBay(x,z,yaw,size,style){
 
 // 只让有连续平地的猫巡游。弧长决定脚步，帧率变动不改变速度。
 const walkers=[]
-export function stroll(y,path,style,size=.4,speed=.38){
+export function stroll(y,path,style,size=.4,speed=.38,options={}){
   const route=new T.CatmullRomCurve3(path.map(([x,z])=>new T.Vector3(x,y,z)),true)
   route.arcLengthDivisions=1024
   const body=new T.Group()
   body.name='strolling-cat'
-  const rig={body,legs:[],route,speed,length:route.getLength(),pauseAt:12+walkers.length*3}
-  group(body,()=>cat(0,0,0,0,size,style,false,rig))
+  const rig={body,legs:[],route,speed,length:route.getLength(),pauseAt:options.pauseAt??12+walkers.length*3,
+    play:options.play}
+  group(body,()=>{rig.cat=cat(0,0,0,0,size,style,false,rig)})
+  if(options.play)rig.cat.action=()=>({pitch:.26+rig.crouch*.28-rig.jump*.39})
   world.add(body)
   walkers.push(rig)
   place(rig,0)
+  return rig
 }
-function place({body,route,speed,length,scale,legs,pauseAt},time){
+function place(rig,time){
+  const {body,route,speed,length,scale,legs,pauseAt,play}=rig
   // 半秒收步，四爪都落稳后歇一阵，再从上一步接着走。
   const cycle=2*pauseAt+5,elapsed=time%cycle-pauseAt
   const ramp=t=>t*t
   const lost=elapsed<=0?0:elapsed<.5?ramp(elapsed):elapsed<4.5?elapsed-.25:
     elapsed<5?4.5-ramp(5-elapsed):4.5
-  const stride=Math.min(1,Math.max(0,1-2*elapsed,2*elapsed-9))
-  const distance=(time-Math.floor(time/cycle)*4.5-lost)*speed,t=distance%length/length
+  let stride=Math.min(1,Math.max(0,1-2*elapsed,2*elapsed-9))
+  let distance=(time-Math.floor(time/cycle)*4.5-lost)*speed
+  rig.jump=rig.crouch=0
+  if(play){
+    // 一阵风先卷走叶子，小猫收低前身，追上去扑住。下一阵风从爪边吹出来。
+    const wind=Math.floor(time/6.4),u=time-wind*6.4
+    const leap=T.MathUtils.clamp((u-2.32)/.34,0,1)
+    rig.jump=4*leap*(1-leap)
+    rig.crouch=span(u,.76,1.77,.34,.21)+span(u,2.67,3.55,.14,.52)
+    const chase=T.MathUtils.smoothstep(u,1.38,3.49)
+    stride=span(u,1.38,3.49,.83,.83)
+    const run=length/4
+    distance=(wind+chase)*run
+    const breeze=T.MathUtils.smoothstep(u,.55,2.52)
+    route.getPointAt(((wind+breeze)*run+.186)%length/length,play.position)
+    const swirl=span(u,.57,2.54,.78,.78)
+    play.position.y+=.018+.128*swirl*(.55+.45*cos(9*u))
+    play.rotation.set(.2+.98*swirl,wind*3.7+13*breeze,swirl*sin(u*14))
+  }
+  const t=distance%length/length
   const d=route.getTangentAt(t),phase=2*PI*distance/(1.46*scale)
   route.getPointAt(t,body.position)
   body.rotation.y=Math.atan2(d.x,d.z)
   const bob=.012*scale*sin(phase*2)*stride
-  body.position.y+=bob
+  body.position.y+=bob+.142*rig.jump-.041*rig.crouch
+  body.rotation.order='YXZ'
+  body.rotation.x=rig.crouch*.168+rig.jump*.19*sin((time%6.4-2.49)*9)
   for(const {leg,offset} of legs){
     const step=phase+offset
     const reach=.36*2/PI*Math.asin(sin(step))*stride
-    leg.rotation.x=-Math.atan2(reach,.58)
+    leg.rotation.x=-Math.atan2(reach,.58)-rig.jump*.49*Math.sign(leg.position.z)
     // 足尖在踝前 0.032 个体长单位，倾斜时补上椭球下缘的高度差。
-    const tilt=sin(leg.rotation.x)
-    const ankle=.577+.032*tilt+Math.hypot(.073,.123*tilt)
-    leg.position.y=scale*(ankle+.133*stride*Math.max(0,cos(step)))-bob
     leg.scale.y=1/cos(leg.rotation.x)
+    const pitch=body.rotation.x,angle=pitch+leg.rotation.x
+    const height=cos(angle)*leg.scale.y
+    const ankle=.577*height+.032*sin(angle)+Math.hypot(.073*height,.123*sin(angle))
+    leg.position.y=(scale*(ankle+.133*stride*Math.max(0,cos(step)))-bob+.041*rig.crouch+
+      leg.position.z*sin(pitch)+.021*rig.jump)/cos(pitch)
   }
 }
-export function advanceCats(time,eye){
+export function advanceCats(time,eye,night=false){
   let near=false
   const boat=bayPassage(Math.max(0,time-.32))
   for(const {body,head} of watchers){
@@ -215,9 +258,38 @@ export function advanceCats(time,eye){
     if(body.position.distanceTo(eye)<52)near=true
   }
   for(const rig of walkers){
-    if(rig.body.position.distanceTo(eye)>32+rig.length)continue
     place(rig,time)
     if(rig.body.position.distanceTo(eye)<24)near=true
   }
-  return near
+  return liveNearby(time,eye,night,walkers.map(w=>w.body))||near
+}
+
+// 街心留给穿街的猫，树院外的两段互不相交。短埠和屋脊各循本身的宽度。
+export function dailyWalks(){
+  function lane(x,z,h,len,r,style,pace,size=.38){
+    const end=x+len
+    stroll(h,[[x,z-r],[x+.56,z-r],[end-.48,z-r],[end,z-r*.87],[end+r,z],
+      [end,z+r],[end-.56,z+r],[x+.57,z+r],[x,z+r*.8],[x-r,z]],style,size,pace,{pauseAt:len/pace*.73})
+  }
+  for(const [j,[a,b]] of [[-505,-487],[-465,-452],[-444,-427],[-414,-397],
+    [-368,-352],[-328,-311],[-304,-292],[-281,-263],[-255,-243]].entries()){
+    lane(a,834,4.11,b-a,.28+(j%3)*.07,(j*3+2)%8,.316+.023*j,j%4?.395:.329)
+  }
+  lane(-531,173,7.63,10,.39,2,.453)
+  lane(-482,173,9.55,9,.43,1,.35)
+  lane(619.97,281.038,62.552,2.31,.133,7,.34,.30)
+  // 两座小岛的埠头朝向相反，给岸边和船头停留的猫各留几步。
+  for(const [x,z,dir,coat] of [[-934,-733.83,1,6],[1120,601.56,-1,3]]){
+    stroll(1.22,[[x+.39,z],[x+.43,z+dir*4],[x+.37,z+dir*8],[x,z+dir*9],
+      [x-.45,z+dir*8],[x-.39,z+dir*3],[x-.37,z],[x,z-dir*.7]],coat,.37,.384,{pauseAt:18})
+  }
+  const leaf=new T.Group()
+  leaf.name='tumbling-leaf'
+  world.add(leaf)
+  group(leaf,()=>{
+    for(const k of [-1,1])part('crown',.018*k,0,0,.025,.009,.078,k>0?0xd44716:0xf18922,.165*k,0,.31*k)
+    part('box',0,.002,.061,.004,.005,.113,0x92491d)
+  })
+  stroll(4.11,[[-343.2,834],[-342.62,833.23],[-340.93,833.38],[-340.48,834.35],
+    [-341.44,834.98],[-342.89,834.87]],0,.294,.47,{play:leaf})
 }

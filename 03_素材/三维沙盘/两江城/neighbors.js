@@ -1,4 +1,5 @@
 import {cat} from './cats.js'
+import {address} from './joinery.js'
 import {ground,islands} from './basin.js'
 import {box,part,post,beam,detail,local,tree,lantern,leaf,blossom,stone,wood,slate,red,dark,cream,gold} from './model.js'
 import {crate} from './harbor.js'
@@ -65,6 +66,7 @@ export function front(i,site,height,rise,roof){
   const n=floor(roll(j,k)*997),wide=w/2-.23
   const color=cloth[(floor((z+860)/84)+n%3)%cloth.length]
   const door=(n%3-1)*w*.26
+  address(i,site,height,rise,roof,door)
   const porch=shop||n%4!==0
   const deck=porch?3.05:2.84
   const outside=y+.26-ground(i,x+sin(angle)*3.1,z+cos(angle)*3.1)

@@ -22,6 +22,7 @@ const lambert = new T.MeshLambertMaterial()
 export const glow = new T.MeshBasicMaterial()
 const sash=new T.MeshLambertMaterial({emissive:0xff9d36})
 const paper=new T.MeshLambertMaterial({emissive:0xff842b})
+const timber=new T.MeshLambertMaterial()
 export const lanterns=[]
 const snow=new T.MeshLambertMaterial()
 function texture(draw,w=256,h=128) {
@@ -99,14 +100,29 @@ export function prepareMaterials(){
       vEmissiveMapUv=oil < (instanceMatrix[3].x<0.?6.:3.) ? vMapUv : vec2(.001);
     `)
   }
+  timber.map=texture(c=>{
+    c.fillStyle='#fff8ef';c.fillRect(0,0,384,128)
+    for(let j=0;j<92;j++){
+      c.beginPath()
+      for(let i=0;i<=384;i+=3){
+        const h=j*1.4+sin(i*.02+j*.12)+4*sin(j*.23)*Math.exp(-(((i-143)/42)**2))
+        c.lineTo(i,h)
+      }
+      c.strokeStyle=j%8?'#72382125':'#581e0b51';c.lineWidth=.73+.51*cos(j);c.stroke()
+    }
+  },384,128)
   snow.map=texture(c=>{
-  c.fillStyle='#d8e1e0';c.fillRect(0,0,256,128)
-  for(let i=0;i<256;i+=8){
-    c.fillStyle='#94a7aa';c.fillRect(i,0,2,128)
-    c.fillStyle='#ffffff';c.fillRect(i+2,0,2,128)
-  }
-  c.fillStyle='#252c36';c.fillRect(0,121,256,7)
-  })
+    for(let j=0;j<14;j++)for(let i=0;i<32;i++){
+      const x=i*24,y=j*24
+      const g=c.createLinearGradient(x,y,x+24,y)
+      g.addColorStop(0,'#9eabab');g.addColorStop(.14,'#f9fafa')
+      g.addColorStop(.35,'#c4ced1');g.addColorStop(.65,'#acb7bf');g.addColorStop(1,'#849295')
+      c.fillStyle=g;c.fillRect(x,y,24,24)
+      c.fillStyle='rgba(28,40,53,'+(.08+.08*sin(i*3.4+j*14))+')';c.fillRect(x,y,24,24)
+      c.fillStyle='#eff1e888';c.fillRect(x,y+20,24,2)
+      c.fillStyle='#3a4549';c.fillRect(x,y+22,24,2)
+    }
+  },768,336)
 }
 export function illumination(night,frost) {
   sash.emissiveIntensity=night?1.7:0
@@ -154,14 +170,14 @@ function roof(steps=4,tiers=2) {
 }
 const cube=new T.BoxGeometry()
 const shapes={
-  flame:new T.ConeGeometry(1,1,7),box:cube, wall:cube, light:cube, roof:roof(),ridge:roof(2,1), ball:new T.SphereGeometry(1,12,8),
+  flame:new T.ConeGeometry(1,1,7),box:cube,board:cube, wall:cube, light:cube, roof:roof(),ridge:roof(2,1), ball:new T.SphereGeometry(1,12,8),
   crown:new T.IcosahedronGeometry(1,0), post:new T.CylinderGeometry(1,1,1,8),
   limb:new T.CylinderGeometry(.52,1,1,8),
   dot:new T.SphereGeometry(1,7,5), tip:new T.ConeGeometry(1,1,6),
   rim:new T.TorusGeometry(1,.11,6,16), window:new T.SphereGeometry(1,8,5)
 }
 shapes.pebble=shapes.crown
-const materials={flame:glow,light:glow,roof:snow,ridge:snow,wall:sash,window:paper}
+const materials={flame:glow,light:glow,roof:snow,ridge:snow,wall:sash,window:paper,board:timber}
 let parent=world, frame=new T.Matrix4()
 let fine=null
 const blocks=new Map()
@@ -179,6 +195,15 @@ export function visibility(eye){
   }
 }
 const batches=new Map(), tmp=new T.Object3D()
+// 骨骼保存合批后对应的实例编号。每次都从初始姿态求值，避免长时间运行后漂移。
+export const anchor=()=>({parent,frame:frame.clone()})
+let binding
+export function bind(parts,build){
+  const previous=binding
+  binding=parts
+  build()
+  binding=previous
+}
 export function local(x,y,z,angle,fn,scale=1) {
   const saved=frame
   frame=saved.clone().multiply(new T.Matrix4().makeRotationY(angle).scale(new T.Vector3(scale,scale,scale)).setPosition(x,y,z))
@@ -214,7 +239,13 @@ function emit(type,c) {
   const tile = container===world ? Math.floor(e[12]/240)+','+Math.floor(e[14]/240) : ''
   const key=[container.id,tile,type].join('/')
   if(!batches.has(key)) batches.set(key,{parent:container,type,items:[]})
-  batches.get(key).items.push([matrix,new T.Color(c)])
+  const items=batches.get(key).items
+  if(binding){
+    const batch=batches.get(key)
+    batch.movable=true
+    binding.push({batch,index:items.length,base:matrix.clone()})
+  }
+  items.push([matrix,new T.Color(c)])
 }
 export function part(type,x,y,z,w,h,d,c,yaw=0,rx=0,rz=0) {
   tmp.position.set(x,y,z)
@@ -240,13 +271,17 @@ export function bough(a,b,r,c) {
   emit('limb',c)
 }
 export function finish() {
-  for(const {parent,type,items} of batches.values()){
+  for(const batch of batches.values()){
+    const {parent,type,items}=batch
     const m=new T.InstancedMesh(shapes[type],materials[type]||lambert,items.length)
     items.forEach(([mat,color],i)=>{m.setMatrixAt(i,mat);m.setColorAt(i,color)})
     m.name=type
     m.castShadow=m.receiveShadow=m.material!==glow
     if(parent.name==='strolling-cat'||parent.parent?.name==='strolling-cat')m.castShadow=false
     m.computeBoundingSphere()
+    batch.mesh=m
+    if(batch.movable)m.boundingSphere.radius+=.48
+    batch.items=null
     parent.add(m)
   }
   batches.clear()

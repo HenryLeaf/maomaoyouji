@@ -68,6 +68,8 @@ article p{font-size:14px;line-height:1.8;letter-spacing:.02em}
 aside{position:fixed;left:50%;bottom:93px;transform:translateX(-50%);padding:16px;width:min(460px,93vw);max-height:calc(100dvh - 195px);overflow:auto;border-radius:23px;scrollbar-width:thin;z-index:4}
 aside h3{font-size:22px;letter-spacing:.12em}
 aside .row{justify-content:space-between;padding:0 6px 10px 12px}
+#motion{font-size:13px;background:#e4e9dc;padding:0 12px;height:32px;gap:5px;margin-left:auto;margin-right:7px}
+#motion svg{width:15px;height:15px}
 aside .icon{height:34px;width:34px}
 #places{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 #places button{justify-content:flex-start;gap:12px;font-size:14px}
@@ -171,9 +173,9 @@ input{accent-color:var(--cinnabar);width:180px;cursor:pointer}
 <footer><div class="paper pills" id="waters">
 <button data-icon="waves">平水</button><button data-icon="paw">冬桥</button><button data-icon="surge">春涨</button>
 </div></footer>
-<aside id="book" hidden><div class="row"><h3>风物录</h3><button class="icon" id="close" title="收起" data-icon="close"></button></div>
+<aside id="book" hidden><div class="row"><h3>风物录</h3><button id="motion"></button><button class="icon" id="close" title="收起" data-icon="close"></button></div>
 <div id="places"></div>
-<p>W S 沿视线前后移动 · A D 横移 · Shift 加速<br>近景移动后拖动转向 · 复位恢复环绕<br>滚轮或双指缩放 · 右键或双指平移<br>左右键换景 · H 净览 · 轻点画面恢复</p></aside>
+<p>轻点近处的猫 · P 暂停或播放日常<br>W S 沿视线前后移动 · A D 横移 · Shift 加速<br>近景移动后拖动转向 · 复位恢复环绕<br>滚轮或双指缩放 · 右键或双指平移<br>左右键换景 · H 净览 · 轻点画面恢复</p></aside>
 </div>
 <div id="loading" role="status"><span>正在铺开两江城…</span>
 <noscript><style>#loading span,#ui{display:none}</style>请把两江城.html 保存到本机，用支持 JavaScript 的浏览器打开。</noscript></div>

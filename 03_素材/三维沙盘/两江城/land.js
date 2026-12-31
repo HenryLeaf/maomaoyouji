@@ -1,11 +1,13 @@
 import {oldGrove,exchange,backLane,hamlet,reedBank,loneLanding} from './places.js'
+import {buildHousehold} from './household.js'
+import {address} from './joinery.js'
 import {streets,flights,wharf} from './streets.js'
 import {parcels,towers,court} from './districts.js'
 export {parcels}
 import {harbor,cutInlets} from './harbor.js'
 import {front,garden,streetLife,streetFronts,roofPaths,traders} from './neighbors.js'
 import {east,west,section,islands,terrainPoint,resolution,coast,ground,radius,bankPoint,settlement,tau} from './basin.js'
-import {cat,stroll} from './cats.js'
+import {cat,stroll,dailyWalks} from './cats.js'
 import {pierHeight,berths} from './vessels.js'
 import * as T from 'three'
 import {nap,bed,channel,pools,quayOrigin,quayScale,steps,dockEast,dockWest} from './map.js'
@@ -58,8 +60,10 @@ function home(site,i){
   const height=1.6*n+(shop&&n>1?.3:0),rise=n===1?1.1:shop?1.2:1.3
   const foundation=i===0?6.4:1.65
   local(x,y+.26,z,angle,()=>{
-    box(0,-foundation/2,0,w,foundation,5,0x8e7a60)
+    const through=i===0&&site.j===-51
+    box(0,-foundation/2-(through?.26:0),0,w,foundation,5,0x8e7a60)
     for(let level=0;level<n;level++){
+      if(through&&level===n-1)continue
       part('wall',0,height-(level+.5)*1.6,0,w,1.6,5,wall)
       if(level)box(0,height-level*1.6,0,w+.4,.15,5.44,roof)
     }
@@ -73,9 +77,10 @@ function home(site,i){
       }else if(i===0&&n>1){
         box(0,height+rise+.047,0,w*.58,.14,.29,roof)
       }
-      front(i,site,height,rise,roof)
+      if(!through)front(i,site,height,rise,roof)
       return
     }
+    address(i,{...site,shop},height,rise*.89,roof,0)
     tile(0,height,0,w+.6,6.12,rise*.89,roof)
     box(0,.5,2.51,.8,1,.06,wood)
     for(const k of [-1,1]){
@@ -181,7 +186,30 @@ function smallIsland(i){
   }
   reedBank(i)
   const pier=z+bank
-  box(x,1.03,pier+side*7,3.6,.38,18,wood)
+  box(x,1.015,pier+side*7,3.6,.35,18,dark)
+  for(let j=0;j<60;j++){
+    const v=pier+side*(j*.3-1.85)
+    part('board',x,1.205,v,3.6,.03,.296,j%4?0xb16d40:0xcb8751)
+    for(const k of [-1,1])post(x+1.353*k,1.22,v,.016,.004,dark)
+  }
+  for(const k of [-1,1]){
+    const u=x+1.593*k
+    post(u,-4,pier+side*14,.108,6.88,dark)
+    box(u-k*.19,2.796,pier+side*14,.47,.047,.065,wood)
+    lantern(u-k*.331,2.559,pier+side*14,.15)
+    for(let j=0;j<5;j++)part('rim',x+1.31*k,1.247+j*.023,pier+side*13.29,.217,.218,.218,0xe1ab5f,0,PI/2)
+    beam([u,2.348,pier+side*14],[u,2.76,pier+side*13.49],.045,wood)
+    post(u,1.22,pier+side*11.6,.082,1.62,wood)
+  }
+  for(let j=0;j<8;j++){
+    const h=2.84+.038*(j-3.5)**2
+    box(x+(j-3.5)*.53,h,pier+side*12.8,.556,.052,3.21,j%2?cream:0x3c8075,0,0,Math.atan((j-3.5)*.144))
+    box(x+(j-3.5)*.53,h-.104,pier+side*14.39,.55,.236,.026,j%2?cream:0x3c8075,0,0,Math.atan((j-3.5)*.144))
+  }
+  for(const d of [11.6,14]){
+    box(x,2.822,pier+side*d,3.49,.087,.081,dark)
+    for(const k of [-1,1])beam([x+k*1.481,2.815,pier+side*d],[x+k*1.937,3.28,pier+side*d],.088,dark)
+  }
   for(const k of [-1,1])for(let d=0;d<=15;d+=5)post(x+k*1.55,-4,pier+side*d,.14,5.54,dark)
   // 泊船靠近岸边的老树。保留小岛面江一侧的灌木和两条石路。
   for(const k of [-1,1])for(let m=0;m<28;m++){
@@ -207,6 +235,8 @@ export function buildLand(){
   stroll(4.11,[[-386.7,833.8],[-382,834.32],[-375,834.22],[-374,833.46],[-381,833.52]],0,.36)
   stroll(5.85,[[185.1,168.97],[182.63,165],[186,160],[191.63,161.25],[193,166],[190.6,169.77]],4,.39,.305)
   stroll(8.59,[[-502.2,171.86],[-506,172.3],[-508,173.4],[-504,173.97],[-494,173.37],[-493.24,172.34]],7,.4,.43)
+  buildHousehold()
+  dailyWalks()
 }
 // 复用上一轮短埠的局部坐标，随老城与商埠转向。两边的廊檐止于各自岸边。
 function quay(s){

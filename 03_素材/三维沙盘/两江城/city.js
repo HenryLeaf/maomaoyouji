@@ -5,6 +5,9 @@ import {scene,world,finish,prepareMaterials,visibility} from './model.js'
 import {createMover,closeView} from './navigation.js'
 import {setLight,frameLight,lightLanterns} from './atmosphere.js'
 import {buildLand} from './land.js'
+import {greet} from './life.js'
+import {updateHousehold} from './household.js'
+import {updateHomes} from './joinery.js'
 import {advanceCats} from './cats.js'
 import {buildFleet,moveFleet} from './fleet.js'
 import {views,waters,crossing,quayPoint,dockWest,dockEast} from './map.js'
@@ -74,10 +77,22 @@ function start(){
     move(keys.has('w')-keys.has('s'),keys.has('d')-keys.has('a'),fast,(now-lastMove)/1000,water)
     lastMove=now
   }
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
+  let reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
+  function motion(){
+    $('motion').innerHTML=icon(reduce?'play':'pause')+(reduce?'播放日常':'暂停日常')
+    $('motion').setAttribute('aria-pressed',String(!reduce))
+    changed=true
+  }
+  $('motion').onclick=()=>{
+    reduce=!reduce
+    prev=performance.now()
+    motion()
+    menu(false)
+  }
+  motion()
   const slider=$('progress').querySelector('input')
   const pins=[]
-  const catViews=['等船的猫','屋顶晒台','老树合院','四级卧台','货院早市','船湾横埠','老栈柱下','逛船','临江低窗','街岛','街尾树院','后巷听水','屋脊小路','荫下小睡','石窝','冬桥歇脚','篝火宴']
+  const catViews=['等船的猫','屋顶晒台','老树合院','四级卧台','檐下两盏','从屋里看','门下小扇','货院早市','船湾横埠','老栈柱下','逛船','临江低窗','街岛','一片卷叶','街尾树院','后巷听水','屋脊小路','荫下小睡','苇岸归舟','石窝','冬桥歇脚','篝火宴']
   const floating=['荫下小睡','栈房水巷','船湾横埠','老栈柱下']
   let reverse=false
   const progress=()=>reverse?1-step:step
@@ -181,6 +196,8 @@ function start(){
     // 低窗里不能向后穿墙，稍偏向窗沿的猫。
     if(portrait&&views[index].title==='临江低窗'){
       look(eye,quayPoint(-59,4.54,7.65),76)
+    }else if(portrait&&['从屋里看','檐下两盏','门下小扇'].includes(views[index].title)){
+      look(eye,aim,74)
     }else if(views[index].title==='老栈柱下'&&ratio<.93){
       // 浮栈背后就是石壁。竖屏只横移，保留水面上的相对眼高。
       look([-623,eye[1],eye[2]],[-623.39,eye[1]-.32,aim[2]],79)
@@ -319,7 +336,14 @@ function start(){
   })
   canvas.addEventListener('lostpointercapture',()=>{turn=null})
   canvas.addEventListener('pointerup',e=>{
-    if(pointer&&Math.hypot(e.clientX-pointer[0],e.clientY-pointer[1])<5)clean(false)
+    if(pointer&&Math.hypot(e.clientX-pointer[0],e.clientY-pointer[1])<5){
+      if(!reduce&&!e.button&&!document.body.classList.contains('clean')){
+        const pick=new T.Raycaster()
+        pick.setFromCamera({x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight},camera)
+        greet(pick.ray,time)
+      }
+      clean(false)
+    }
     pointer=null
   })
   controls.addEventListener('change',()=>{changed=true})
@@ -354,6 +378,7 @@ function start(){
       if(document.body.classList.contains('clean')||!$('book').hidden)clean(false)
       else if(tour)jump(index,false)
     }
+    if(!e.repeat&&key==='p')$('motion').click()
     if(e.key.toLowerCase()==='h')clean(!document.body.classList.contains('clean'))
     if(e.target!==slider){
       if(e.key==='ArrowLeft')jump(index-1)
@@ -383,7 +408,6 @@ function start(){
     if(!changed&&!running&&slowFrames<4)slowFrames=now-prev>125?slowFrames+1:0
     const dt=Math.min(.65,Math.max(0,(now-prev)/1000));prev=now
     if(!reduce)time+=dt
-    nearCat=!reduce&&advanceCats(time,camera.position)
     if(running){
       step=Math.min(1,step+dt/(water===1?31:23))
       follow()
@@ -391,11 +415,14 @@ function start(){
     }
     if(!tour&&!reduce)ferryPhase=(ferryPhase+dt/30)%2
     moveFleet(water,time,tour?progress():1-Math.abs(1-ferryPhase))
+    nearCat=advanceCats(time,camera.position,light===2)&&!reduce
+    updateHousehold(time)
     if(camera.position.y<waters[water].y+.19){
       camera.position.y=waters[water].y+.19
       camera.lookAt(controls.target)
     }
     if(changed){
+      if(updateHomes(camera.position)&&gpu)gpu.shadowMap.needsUpdate=true
       visibility(camera.position)
       const near=Math.max(.036,Math.min(12,camera.position.distanceTo(controls.target)*.003))
       if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix()}

@@ -1,4 +1,7 @@
 import {advanceCats} from './cats.js'
+import {greet,population} from './life.js'
+import {updateHousehold} from './household.js'
+import {updateHomes} from './joinery.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Matrix4, Vector3, PerspectiveCamera, Raycaster} from 'three'
@@ -412,29 +415,28 @@ test('从两座树院下到背水廊，横埠逐季随水升降',()=>{
   for(let x=141;x<197;x+=.1)assert.ok(support(x,165,7,0)>2.7)
 })
 
-test('四只散步猫在平地绕完整圈，足底不穿地，给歇着的猫让路',()=>{
+test('二十只活动猫在街巷、屋脊和埠头绕圈，足底不穿地，给歇着的猫让路',()=>{
   const movers=scene.getObjectsByProperty('name','strolling-cat')
-  assert.equal(movers.length,4)
+  assert.equal(movers.length,20)
   const still=residents(0,0).places
   const start=movers.map(m=>m.position.clone())
   const targets=start.map(p=>still.filter(q=>q.distanceTo(p)<27&&q.distanceTo(p)>.23))
   const previous=start.map(v=>v.clone())
   const span=movers.map(()=>0)
   const stops=movers.map(()=>0),longest=movers.map(()=>0)
-  for(let j=0;j<=1400;j++){
+  for(let j=0;j<=1800;j++){
+    advanceCats(j*.1,new Vector3(0,1200,0))
     movers.forEach((m,i)=>{
-      const p=start[i]
-      advanceCats(j*.1,p)
       const q=m.position
-      assert.ok(q.distanceTo(previous[i])<.06)
-      stops[i]=j>0&&q.distanceTo(previous[i])<1e-7?stops[i]+1:0
+      assert.ok(q.distanceTo(previous[i])<(i===19?.19:.06), '步速异常 '+[i,j,q.distanceTo(previous[i])])
+      stops[i]=j>0&&Math.hypot(q.x-previous[i].x,q.z-previous[i].z)<1e-7?stops[i]+1:0
       longest[i]=Math.max(stops[i],longest[i])
       span[i]+=q.distanceTo(previous[i])
       previous[i].copy(q)
       for(const other of targets[i]){
         assert.ok(Math.hypot(q.x-other.x,q.z-other.z)>.36,'散步路线太近 '+[i,q.x,q.z,other.x,other.z])
       }
-      const floor=i<2?4.11:i===2?5.85:8.59
+      const floor=({2:5.85,3:8.59,4:5.856,14:7.63,15:9.55,16:62.552,17:1.22,18:1.22})[i]??4.11
       m.updateMatrixWorld()
       const foot=m.children.filter(c=>c.isGroup).map(leg=>{
         const dot=leg.getObjectByName('dot'),matrix=new Matrix4()
@@ -444,13 +446,105 @@ test('四只散步猫在平地绕完整圈，足底不穿地，给歇着的猫�
       })
       assert.equal(foot.length,4)
       if(stops[i])close(Math.max(...foot),floor)
-      close(Math.min(...foot),floor)
-      assert.ok(Math.max(...foot)<floor+.05)
+      if(i!==19)close(Math.min(...foot),floor)
+      else assert.ok(Math.min(...foot)>=floor-.0001,'小橘猫落地 '+[j,...foot])
+      assert.ok(Math.max(...foot)<floor+(i===19?.23:.05))
     })
   }
-  assert.ok(span.every(d=>d>=35))
+  assert.ok(span.every(d=>d>=35),span.join(" "))
   assert.ok(longest.every(n=>n>=39))
-  for(const p of start)advanceCats(0,p)
+  advanceCats(0,new Vector3(0,1200,0))
+})
+
+function partWorld({batch,index}){
+  const mat=new Matrix4()
+  batch.mesh.getMatrixAt(index,mat)
+  batch.mesh.updateWorldMatrix(true,false)
+  return mat.premultiply(batch.mesh.matrixWorld)
+}
+const eyeAt=title=>new Vector3(...views.find(v=>v.title===title).eye)
+
+test('每只猫都绑定了关节，近处点中一只猫会慢眨眼，拉远后不能隔街点中',()=>{
+  const all=population()
+  assert.equal(all.length,scene.getObjectsByProperty('name','coat').reduce((n,m)=>n+m.count,0))
+  for(const cat of all)for(const slot of ['face','eyes','breath','ear1','ear-1','tail']){
+    assert.ok(cat.slots[slot]?.length)
+    for(const part of cat.slots[slot])assert.ok(part.index<part.batch.mesh.count)
+  }
+  const eye=eyeAt('檐下两盏')
+  const server=all.find(c=>c.parent.name==='window-seat')
+  advanceCats(0,eye)
+  const point=new Vector3(0,server.chin,server.snout).applyMatrix4(server.direction)
+  const ray=new Raycaster(eye,point.clone().sub(eye).normalize()).ray
+  assert.ok(greet(ray,0)===server)
+  advanceCats(1,eye)
+  const lid=partWorld(server.slots.eyes[0])
+  const height=m=>new Vector3().setFromMatrixColumn(m,1).length()
+  assert.ok(height(lid)<.006)
+  advanceCats(4,eye)
+  assert.ok(height(partWorld(server.slots.eyes[0]))>.01)
+  advanceCats(5,eye.clone().addScalar(100))
+  assert.equal(greet(ray,5),undefined)
+  server.touch=-100
+})
+
+test('送盏时爪尖贴托边，收回也不悬空，两面看都是同一张案',()=>{
+  const server=population().find(c=>c.parent.name==='window-seat')
+  const tray=scene.getObjectByName('tea-tray')
+  for(const title of ['檐下两盏','从屋里看']){
+    const eye=eyeAt(title)
+    for(let j=115;j<=1490;j+=5){
+      if(j>269&&j<1243)continue
+      const t=j/100
+      advanceCats(t,eye)
+      updateHousehold(t)
+      const paw=partWorld(server.slots.leg1[1]).elements
+      close(paw[14]+paw[10],tray.position.z-.137,.006)
+      close(paw[13]-paw[5],tray.position.y+.013,.002)
+    }
+  }
+  updateHousehold(0)
+})
+
+test('猫来回过门时轻扇向行进的一侧打开，离开后落下',()=>{
+  const flap=scene.getObjectByName('swing-door')
+  const doorCat=scene.getObjectsByProperty('name','strolling-cat').find(c=>c.position.distanceTo(flap.position)<1.2)
+  const eye=eyeAt('门下小扇'),sides=new Set()
+  for(let j=0;j<480;j++){
+    const t=j/20
+    advanceCats(t,eye)
+    updateHousehold(t)
+    const d=Math.abs(doorCat.position.z-flap.position.z)
+    if(d>.6)close(flap.rotation.x,0)
+    if(d>.105)continue
+    const side=Math.sign(Math.cos(doorCat.rotation.y))
+    sides.add(side)
+    assert.ok(-side*flap.rotation.x>1.1)
+    close(doorCat.position.x,flap.position.x,.16)
+  }
+  assert.equal(sides.size,2)
+  advanceCats(0,eye)
+  updateHousehold(0)
+})
+
+test('走近才装窗扇晒架，离开卸下，回来仍是原先那排人家',()=>{
+  const eye=eyeAt('窗外晾衣'),sky=new Vector3(0,2000,0)
+  const homes=()=>world.children.filter(m=>m.name==='joinery')
+  const record=()=>homes().map(m=>[...m.position.toArray(),...m.children.map(c=>[c.name,c.count,...c.instanceMatrix.array.slice(0,16)])])
+  updateHomes(eye)
+  const before=record()
+  assert.ok(before.length>1)
+  assert.equal(updateHomes(eye),false)
+  let disposed=0
+  const parts=homes().flatMap(m=>m.children)
+  for(const m of parts)m.addEventListener('dispose',()=>disposed++)
+  updateHomes(sky)
+  assert.equal(homes().length,0)
+  assert.ok(parts.length>0)
+  assert.equal(disposed,parts.length)
+  updateHomes(eye)
+  assert.deepEqual(record(),before)
+  updateHomes(sky)
 })
 
 test('两座主岛住宅墙体不互穿，正门朝外能看到地面',()=>{
