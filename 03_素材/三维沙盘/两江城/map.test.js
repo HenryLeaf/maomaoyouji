@@ -163,7 +163,7 @@ test('WASD 与镜头同向，直行和斜行等速，帧率不改变步速',()=>
   for(const title of ['江心群岛','两江合流','街岛']){
     const {eye,aim,move}=walking(title)
     const origin=eye.clone(),sight=aim.clone().sub(eye)
-    const forward=sight.clone().setY(0).normalize()
+    const forward=sight.clone().normalize()
     move(1,0,false,.1,0)
     const stride=eye.distanceTo(origin)
     assert.ok(stride>0)
@@ -174,7 +174,7 @@ test('WASD 与镜头同向，直行和斜行等速，帧率不改变步速',()=>
     assert.ok(Math.abs(eye.distanceTo(origin)-stride)<1e-8)
     move(-1,-1,false,.1,0)
     move(0,1,true,.1,0)
-    const right=forward.cross(new Vector3(0,1,0))
+    const right=forward.cross(new Vector3(0,1,0)).normalize()
     assert.ok(eye.distanceTo(origin.clone().addScaledVector(right,stride*3))<1e-8)
     move(0,-1,true,5,0)
     assert.ok(eye.distanceTo(origin)<1e-8)
@@ -193,10 +193,40 @@ test('街岛可以一路直走到街尾，横移遇墙停步，还能退出来',
   move(0,-1,true,.1,0)
   assert.ok(eye.z<edge-.6)
   const walk=walking('街岛')
-  for(let i=0;i<400;i++)walk.move(1,0,true,.1,0)
-  assert.ok(Math.abs(walk.eye.x-start.x-288)<1e-7)
+  const heading=walk.aim.clone().sub(walk.eye).normalize()
+  for(let i=0;i<405;i++)walk.move(1,0,true,.1,0)
+  assert.ok(Math.abs(walk.eye.x-(start.x+heading.x*405*.72))<1e-7)
+  assert.ok(Math.abs(walk.eye.x-(-238))<.1)
   assert.ok(Math.abs(walk.eye.z-start.z)<1e-8)
-  assert.ok(Math.abs(walk.eye.y-start.y)<1e-8)
+  assert.ok(Math.abs(walk.eye.y-(4.11+.52))<1e-8)
+})
+
+test('抬头、俯视和斜看时按 W 都沿视线飞行，S 可原路退回',()=>{
+  const {eye,aim,move,controls}=walking('街岛')
+  for(const target of [[2,3,1],[0,-4,.001],[-1,-1,-3]]){
+    const direction=new Vector3(...target).normalize()
+    aim.copy(eye).addScaledVector(direction,4)
+    controls.update()
+    const start=eye.clone()
+    move(1,0,false,.1,0)
+    assert.ok(eye.distanceTo(start.clone().addScaledVector(direction,.24))<1e-8)
+    move(-1,0,false,.1,0)
+    assert.ok(eye.distanceTo(start)<1e-8)
+  }
+})
+
+test('从高处俯冲到水面时减速，贴水后还能沿原视线后退升高',()=>{
+  const {eye,aim,move,controls}=walking('两江合流')
+  eye.set(0,1000,201)
+  aim.set(0,0,200)
+  controls.update()
+  const direction=aim.clone().sub(eye).normalize()
+  for(let i=0;i<130;i++)move(1,0,false,.1,0)
+  assert.ok(eye.y>0&&eye.y<1)
+  assert.ok(controls.getDistance()<=5.01)
+  assert.ok(aim.clone().sub(eye).normalize().distanceTo(direction)<1e-8)
+  for(let i=0;i<100;i++)move(-1,0,false,.1,0)
+  assert.ok(eye.y>500&&controls.getDistance()>999)
 })
 
 test('转过身再前进，沿新朝向移动，低处不会没入岛面',()=>{

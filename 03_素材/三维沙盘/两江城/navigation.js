@@ -30,7 +30,7 @@ function obstacles(world){
       if(y>w.top+.1||y<w.base-.3)return false
       const inside=(dx,dz)=>Math.abs(dx*w.a+dz*w.b)<w.hw&&Math.abs(dz*w.a-dx*w.b)<w.hd
       // 允许从鼠标环绕误入的模型中退出。
-      return inside(x-w.x,z-w.z)&&!inside(old.x-w.x,old.z-w.z)
+      return inside(x-w.x,z-w.z)&&(old.y>w.top+.1||old.y<w.base-.3||!inside(old.x-w.x,old.z-w.z))
     })
   }
 }
@@ -56,10 +56,10 @@ function floor(x,z,water){
 export const closeView=controls=>controls.getDistance()<=18
 
 export function createMover(camera,controls,world){
-  const eye=camera.position,offset=new Vector3()
-  let blocked
-  function moveTo(x,z,water,close){
-    const y=eye.y>190?eye.y:Math.max(eye.y,floor(x,z,water))
+  const eye=camera.position,offset=new Vector3(),direction=new Vector3()
+  let blocked,zoom=0,lastDistance=0
+  function moveTo(x,y,z,water,close){
+    if(y<=190)y=Math.max(y,floor(x,z,water))
     if(close&&blocked(eye,x,z,y))return false
     eye.set(x,y,z)
     return true
@@ -68,20 +68,27 @@ export function createMover(camera,controls,world){
     if(!forward&&!right||seconds<=0)return
     const close=closeView(controls)
     if(close)blocked??=obstacles(world)
-    // 俯视时也沿屏幕上方前进。视线与相机一起平移，斜行和直行等速。
-    const yaw=controls.getAzimuthalAngle(),c=Math.cos(yaw),s=Math.sin(yaw)
-    const speed=Math.min(560,Math.max(2.4,controls.getDistance()*.42))*(fast?3:1)
+    // 相机局部 -Z 是画面中心的视线，+X 是画面右侧。每帧都跟随转头和俯仰。
+    direction.set(right,0,-forward).normalize().applyQuaternion(camera.quaternion)
+    const distance=controls.getDistance()
+    if(Math.abs(distance-lastDistance)>1e-6)zoom=distance
+    const speed=Math.min(560,Math.max(2.4,distance*.42))*(fast?3:1)
     const length=speed*Math.min(.1,seconds)
     const n=close?Math.ceil(length/.15):1
-    const scale=length/(n*Math.hypot(forward,right))
-    const dx=(right*c-forward*s)*scale,dz=(-right*s-forward*c)*scale
+    const {x:dx,y:dy,z:dz}=direction.multiplyScalar(length/n)
     offset.subVectors(controls.target,eye)
     for(let i=0;i<n;i++){
-      if(moveTo(eye.x+dx,eye.z+dz,water,close))continue
-      // 斜碰墙面时沿墙滑行。
-      if(dx)moveTo(eye.x+dx,eye.z,water,close)
-      if(dz)moveTo(eye.x,eye.z+dz,water,close)
+      const y=eye.y+dy
+      if(moveTo(eye.x+dx,y,eye.z+dz,water,close))continue
+      // 斜碰墙面时分轴滑行，同一步的升降只算一次。
+      if(dy)moveTo(eye.x,y,eye.z,water,close)
+      if(dx)moveTo(eye.x+dx,eye.y,eye.z,water,close)
+      if(dz)moveTo(eye.x,eye.y,eye.z+dz,water,close)
     }
+    // 从全景下降时收近环绕中心，步速和近裁剪面随之缩小。回升时恢复原缩放。
+    const clearance=eye.y-floor(eye.x,eye.z,water)
+    lastDistance=Math.min(zoom,Math.max(5,4*clearance))
+    offset.setLength(lastDistance)
     controls.target.copy(eye).add(offset)
     controls.update()
   }

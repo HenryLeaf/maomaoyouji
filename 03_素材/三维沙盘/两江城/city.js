@@ -41,7 +41,7 @@ function start(){
   canvas.setAttribute('aria-label','两江城三维沙盘')
   const camera=new T.PerspectiveCamera(50,1,.05,34000)
   const controls=new OrbitControls(camera,canvas)
-  controls.minDistance=.68;controls.maxDistance=9800;controls.maxPolarAngle=Math.PI*.58
+  controls.minDistance=.68;controls.maxDistance=9800
   controls.screenSpacePanning=false
   controls.maxTargetRadius=3800
   prepareMaterials();buildLand();buildFleet();finish()
@@ -86,7 +86,7 @@ function start(){
     if(view.title==='逛船'&&water!==0)note='开舱会要等两江水势都稳下来。'
     $('place').textContent=tour?w.trip:roaming?'自由漫游':view.title
     $('description').textContent=tour?w.note:roaming?
-      '近景拖动转向，点复位回到「'+view.title+'」。':note
+      'W 沿视线前进，S 后退。点复位回到「'+view.title+'」。':note
     $('ride').innerHTML=tour?icon(running?'pause':'play')+(running?'停一停':step>=1?'再来一次':'继续'):icon(water===1?'paw':'boat')+w.trip
     $('exit').hidden=$('progress').hidden=!tour
     document.body.classList.toggle('moving',tour)
@@ -97,6 +97,7 @@ function start(){
     changed=true
   }
   function look(eye,aim,fov) {
+    controls.maxPolarAngle=Math.PI*.58
     camera.fov=fov
     camera.near=Math.max(.036,Math.min(12,new T.Vector3(...eye).distanceTo(new T.Vector3(...aim))*.003))
     camera.updateProjectionMatrix()
@@ -262,6 +263,7 @@ function start(){
     // 近处漫游后，左键原地转头，避免绕街对面的目标点旋转穿墙。
     if(!roaming||!closeView(controls)||e.pointerType!=='mouse'||e.button||e.ctrlKey||e.metaKey)return
     e.stopImmediatePropagation()
+    controls.maxPolarAngle=Math.PI-.02
     canvas.setPointerCapture(e.pointerId)
     turn={id:e.pointerId,x:e.clientX,y:e.clientY}
   },true)
@@ -269,7 +271,7 @@ function start(){
     if(turn?.id!==e.pointerId)return
     const scale=Math.PI/innerHeight
     const yaw=controls.getAzimuthalAngle()-(e.clientX-turn.x)*scale
-    const pitch=T.MathUtils.clamp(controls.getPolarAngle()-(e.clientY-turn.y)*scale,.08,controls.maxPolarAngle)
+    const pitch=T.MathUtils.clamp(controls.getPolarAngle()-(e.clientY-turn.y)*scale,.02,controls.maxPolarAngle)
     turn.x=e.clientX;turn.y=e.clientY
     controls.target.setFromSphericalCoords(controls.getDistance(),pitch,yaw).negate().add(camera.position)
     controls.update()
