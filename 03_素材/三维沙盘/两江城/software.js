@@ -1,12 +1,14 @@
 // 不具备 WebGL 2 时，沿用同一场景、相机和实例矩阵，在 Canvas 2D 上光栅化。
 // 只在移动或切景时绘图，按投影大小剔除细小物件。
+import {localShadows} from './shade.js'
 import {Matrix4,Vector3,Frustum,DoubleSide} from 'three'
-import {world,river,feast} from './model.js'
+import {world,river,feast,litHouse} from './model.js'
+import {poolsOfLight} from './atmosphere.js'
 
 const {abs,min,max,sqrt,ceil,floor,sin}=Math
 const clamp=x=>min(1,max(0,x))
 const tones=[
-  [0x58aacc,0xfff3da,0x3398ad,0x62c4b,1,.99,.95,[-.72,.86,.46]],
+  [0x58aacc,0xfff3da,0x3398ad,0x248b89,1,.99,.95,[-.72,.86,.46]],
   [0x686f98,0xffc790,0x457387,0xe69364,1.13,.82,.62,[-.92,.32,-.36]],
   [0x101934,0x4e6387,0x102d4d,0x246272,.36,.45,.65,[-.64,.55,-.73]]
 ]
@@ -64,6 +66,7 @@ export function softwareRenderer(domElement=document.createElement('canvas')){
   const view=new Matrix4(),mv=new Matrix4(),instance=new Matrix4(),frustum=new Frustum()
   const sun=new Vector3(),up=new Vector3()
   const scratch=new Map()
+  const shade=localShadows()
   let w,h,f,near,image,depth,pixels
   let tex,emissive,r,g,blue,veilR,veilG,veilB
   function setSize(width,height){
@@ -126,8 +129,9 @@ export function softwareRenderer(domElement=document.createElement('canvas')){
           if(z<=depth[i])continue
           depth[i]=z
           const k=(min(height-1,max(0,v/z|0))*width+min(width-1,max(0,u/z|0)))*4
-          const lamp=emissive?emissive[k]*.98:0
-          pixels[i]=pack(r*buf[k]/255+veilR+lamp,g*buf[k+1]/255+veilG+lamp*.59,blue*buf[k+2]/255+veilB+lamp*.19)
+          pixels[i]=pack(r*buf[k]/255+veilR+(emissive?emissive[k]:0),
+            g*buf[k+1]/255+veilG+(emissive?emissive[k+1]*.72:0),
+            blue*buf[k+2]/255+veilB+(emissive?emissive[k+2]*.32:0))
         }
       }
     }
@@ -155,9 +159,12 @@ export function softwareRenderer(domElement=document.createElement('canvas')){
     up.set(0,1,0).transformDirection(camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const fires=[]
-    if(feast.visible)for(const fire of feast.children){
-      if(fire.isPointLight)fires.push(fire.position.clone().applyMatrix4(camera.matrixWorldInverse))
+    function addLight(source,power){
+      const point=source.position.clone().applyMatrix4(camera.matrixWorldInverse)
+      fires.push({point,power,limit:source.distance**2})
     }
+    if(feast.visible)for(const fire of feast.children)if(fire.isPointLight)addLight(fire,2.6)
+    if(light===2)for(const lamp of poolsOfLight)if(lamp.intensity>0)addLight(lamp,lamp.intensity*.84)
     background(camera,light,image,depth,f)
     world.traverseVisible(m=>{
       if(!m.isMesh||!frustum.intersectsObject(m))return
@@ -168,7 +175,7 @@ export function softwareRenderer(domElement=document.createElement('canvas')){
       const p=scratch.get(n),count=index?index.length:vertices
       const inst=m.isInstancedMesh,mat=m.material,doubled=mat.side===DoubleSide
       const coat=['head','coat','tail'].includes(m.name),wall=m.name==='wall'
-      const lit=mat.isMeshBasicMaterial,post=m.name==='post',hull=m.name.startsWith('boat-')
+      const lit=mat.isMeshBasicMaterial||m.name==='window'&&light===2,post=m.name==='post',hull=m.name.startsWith('boat-')
       const map=readTexture(mat.map)
       const lamps=wall&&light===2?readTexture(mat.emissiveMap)?.pixels:null
       const tint=m.instanceColor?.array
@@ -190,7 +197,8 @@ export function softwareRenderer(domElement=document.createElement('canvas')){
         }
         const row=coat?tint[id*3]:wall?((floor(instance.elements[12]*1.7+instance.elements[14]*2.1)%6)+6)%6:0
         tex=map&&(size>6||!inst||coat)?map:null
-        emissive=tex&&lamps
+        const pos=instance.elements
+        emissive=tex&&lamps&&litHouse(pos[12],pos[13],pos[14])?lamps:null
         const cr=coat||!tint?255:byte(tint[id*3]),cg=coat||!tint?255:byte(tint[id*3+1]),cb=coat||!tint?255:byte(tint[id*3+2])
         for(let k=0,i=0;k<vertices;k++,i+=9){
           const x=position[k*3],y=position[k*3+1],v=position[k*3+2]
@@ -220,7 +228,7 @@ export function softwareRenderer(domElement=document.createElement('canvas')){
           const sky=(nx*up.x+ny*up.y+nz*up.z)/norm
           const direct=max(0,(nx*sun.x+ny*sun.y+nz*sun.z)/norm)
           const dist=(p[a+2]+p[b+2]+p[c+2])/3
-          const haze=clamp((dist-max(75,altitude*1.44))/(inst?range:4600))
+          const haze=clamp((dist-max(75,altitude*1.44))/(inst||m.name.startsWith('island-')?range:4600))
           const value=(.68+.14*sky+.4*direct)*(1-haze)
           veilR=fog[0]*haze;veilG=fog[1]*haze;veilB=fog[2]*haze
           r=cr;g=cg;blue=cb
@@ -233,9 +241,9 @@ export function softwareRenderer(domElement=document.createElement('canvas')){
             let fire=0
             if(fires.length&&dist<55){
               const x=(p[a]+p[b]+p[c])/3,y=(p[a+1]+p[b+1]+p[c+1])/3
-              for(const source of fires){
-                const d2=(source.x-x)**2+(source.y-y)**2+(source.z+dist)**2
-                if(d2<36)fire+=2.6/(1.1+d2)-.07
+              for(const {point,power,limit} of fires){
+                const d2=(point.x-x)**2+(point.y-y)**2+(point.z+dist)**2
+                if(d2<limit)fire+=power*(1/(1.1+d2)-1/(1.1+limit))
               }
             }
             r*=value*(tone[4]+fire)
@@ -247,6 +255,7 @@ export function softwareRenderer(domElement=document.createElement('canvas')){
         }
       }
     })
+    if(light!==2)shade(camera,tone[7],depth,image,f)
     ctx.putImageData(image,0,0)
   }
   return {domElement,setSize,render}

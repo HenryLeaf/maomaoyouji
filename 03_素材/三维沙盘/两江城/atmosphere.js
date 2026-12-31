@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Reflector} from 'three/addons/objects/Reflector.js'
-import {scene,river,winter,summer,feast,illumination} from './model.js'
+import {scene,world,river,winter,summer,feast,illumination,lanterns} from './model.js'
 import {waters} from './map.js'
 const sun=new T.DirectionalLight(),skyLight=new T.HemisphereLight()
 const vec=(...n)=>new T.Vector3(...n)
@@ -9,6 +9,34 @@ sun.shadow.mapSize.setScalar(2048)
 sun.shadow.bias=-.000006
 sun.shadow.normalBias=.045
 scene.add(sun,sun.target,skyLight)
+// 灯笼本身在远处也可见，只有近身的灯照亮身边的木板、衣襟和猫毛。
+export const poolsOfLight=Array.from({length:3},()=>new T.PointLight(0xffac55,0,3,1.55))
+scene.add(...poolsOfLight)
+let lastLit=-1
+export function lightLanterns(eye,time,changed){
+  if(!night.value||(!changed&&time-lastLit<.08))return
+  lastLit=time
+  const near=[]
+  if(eye.y<190){
+    river.updateWorldMatrix(true,false)
+    const pos=vec()
+    for(const {parent,point,radius} of lanterns){
+      if(!parent.visible||!parent.parent.visible)continue
+      if(parent!==world&&parent!==river)parent.updateWorldMatrix(true,false)
+      pos.copy(point).applyMatrix4(parent.matrixWorld)
+      const d=pos.distanceToSquared(eye)
+      if(d<100)near.push({p:pos.clone(),d,radius})
+    }
+    near.sort((a,b)=>a.d-b.d)
+  }
+  poolsOfLight.forEach((light,i)=>{
+    if(i>=near.length){light.intensity=0;return}
+    const {p,d,radius}=near[i]
+    light.position.copy(p)
+    light.distance=1.9+radius*10
+    light.intensity=radius*13*Math.min(1,(100-d)/64)
+  })
+}
 const uniform=value=>({value})
 const altitude=uniform(0),clock=uniform(0),dir=uniform(vec()),night=uniform(0)
 const sky=new T.Mesh(new T.SphereGeometry(15400,32,16),new T.ShaderMaterial({
@@ -120,6 +148,7 @@ export function setLight(w,l) {
   winter.visible=w===1;feast.visible=w===1&&l===2;summer.visible=w===0
   illumination(l===2,w===1)
   night.value=l===2?1:0
+  for(const light of poolsOfLight)light.visible=l===2
   dir.value.set(...position).normalize()
   sky.material.uniforms.zenith.value.set(zenith)
   sky.material.uniforms.horizon.value.set(horizon)
@@ -130,11 +159,17 @@ export function setLight(w,l) {
   skyLight.color.set(skyColor);skyLight.groundColor.set(ground);skyLight.intensity=bounce
   dirty=lightChanged=true
 }
+let lastShadow=-1
 export function frameLight(renderer,cam,target,time,changed) {
   clock.value=time
   altitude.value=Math.max(0,cam.position.y-150)
   scene.fog.near=335+altitude.value
   scene.fog.far=4300+altitude.value
+  if(Math.abs(cam.position.x+611)<105&&Math.abs(cam.position.z-173)<65&&cam.position.y<64&&time-lastShadow>.12){
+    lastShadow=time
+    dirty=true
+    renderer.shadowMap.needsUpdate=true
+  }
   if(!changed)return
   dirty=true
   const r=Math.min(2400,Math.max(14,target.distanceTo(cam.position)*1.04))

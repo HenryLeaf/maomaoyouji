@@ -3,8 +3,9 @@ import {softwareRenderer} from './software.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {scene,world,finish,prepareMaterials,visibility} from './model.js'
 import {createMover,closeView} from './navigation.js'
-import {setLight,frameLight} from './atmosphere.js'
+import {setLight,frameLight,lightLanterns} from './atmosphere.js'
 import {buildLand} from './land.js'
+import {advanceCats} from './cats.js'
 import {buildFleet,moveFleet} from './fleet.js'
 import {views,waters,crossing,quayPoint,dockWest,dockEast} from './map.js'
 import {vessels,gangway} from './vessels.js'
@@ -76,7 +77,10 @@ function start(){
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
   const slider=$('progress').querySelector('input')
   const pins=[]
-  const catViews=['等船的猫','屋顶晒台','逛船','临江低窗','街岛','街尾树院','屋脊小路','荫下小睡','石窝','篝火宴']
+  const catViews=['等船的猫','屋顶晒台','老树合院','四级卧台','货院早市','船湾横埠','老栈柱下','逛船','临江低窗','街岛','街尾树院','后巷听水','屋脊小路','荫下小睡','石窝','冬桥歇脚','篝火宴']
+  const floating=['荫下小睡','栈房水巷','船湾横埠','老栈柱下']
+  let reverse=false
+  const progress=()=>reverse?1-step:step
   const number=n=>String(n).padStart(2,'0')
   function menu(open){
     if(open)stop()
@@ -92,9 +96,13 @@ function start(){
   function describe(){
     const view=views[index],w=waters[water]
     $('number').textContent=number(index+1)+' / '+views.length
-    $('area').textContent=tour?'老城 → 商埠':roaming?'两江城':view.area
+    const from=reverse?'商埠':'老城',to=reverse?'老城':'商埠'
+    $('area').textContent=tour?from+' → '+to:roaming?'两江城':view.area
+    $('progress').firstElementChild.textContent=from
+    $('progress').lastElementChild.textContent=to
     let note=view.note
     if(view.seasonal)note+=w.note
+    if(view.title==='冬桥歇脚'&&water!==1)note='水漫过了岩床。切到冬桥，沿着脚印去找热汤。'
     if(view.title==='石窝'&&water!==1)note=water===0?'水窝连着整条江。冬天水落，才好认出它的边。':'涨水漫过石窝，低沟已经把两岸分开了。'
     if(view.title==='篝火宴'&&!(water===1&&light===2))note='切到冬桥的灯夜，能看见岩床上的篝火宴。'
     if(view.title==='等船的猫'&&water!==0)note='平水时，猫在短埠上等船。'
@@ -103,7 +111,7 @@ function start(){
     const trip=water===0?`船长 ${vessels.ferry.length} 米，宽 ${vessels.ferry.width} 米。四只猫分坐两头，船中留给 ${gangway.width*100} 厘米宽的跳板。`:w.note
     $('description').textContent=tour?trip:roaming?
       'W 沿视线前进，S 后退。点复位回到「'+view.title+'」。':note
-    $('ride').innerHTML=tour?icon(running?'pause':'play')+(running?'停一停':step>=1?'再来一次':'继续'):icon(water===1?'paw':'boat')+w.trip
+    $('ride').innerHTML=tour?icon(running?'pause':'play')+(running?'停一停':step>=1?(reverse?'去商埠':'回老城'):'继续'):icon(water===1?'paw':'boat')+w.trip
     $('exit').hidden=$('progress').hidden=!tour
     document.body.classList.toggle('moving',tour)
     for(const [key,n] of [['lights',light],['waters',water]]){
@@ -122,17 +130,22 @@ function start(){
     changed=true
   }
   function follow(){
-    const [x,y,z]=crossing(water,step)
+    const t=progress(),dir=reverse?-1:1
+    const [x,y,z]=crossing(water,t)
     if(water===1){
-      const next=crossing(water,Math.min(1,step+.024))
-      const eyeX=Math.min(dockEast-.38,x+.76)
-      const finish=Math.max(0,1-(x-dockWest)/8)
-      look([eyeX+finish*2.4,y+1.23-finish*.46,z+.41],[x-5,next[1]+.55,next[2]+finish*5],61)
+      const next=crossing(water,T.MathUtils.clamp(t+dir*.024,0,1))
+      const eyeX=reverse?Math.max(dockWest+.38,x-.76):Math.min(dockEast-.38,x+.76)
+      const finish=Math.max(0,1-(reverse?dockEast-x:x-dockWest)/8)
+      look([eyeX+dir*finish*2.4,y+1.23-finish*.46,z+.41],[x-dir*5,next[1]+.55,next[2]+finish*5],61)
     }
     else{
       const side=water===0?1:-1
       const scale=Math.max(1,1.05/camera.aspect)
-      look([x-1.49*scale,y+.32+2.07*scale,z+side*3.23*scale],[x+.12,y+.32,z],56)
+      // 离埠以后从船尾朝对岸看，靠岸时移到舷侧，露出跳板。
+      const out=T.MathUtils.smoothstep(Math.min(t,1-t),.05,.29)
+      const angle=.43-1.62*out,dist=(3.56+.8*out)*scale
+      look([x-dir*Math.sin(angle)*dist,y+.32+(2.07-.94*out)*scale,z+side*Math.cos(angle)*dist],
+        [x+dir*(.12-.74*out),y+.32+.16*out,z],56)
     }
     slider.value=Math.round(step*1000)
   }
@@ -140,12 +153,16 @@ function start(){
     stop();roaming=false
     if(tour)return follow()
     let {eye,aim,fov}=views[index]
-    if(['荫下小睡','栈房水巷'].includes(views[index].title)){
+    if(floating.includes(views[index].title)){
       eye=[eye[0],eye[1]+waters[water].y,eye[2]]
       aim=[aim[0],aim[1]+waters[water].y,aim[2]]
     }
     const ratio=camera.aspect
     const fit=index===0||['江盆','两江合流'].includes(views[index].title)
+    if(ratio<.8&&views[index].title==='内湾渡口'){
+      look([-37,218/ratio,98],[-38,0,45],64)
+      return
+    }
     const dist=fit?Math.max(1,(index===0?1.45:1.08)/ratio):1
     const catScene=catViews.includes(views[index].title)
     const portrait=catScene&&ratio<.7
@@ -164,6 +181,9 @@ function start(){
     // 低窗里不能向后穿墙，稍偏向窗沿的猫。
     if(portrait&&views[index].title==='临江低窗'){
       look(eye,quayPoint(-59,4.54,7.65),76)
+    }else if(views[index].title==='老栈柱下'&&ratio<.93){
+      // 浮栈背后就是石壁。竖屏只横移，保留水面上的相对眼高。
+      look([-623,eye[1],eye[2]],[-623.39,eye[1]-.32,aim[2]],79)
     }else look(pos,aim,Math.min(83,fov+(ratio<.93?fit?16:12:0)))
   }
   function jump(i,defaults=true){
@@ -240,7 +260,7 @@ function start(){
         const dy=waters[n].y-waters[water].y
         water=n
         if(tour)follow()
-        else if(['荫下小睡','栈房水巷'].includes(views[index].title)){
+        else if(floating.includes(views[index].title)){
           camera.position.y+=dy;controls.target.y+=dy;controls.update()
         }
       }
@@ -269,6 +289,7 @@ function start(){
     stop();roaming=false
     menu(false)
     if(!tour||step>=1){
+      reverse=tour&&!reverse
       tour=true;step=0;running=true
     }else running=!running
     follow();describe()
@@ -317,7 +338,7 @@ function start(){
       const now=performance.now()
       advance(now)
       if(tour){
-        ferryPhase=step
+        ferryPhase=reverse?2-progress():progress()
         tour=running=false
       }
       menu(false)
@@ -351,24 +372,25 @@ function start(){
   addEventListener('blur',stop)
   resize();jump(0)
   // 连续慢帧时停止无人操作的水纹刷新，仍可主动过江和拖动进度。
-  let prev=performance.now(),slowFrames=0
+  let prev=performance.now(),slowFrames=0,nearCat=false
   const resting=()=>!gpu||reduce||slowFrames>=4
   document.addEventListener('visibilitychange',()=>{stop();prev=performance.now()})
   function tick(now){
     requestAnimationFrame(tick)
     if(document.hidden)return
     advance(now)
-    if(!changed&&(resting()&&!running||now-prev<(running?16:40)))return
+    if(!changed&&(resting()&&!running&&!nearCat||now-prev<(running?16:resting()?110:40)))return
     if(!changed&&!running&&slowFrames<4)slowFrames=now-prev>125?slowFrames+1:0
     const dt=Math.min(.65,Math.max(0,(now-prev)/1000));prev=now
-    time+=dt
+    if(!reduce)time+=dt
+    nearCat=!reduce&&advanceCats(time,camera.position)
     if(running){
       step=Math.min(1,step+dt/(water===1?31:23))
       follow()
       if(step===1)pause()
     }
-    if(!tour)ferryPhase=(ferryPhase+dt/30)%2
-    moveFleet(water,time,tour?step:1-Math.abs(1-ferryPhase),tour||ferryPhase<1)
+    if(!tour&&!reduce)ferryPhase=(ferryPhase+dt/30)%2
+    moveFleet(water,time,tour?progress():1-Math.abs(1-ferryPhase))
     if(camera.position.y<waters[water].y+.19){
       camera.position.y=waters[water].y+.19
       camera.lookAt(controls.target)
@@ -379,6 +401,7 @@ function start(){
       if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix()}
       locate()
     }
+    lightLanterns(camera.position,time,changed)
     if(gpu){
       frameLight(gpu,camera,controls.target,time,changed)
       gpu.render(scene,camera)

@@ -21,6 +21,8 @@ const {cos,sin,PI,abs}=Math
 const lambert = new T.MeshLambertMaterial()
 export const glow = new T.MeshBasicMaterial()
 const sash=new T.MeshLambertMaterial({emissive:0xff9d36})
+const paper=new T.MeshLambertMaterial({emissive:0xff842b})
+export const lanterns=[]
 const snow=new T.MeshLambertMaterial()
 function texture(draw,w=256,h=128) {
   const c=document.createElement('canvas')
@@ -54,7 +56,14 @@ function facade(lit) {
         const y=row%2?47:38,h=row%2?93:118
         const open=(i*row+row)%4===2
         paint(wood,x+16,y-8,size-32,h+16)
-        c.fillStyle=lit?(open?'#ff9e45':'#ffe9ac'):open?'#322f29':row%2?'#f3d7a5':'#f0deb8'
+        if(lit&&(row+3*i)%5<3){
+          const u=x+size*(.37+.26*((row+i)%2)),v=y+.87*h
+          const light=c.createRadialGradient(u,v,0,u,v,h*1.29)
+          light.addColorStop(0,open?'#ffb856':'#fff4d5')
+          light.addColorStop(.42,open?'#ec7e32':'#ffc982')
+          light.addColorStop(1,'#57271c')
+          c.fillStyle=light
+        }else c.fillStyle=lit?'black':open?'#322f29':row%2?'#f3d7a5':'#f0deb8'
         c.fillRect(x+23,y,size-46,h)
         const panes=row%3===0?5:3
         for(let k=1;k<panes;k++){
@@ -75,6 +84,10 @@ function facade(lit) {
     }
   },768,1536)
 }
+// 同一栋楼的几层单独熄灯。商埠的铺子收得晚。
+export function litHouse(x,y,z){
+  return (Math.floor(x*1.7+z*2.1+y*3.3)%11+11)%11<(x<0?6:3)
+}
 export function prepareMaterials(){
   sash.map=facade(false);sash.emissiveMap=facade(true)
   sash.onBeforeCompile=shader=>{
@@ -82,7 +95,8 @@ export function prepareMaterials(){
       #include <uv_vertex>
       float row=mod(floor(instanceMatrix[3].x*1.7+instanceMatrix[3].z*2.1),6.);
       vMapUv.y=(row+.014+.972*uv.y) / 6.;
-      vEmissiveMapUv.y=vMapUv.y;
+      float oil=mod(floor(instanceMatrix[3].x*1.7+instanceMatrix[3].z*2.1+instanceMatrix[3].y*3.3),11.);
+      vEmissiveMapUv=oil < (instanceMatrix[3].x<0.?6.:3.) ? vMapUv : vec2(.001);
     `)
   }
   snow.map=texture(c=>{
@@ -96,6 +110,7 @@ export function prepareMaterials(){
 }
 export function illumination(night,frost) {
   sash.emissiveIntensity=night?1.7:0
+  paper.emissiveIntensity=night?1.37:0
   snow.color.setScalar(1)
   snow.emissive.set(frost?0xb1c8d0:0).multiplyScalar(night?.053:.26)
 }
@@ -141,11 +156,12 @@ const cube=new T.BoxGeometry()
 const shapes={
   flame:new T.ConeGeometry(1,1,7),box:cube, wall:cube, light:cube, roof:roof(),ridge:roof(2,1), ball:new T.SphereGeometry(1,12,8),
   crown:new T.IcosahedronGeometry(1,0), post:new T.CylinderGeometry(1,1,1,8),
+  limb:new T.CylinderGeometry(.52,1,1,8),
   dot:new T.SphereGeometry(1,7,5), tip:new T.ConeGeometry(1,1,6),
   rim:new T.TorusGeometry(1,.11,6,16), window:new T.SphereGeometry(1,8,5)
 }
 shapes.pebble=shapes.crown
-const materials={flame:glow,light:glow,roof:snow,ridge:snow,wall:sash,window:glow}
+const materials={flame:glow,light:glow,roof:snow,ridge:snow,wall:sash,window:paper}
 let parent=world, frame=new T.Matrix4()
 let fine=null
 const blocks=new Map()
@@ -216,12 +232,20 @@ export function beam(a,b,w,c,d=w) {
   tmp.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),v.sub(u).normalize())
   emit('box',c)
 }
+export function bough(a,b,r,c) {
+  const u=new T.Vector3(...a),v=new T.Vector3(...b)
+  tmp.position.lerpVectors(u,v,.5)
+  tmp.scale.set(r,u.distanceTo(v),r)
+  tmp.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.sub(u).normalize())
+  emit('limb',c)
+}
 export function finish() {
   for(const {parent,type,items} of batches.values()){
     const m=new T.InstancedMesh(shapes[type],materials[type]||lambert,items.length)
     items.forEach(([mat,color],i)=>{m.setMatrixAt(i,mat);m.setColorAt(i,color)})
     m.name=type
     m.castShadow=m.receiveShadow=m.material!==glow
+    if(parent.name==='strolling-cat'||parent.parent?.name==='strolling-cat')m.castShadow=false
     m.computeBoundingSphere()
     parent.add(m)
   }
@@ -260,6 +284,7 @@ export function tree(x,y,z,h,palette=leaf,big=false) {
   })
 }
 export function lantern(x,y,z,r=.25) {
+  lanterns.push({parent,point:new T.Vector3(x,y,z).applyMatrix4(frame),radius:r*frame.getMaxScaleOnAxis()})
   part('window',x,y,z,r,r*1.3,r,0xff842b)
   post(x,y-1.48*r,z,.58*r,r*.32,dark)
   post(x,y+r*1.15,z,.58*r,r*.32,dark)

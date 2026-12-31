@@ -2,7 +2,7 @@ import {cat} from './cats.js'
 import {ground,islands} from './basin.js'
 import {box,part,post,beam,detail,local,tree,lantern,leaf,blossom,stone,wood,slate,red,dark,cream,gold} from './model.js'
 import {crate} from './harbor.js'
-import {roofSupport} from './walking.js'
+import {roofSupport,platform} from './walking.js'
 
 const {PI,sin,cos,abs,floor}=Math
 const cloth=[0x217b73,0xf2b252,0xd14d30,0xf1deb0,0x415e7c,0x9b4536,0x518269]
@@ -13,7 +13,7 @@ function roll(j,k){
   const v=sin(j*71.57+k*32.099+.7)*43187
   return v-floor(v)
 }
-function pot(x,y,z,n){
+export function pot(x,y,z,n){
   const h=.16+n%3*.054
   post(x,y,z,h*.57,h,potware[n%4])
   post(x,y+h*.8,z,h*.65,.049,potware[n%4])
@@ -23,7 +23,7 @@ function pot(x,y,z,n){
     if(n%3)part('crown',u,y+h+.13,v,.061,.058,.071,flowers[n%4])
   }
 }
-function stall(x,y,z,n){
+export function stall(x,y,z,n){
   box(x,y+.075,z,1.58,.146,.49,wood)
   for(let j=0;j<3;j++){
     const u=x+(j-1)*.48
@@ -39,7 +39,7 @@ function stall(x,y,z,n){
     }
   }
 }
-function shade(x,y,z,w,d,c){
+export function shade(x,y,z,w,d,c){
   // 两段风帆从墙檐斜挑到前杆，中间略下垂。
   for(const k of [-1,1]){
     const rise=k<0?.25:.197
@@ -126,7 +126,7 @@ export function front(i,site,height,rise,roof){
 
 export function garden(i,site,y){
   const {x,z,j,k,slope}=site,n=floor(roll(j,k)*271)
-  if(slope>.37||n%4!==1)return false
+  if(slope>.37||n%4!==1||site.w<7.45)return false
   const h=y+.29+slope*2
   local(x,h,z,site.angle,()=>{
     box(0,-1.12,0,7.46,2.24,5.6,stone)
@@ -153,6 +153,16 @@ export function garden(i,site,y){
   return true
 }
 
+export function streetFronts(sites){
+  return sites.map((s,j)=>{
+    if(!s.n||j<2)return s
+    const gap=roll(j,14)**1.55*1.96
+    const w=6.36+2.48*roll(j,3)
+    const z=s.z+(s.angle?gap:-gap)
+    return {...s,x:s.x+(roll(j,2)-.5)*.88,z,w,gap}
+  })
+}
+
 export function streetLife(sites){
   const base=islands[4]
   // 摊前和树院留出不同宽度的空地，中间一线始终可以走通。
@@ -168,6 +178,7 @@ export function streetLife(sites){
   for(const [j,s] of sites.entries()){
     const n=floor(roll(j,71)*91)
     if(!s.n){
+      platform(s.x,4.11,s.z,7.5,6.22)
       local(s.x,4.11,s.z,s.angle,()=>{
         box(0,-.33,0,7.5,.66,6.22,0xb27b45)
         for(const k of [-1,1]){
@@ -180,12 +191,26 @@ export function streetLife(sites){
         for(let m=0;m<4;m++)pot(-3+.57*m,0,2.59,n+m)
         cat(2.61,.142,1.34,-.61,.41,undefined,true)
         // 树院后侧顺坡下江，保留院中望出去的空隙。
-        for(let l=0;l<16;l++)box(1,-.16*l-.111,-3.23-l*.46,1.8,.22,.47,wood)
+        const loop=s.z<834&&s.x>=-386&&s.x<=-375
+        for(let l=0;l<(loop?11:16);l++){
+          const h=loop?-.088*l:-.16*l
+          box(1,h-.111,-3.33-l*.46,1.8,.22,.47,wood)
+          platform(s.x+(s.angle?-1:1),4.11+h,s.z+(s.angle?1:-1)*(3.33+l*.46),1.8,.47)
+        }
       })
       continue
     }
     local(s.x,4.11,s.z,s.angle,()=>{
-      const color=cloth[n%7],u=j%2?2.23:-2.23
+      const color=cloth[n%7],u=(j%2?1:-1)*Math.min(2.23,s.w*.5-1.62)
+      if(s.gap){
+        box(0,-.394,2.88+s.gap/2,s.w+.26,.778,.84+s.gap,n%3?0xc6a17a:0x99582f)
+        platform(s.x,4.1,s.z+(s.angle?-1:1)*(2.88+s.gap/2),s.w+.26,.84+s.gap)
+        if(s.gap>1.25){
+          const a=s.w*.5-.67
+          tree(a,-.09,3.82,3.36,n%3?leaf:blossom)
+          for(let m=0;m<3;m++)pot(a-.43*m,0,4.25,n+m)
+        }
+      }
       if(j>6&&n%3!==0){
         shade(u,1.209,3.11,3.63,1.28,color)
         stall(u,0,3.044,n)
@@ -213,14 +238,14 @@ export function streetLife(sites){
 export function roofPaths(homes){
   const addresses=new Map(homes.map(s=>[[s.j,s.k].join(','),s]))
   function end(s,side){
-    const a=s.angle-(s.angle>1?PI:0)
+    const a=s.axis
     return [s.x+side*cos(a)*s.w*.214,s.y+.26+s.n*1.6+(s.n===1?1.1:1.3)+.176,s.z-side*sin(a)*s.w*.214]
   }
   const linked=new Set()
   let count=0
   for(const s of homes){
     const t=addresses.get(s.j+','+(s.k+1))
-    if(!t||(s.k+1)%8===0||roll(s.j-4,s.k)>.67)continue
+    if(!t||s.district>=0&&roll(s.j-4,s.k)>.78)continue
     const a=end(s,1),b=end(t,-1)
     if(abs(a[1]-b[1])>1.45)continue
     for(const home of [s,t]){
@@ -253,9 +278,9 @@ export function roofPaths(homes){
 export function traders(homes){
   const sites=new Map(homes.map(s=>[[s.j,s.k].join(','),s]))
   for(const s of homes){
-    if((s.j+1)%9!==0)continue
+    if(s.district<0?s.j!==8:!s.shop||s.j%2!==0)continue
     const t=sites.get((s.j+1)+','+s.k)
-    if(!t||Math.abs(t.y-s.y)>1.05)continue
+    if(!t||!t.shop||Math.abs(t.y-s.y)>1.05||Math.hypot(t.x-s.x,t.z-s.z)>11.85&&s.district>=0)continue
     const x=(s.x+t.x)/2,y=(s.y+t.y)/2,z=(s.z+t.z)/2
     const n=floor(roll(s.k,s.j+6)*431)
     local(x,y,z,s.angle,()=>{

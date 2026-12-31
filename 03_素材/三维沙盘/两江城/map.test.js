@@ -1,17 +1,18 @@
+import {advanceCats} from './cats.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Matrix4, Vector3, PerspectiveCamera, Raycaster} from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {createMover} from './navigation.js'
-import {coast,islands,radius,west,east,mid,section,settlement,terrainPoint,resolution,grade,bankPoint} from './basin.js'
+import {ground,coast,islands,radius,west,east,mid,section,settlement,terrainPoint,resolution,grade,bankPoint} from './basin.js'
 import {views, waters, crossing, bed, pools,dockEast,dockWest} from './map.js'
 import {scene, world, finish, feast, summer, winter} from './model.js'
 import {buildLand,parcels} from './land.js'
 import {buildFleet, moveFleet} from './fleet.js'
-import {standardCat,vessels,berths,gangway,deck} from './vessels.js'
+import {standardCat,vessels,berths,gangway,deck,bayPassage} from './vessels.js'
 import {inlets} from './streets.js'
 import {support} from './walking.js'
-import {setLight} from './atmosphere.js'
+import {setLight,lightLanterns,poolsOfLight} from './atmosphere.js'
 import {softwareRenderer} from './software.js'
 
 test('风物录机位互异且有限',()=>{
@@ -102,7 +103,7 @@ const close=(a,b,tol=.0001)=>assert.ok(Math.abs(a-b)<tol,a+' 与 '+b+' 不符')
 test('四类船的实物长宽与吃水符合器物表，实例与父节点都没有拉伸',()=>{
   const specs={skiff:[2,.62,.08],ferry:[3.6,1.15,.18],passenger:[6.4,1.8,.25],cargo:[8,2.1,.35]}
   setLight(0,0)
-  moveFleet(0,0,.5,true)
+  moveFleet(0,0,.5)
   scene.updateMatrixWorld(true)
   for(const [kind,[length,width,draft]] of Object.entries(specs)){
     const hulls=scene.getObjectsByProperty('name','boat-'+kind)
@@ -153,7 +154,7 @@ test('两岸跳板落在埠头与渡船平口上，船走前收好，冬桥时�
     setLight(w,0)
     const docks=(w===0?summer:world).children.filter(c=>c.name==='box')
     for(const t of [0,1]){
-      moveFleet(w,0,t,true)
+      moveFleet(w,0,t)
       scene.updateMatrixWorld(true)
       const {x,sign}=berths[w]
       const ramp=ramps.find(r=>r.visible&&r.position.x===x[t])
@@ -168,16 +169,16 @@ test('两岸跳板落在埠头与渡船平口上，船走前收好，冬桥时�
         close(at(end,[hull]),end.y)
       }
       const folded=t===0?.04:.96
-      moveFleet(w,0,folded,true)
+      moveFleet(w,0,folded)
       assert.ok(Math.abs(ramp.rotation.x)>1.45)
       assert.deepEqual(crossing(w,folded),crossing(w,t))
     }
   }
-  moveFleet(1,0,0,true)
+  moveFleet(1,0,0)
   assert.ok(!hull.parent.visible&&ramps.every(r=>!r.visible))
 })
 
-test('两条水巷切开商埠地表，巷尾及两侧仍是陆地，浮埠跟随水位',()=>{
+test('两条水巷和船湾切开商埠地表，巷尾及两侧仍是陆地，浮埠跟随水位',()=>{
   const land=scene.getObjectByName('island-1')
   const hit=(x,z)=>new Raycaster(new Vector3(x,30,z),new Vector3(0,-1,0)).intersectObject(land).length>0
   for(const {z,end,half} of inlets){
@@ -195,7 +196,7 @@ test('两条水巷切开商埠地表，巷尾及两侧仍是陆地，浮埠跟�
 
 function residents(w,l,t=.5){
   setLight(w,l)
-  moveFleet(w,0,t,true)
+  moveFleet(w,0,t)
   scene.updateMatrixWorld()
   const places=[],styles=[],counts={}
   scene.traverseVisible(m=>{
@@ -373,11 +374,165 @@ test('无 WebGL 的画布能画出街景，移动相机后画面跟着变化',()
   camera.position.fromArray(eye)
   camera.lookAt(...aim)
   setLight(0,0)
-  moveFleet(0,0,0,true)
+  moveFleet(0,0,0)
   renderer.render(camera,0)
   const first=frame
   assert.ok(new Set(first).size>100)
   camera.position.x+=1
   renderer.render(camera,0)
   assert.ok(frame.filter((color,i)=>first[i]!==color).length>frame.length*.1)
+})
+
+test('分坊顺坡转向，合院留江口，屋宅避开港汊',()=>{
+  for(let i=0;i<2;i++){
+    const {homes,paths,groves}=parcels(i)
+    const districts=new Set(homes.map(s=>s.district).filter(n=>n>=0))
+    assert.ok(districts.size>(i?45:105))
+    assert.ok(paths.length>districts.size*3)
+    const facing=new Set(homes.map(s=>Math.round(8*s.angle/Math.PI)))
+    assert.ok(facing.size>15)
+    if(i===0){
+      assert.equal(homes.filter(s=>Math.hypot(s.x-188,s.z-165)<15).length,7)
+      assert.ok(homes.every(s=>s.x>179||Math.abs(s.z-165)>5))
+      assert.ok(groves.length>400)
+    }else for(const {x,z} of homes){
+      for(const p of inlets)assert.ok(x>p.end+4||Math.abs(p.z-z)>p.half+4)
+    }
+  }
+})
+
+test('从两座树院下到背水廊，横埠逐季随水升降',()=>{
+  for(const x of [-385,-374.3]){
+    for(let z=831;z>819.5;z-=.09)assert.ok(support(x,z,6,0)>3.5)
+  }
+  for(let x=-385;x<-374.3;x+=.12)close(support(x,819.47,5,0),3.57)
+  for(const w of [0,1,2])for(const x of [-642,-604,-582]){
+    for(let z=160;z<166.7;z+=.2)close(support(x,z,3,w),waters[w].y+.665)
+  }
+  for(let x=141;x<197;x+=.1)assert.ok(support(x,165,7,0)>2.7)
+})
+
+test('四只散步猫在平地绕完整圈，足底不穿地，给歇着的猫让路',()=>{
+  const movers=scene.getObjectsByProperty('name','strolling-cat')
+  assert.equal(movers.length,4)
+  const still=residents(0,0).places
+  const start=movers.map(m=>m.position.clone())
+  const targets=start.map(p=>still.filter(q=>q.distanceTo(p)<27&&q.distanceTo(p)>.23))
+  const previous=start.map(v=>v.clone())
+  const span=movers.map(()=>0)
+  const stops=movers.map(()=>0),longest=movers.map(()=>0)
+  for(let j=0;j<=1400;j++){
+    movers.forEach((m,i)=>{
+      const p=start[i]
+      advanceCats(j*.1,p)
+      const q=m.position
+      assert.ok(q.distanceTo(previous[i])<.06)
+      stops[i]=j>0&&q.distanceTo(previous[i])<1e-7?stops[i]+1:0
+      longest[i]=Math.max(stops[i],longest[i])
+      span[i]+=q.distanceTo(previous[i])
+      previous[i].copy(q)
+      for(const other of targets[i]){
+        assert.ok(Math.hypot(q.x-other.x,q.z-other.z)>.36,'散步路线太近 '+[i,q.x,q.z,other.x,other.z])
+      }
+      const floor=i<2?4.11:i===2?5.85:8.59
+      m.updateMatrixWorld()
+      const foot=m.children.filter(c=>c.isGroup).map(leg=>{
+        const dot=leg.getObjectByName('dot'),matrix=new Matrix4()
+        dot.getMatrixAt(dot.count-1,matrix)
+        const e=matrix.premultiply(dot.matrixWorld).elements
+        return e[13]-Math.hypot(e[1],e[5],e[9])
+      })
+      assert.equal(foot.length,4)
+      if(stops[i])close(Math.max(...foot),floor)
+      close(Math.min(...foot),floor)
+      assert.ok(Math.max(...foot)<floor+.05)
+    })
+  }
+  assert.ok(span.every(d=>d>=35))
+  assert.ok(longest.every(n=>n>=39))
+  for(const p of start)advanceCats(0,p)
+})
+
+test('两座主岛住宅墙体不互穿，正门朝外能看到地面',()=>{
+  const {sin,cos,abs}=Math
+  // 以房屋的四条边为分离轴。只需比较横向投影相近的两块地。
+  for(let i=0;i<2;i++){
+    const houses=parcels(i).homes.sort((s,t)=>s.x-t.x)
+    for(let k=0;k<houses.length;k++){
+      const s=houses[k]
+      assert.ok(ground(i,s.x+sin(s.angle)*2.6,s.z+cos(s.angle)*2.6)<s.y+.63)
+      for(let j=k+1;j<houses.length&&houses[j].x-s.x<13;j++){
+        const t=houses[j],dx=t.x-s.x,dz=t.z-s.z
+        if(abs(dz)>13)continue
+        const cosA=abs(cos(s.angle-t.angle)),sinA=abs(sin(s.angle-t.angle))
+        const gap=(p,q)=>2*abs(dx*cos(p.angle)-dz*sin(p.angle))>p.w+cosA*q.w+5*sinA||
+          2*abs(dx*sin(p.angle)+dz*cos(p.angle))>5+5*cosA+q.w*sinA
+        assert.ok(gap(s,t)||gap(t,s),[s.x,s.z,t.x,t.z].join(' '))
+      }
+    }
+  }
+})
+
+test('长帆匀速过湾，转向避开两岸横埠，柱下和埠头的猫依次转头',()=>{
+  const boat=scene.getObjectByName('bay-boat')
+  const heads=scene.getObjectsByProperty('name','watching-bay').sort((a,b)=>a.parent.position.x-b.parent.position.x)
+  assert.equal(heads.length,2)
+  let prev=bayPassage(0)
+  for(let i=1;i<2800;i++){
+    const t=.05*i,p=bayPassage(t)
+    close(Math.hypot(p.x-prev.x,p.z-prev.z),.05*1.52,.00002)
+    assert.ok(Math.cos(p.yaw-prev.yaw)>.999)
+    const spread=Math.abs(Math.cos(p.yaw))*vessels.cargo.length/2+Math.abs(Math.sin(p.yaw))*vessels.cargo.width/2
+    assert.ok(Math.abs(p.z-173)+spread<6.06)
+    prev=p
+  }
+  for(const [w,{y}] of waters.entries()){
+    setLight(w,0)
+    for(const [i,head] of heads.entries()){
+      const x=head.parent.position.x
+      const t=(x+624)/1.52
+      moveFleet(w,t,.5)
+      close(boat.getWorldPosition(new Vector3()).x,x)
+      close(boat.getWorldPosition(new Vector3()).y,y)
+      advanceCats(t+.32,head.parent.position)
+      close(head.rotation.y,0)
+      advanceCats(t+4,head.parent.position)
+      assert.ok(head.rotation.y>.5)
+      if(i===1)close(heads[0].rotation.y,0)
+    }
+  }
+  moveFleet(0,0,.5)
+  advanceCats(0,heads[0].parent.position)
+})
+
+test('老栈灯光紧随浮埠，切到白天时熄灯',()=>{
+  const {eye}=views.find(v=>v.title==='老栈柱下')
+  for(const [w,{y}] of waters.entries()){
+    setLight(w,2)
+    const camera=new Vector3(...eye)
+    camera.y+=y
+    lightLanterns(camera,0,true)
+    const lamp=poolsOfLight[0]
+    assert.ok(lamp.visible&&lamp.intensity>0)
+    close(lamp.position.y,1.13+y)
+    assert.ok(lamp.position.distanceTo(camera)<lamp.distance)
+    setLight(w,0)
+    assert.ok(poolsOfLight.every(l=>!l.visible))
+  }
+})
+
+test('在老栈能横向挪步靠近柱子，也能在不同水位退回柱间',()=>{
+  for(const [w,{y}] of waters.entries()){
+    setLight(w,0)
+    const {eye,aim,controls,move}=walking('老栈柱下')
+    eye.y+=y
+    aim.y+=y
+    controls.update()
+    const initial=eye.clone()
+    for(let j=0;j<7;j++)move(0,1,false,.1,w)
+    assert.ok(initial.x-eye.x>.38&&initial.x-eye.x<.68)
+    assert.ok(eye.y>=y+.665)
+    for(let j=0;j<4;j++)move(0,-1,false,.1,w)
+    assert.ok(eye.x>initial.x)
+  }
 })

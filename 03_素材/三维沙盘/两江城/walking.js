@@ -6,6 +6,17 @@ import {berths,pierHeight} from './vessels.js'
 const {floor,abs,min,max,hypot}=Math
 const roofs=new Map()
 const key=(x,z)=>[floor(x/16),floor(z/16)].join(',')
+const decks=new Map()
+export function platform(x,y,z,w,d){
+  const rect={x,y,z,w:w/2,d:d/2}
+  for(let i=floor((x-w/2)/16);i<=floor((x+w/2)/16);i++){
+    for(let j=floor((z-d/2)/16);j<=floor((z+d/2)/16);j++){
+      const k=i+','+j
+      if(!decks.has(k))decks.set(k,[])
+      decks.get(k).push(rect)
+    }
+  }
+}
 export function roofSupport(a,b){
   const dx=b[0]-a[0],dz=b[2]-a[2],length=hypot(dx,dz)
   const segment={a,b,dx,dz,length}
@@ -20,6 +31,9 @@ export function roofSupport(a,b){
 export function support(x,z,eye,water){
   let top=-Infinity
   const add=h=>{if(eye>=h-.015)top=max(top,h+.36)}
+  for(const r of decks.get(key(x,z))??[]){
+    if(abs(x-r.x)<=r.w&&abs(z-r.z)<=r.d)top=max(top,r.y+.41)
+  }
   if(x>0){
     for(const {a,b,dx,dz,length} of roofs.get(key(x,z))??[]){
       const u=x-a[0],v=z-a[2],t=(u*dx+v*dz)/(length*length)
@@ -30,7 +44,8 @@ export function support(x,z,eye,water){
     const {start}=p,d=abs(z-p.z)
     if(x<start||x>p.end||d>p.half)continue
     if(d>p.half-1.71)add(waters[water].y+.305)
-    if(abs(x-start-16.5)<1.08)add(ground(1,start+16.5,p.z)+.82)
+    if(p.basin&&d>p.half-7.9&&[-642,-604,-582].some(u=>abs(x-u)<.89))add(waters[water].y+.305)
+    if(!p.basin&&abs(x-start-16.5)<1.08)add(ground(1,start+16.5,p.z)+.82)
     const m=(p.end-.36-x)/.226
     if(d>p.half-1.58&&d<p.half-.28&&m>=-.5&&m<62.5)add(ground(1,p.end,p.z)+.15-Math.round(m)*.139)
   }
