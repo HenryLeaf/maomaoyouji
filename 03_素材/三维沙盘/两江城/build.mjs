@@ -4,7 +4,10 @@ import {views,waters} from './map.js'
 
 const {outputFiles}=await build({entryPoints:['city.js'],bundle:true,write:false,minify:true})
 const script=outputFiles[0].text.replace(/[ \t]+$/gm,'')
-const html=read('index.html','utf8').replace('/*CITY*/',()=>script)
+const template=read('index.html','utf8')
+const entry=/<script>\/\*CITY\*\/[^<]*<\/script>/
+if(!entry.test(template))throw Error('未找到沙盘入口')
+const html=template.replace(entry,()=>'<script>'+script+'</script>')
 write('两江城.html',html+'\n<!--\n'+read('node_modules/three/LICENSE','utf8')+'\n-->\n')
 const rows=views.map(({title,area,note,water,light},i)=>
   '| '+[i+1,title,area,water==null?'沿用':waters[water].name,light==null?'沿用':['晴昼','夕照','灯夜'][light],note||'随水位变化'].join(' | ')+' |')

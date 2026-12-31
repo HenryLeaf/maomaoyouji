@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
 <title>两江城 · 猫猫游记</title>
 <style>
 :root{--paper:#fff9ea;--ink:#183e40;--cinnabar:#bb482d;--brass:#ffdd98;--edge:clamp(16px,2.55vw,48px);--control:46px}
@@ -174,7 +175,8 @@ input{accent-color:var(--cinnabar);width:180px;cursor:pointer}
 <div id="places"></div>
 <p>W S 沿视线前后移动 · A D 横移 · Shift 加速<br>近景移动后拖动转向 · 复位恢复环绕<br>滚轮或双指缩放 · 右键或双指平移<br>左右键换景 · H 净览 · 轻点画面恢复</p></aside>
 </div>
-<div id="loading" role="status">正在铺开两江城…</div>
-<script>/*CITY*/</script>
+<div id="loading" role="status"><span>正在铺开两江城…</span>
+<noscript><style>#loading span,#ui{display:none}</style>请把两江城.html 保存到本机，用支持 JavaScript 的浏览器打开。</noscript></div>
+<script>/*CITY*/location.replace('./两江城.html'+location.search+location.hash)</script>
 </body>
 </html>

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {softwareRenderer} from './software.js'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {scene,world,finish,prepareMaterials,visibility} from './model.js'
 import {createMover,closeView} from './navigation.js'
@@ -33,10 +34,23 @@ document.querySelectorAll('[data-icon]').forEach(el=>{
 })
 
 function start(){
-  const renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'})
-  renderer.shadowMap.enabled=true
-  renderer.shadowMap.autoUpdate=false
-  renderer.shadowMap.type=T.PCFShadowMap
+  const surface=document.createElement('canvas')
+  const settings={antialias:true,alpha:false,powerPreference:'high-performance'}
+  let gpu
+  if(!new URLSearchParams(location.search).has('lite')){
+    try{
+      const context=surface.getContext('webgl2',settings)
+      if(context)gpu=new T.WebGLRenderer({canvas:surface,context,...settings})
+    }catch(e){console.warn('改用兼容模式',e)}
+  }
+  if(gpu){
+    gpu.shadowMap.enabled=true
+    gpu.shadowMap.autoUpdate=false
+    gpu.shadowMap.type=T.PCFShadowMap
+  }else{
+    document.querySelector('header small').textContent='合水州 · 兼容模式'
+  }
+  const renderer=gpu||softwareRenderer()
   const canvas=renderer.domElement
   $('map').append(canvas)
   canvas.setAttribute('aria-label','两江城三维沙盘')
@@ -164,7 +178,7 @@ function start(){
   }
   function resize(){
     const w=innerWidth,h=innerHeight
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.75,Math.sqrt(2400000/(w*h))))
+    gpu?.setPixelRatio(Math.min(devicePixelRatio,1.75,Math.sqrt(2400000/(w*h))))
     renderer.setSize(w,h)
     camera.aspect=w/h
     if(roaming){camera.updateProjectionMatrix();changed=true}
@@ -338,7 +352,7 @@ function start(){
   resize();jump(0)
   // 连续慢帧时停止无人操作的水纹刷新，仍可主动过江和拖动进度。
   let prev=performance.now(),slowFrames=0
-  const resting=()=>reduce||slowFrames>=4
+  const resting=()=>!gpu||reduce||slowFrames>=4
   document.addEventListener('visibilitychange',()=>{stop();prev=performance.now()})
   function tick(now){
     requestAnimationFrame(tick)
@@ -365,14 +379,16 @@ function start(){
       if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix()}
       locate()
     }
-    frameLight(renderer,camera,controls.target,time,changed)
-    renderer.render(scene,camera)
+    if(gpu){
+      frameLight(gpu,camera,controls.target,time,changed)
+      gpu.render(scene,camera)
+    }else renderer.render(camera,light)
     changed=false
   }
   tick(prev)
   $('loading').hidden=true
 }
 try{start()}catch(error){
-  $('loading').textContent='沙盘未能载入，请使用支持 WebGL 2 的浏览器并开启硬件加速。'
+  $('loading').textContent='沙盘未能载入。请在浏览器中打开完整的两江城.html，或刷新重试。'
   throw error
 }

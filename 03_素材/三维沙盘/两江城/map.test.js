@@ -12,6 +12,7 @@ import {standardCat,vessels,berths,gangway,deck} from './vessels.js'
 import {inlets} from './streets.js'
 import {support} from './walking.js'
 import {setLight} from './atmosphere.js'
+import {softwareRenderer} from './software.js'
 
 test('风物录机位互异且有限',()=>{
   assert.equal(new Set(views.map(v=>v.title)).size,views.length)
@@ -354,4 +355,29 @@ test('转过身再前进，沿新朝向移动，低处不会没入岛面',()=>{
   move(1,0,false,.1,0)
   assert.ok(eye.z>z+.2&&eye.y>4.11)
   assert.ok(Math.abs(aim.y-eye.y)<1e-8)
+})
+
+test('无 WebGL 的画布能画出街景，移动相机后画面跟着变化',()=>{
+  let frame
+  const ctx={
+    createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),
+    putImageData:image=>{frame=new Uint32Array(image.data.buffer).slice()}
+  }
+  const renderer=softwareRenderer({style:{},getContext(type){
+    assert.equal(type,'2d')
+    return ctx
+  }})
+  renderer.setSize(240,140)
+  const {eye,aim,fov}=views.find(v=>v.title==='街岛')
+  const camera=new PerspectiveCamera(fov,240/140,.036,34000)
+  camera.position.fromArray(eye)
+  camera.lookAt(...aim)
+  setLight(0,0)
+  moveFleet(0,0,0,true)
+  renderer.render(camera,0)
+  const first=frame
+  assert.ok(new Set(first).size>100)
+  camera.position.x+=1
+  renderer.render(camera,0)
+  assert.ok(frame.filter((color,i)=>first[i]!==color).length>frame.length*.1)
 })
