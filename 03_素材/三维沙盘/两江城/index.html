@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>两江城 · 猫猫游记</title>
+<style>
+:root{--paper:#fff9ea;--ink:#183e40;--cinnabar:#bb482d;--brass:#ffdd98;--edge:clamp(16px,2.55vw,48px);--control:46px}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#133637;color:var(--paper);font:15px/1.5 "PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;user-select:none}
+canvas,#map,#mist,#labels{position:fixed;inset:0;display:block}
+canvas{touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+#mist{pointer-events:none;background:linear-gradient(180deg,#0b292d60,transparent 19%,transparent 68%,#08222512 72%,#071e23b5)}
+#labels{pointer-events:none}
+header,nav,footer,article,#dock,#tools,#progress,#loading{position:fixed}
+h1,h2,h3,#labels button,.serif{font-family:"Songti SC","Noto Serif CJK SC","STSong",serif}
+h1,h2,h3,p{margin:0}
+button{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;gap:7px;color:inherit;font:inherit;font-weight:500;white-space:nowrap;border:none;cursor:pointer;background:none;border-radius:100px;padding:0 16px;height:var(--control);transition:background .18s,color .18s,transform .18s;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid #ee9c50;outline-offset:2px}
+button:active{transform:scale(.96)}
+button:disabled{cursor:default;opacity:.45}
+svg{width:20px;height:20px;stroke-width:1.8;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.icon{width:var(--control);padding:0}
+header{left:var(--edge);top:27px;display:flex;align-items:center;gap:15px;text-shadow:0 2px 10px #11262390;pointer-events:none}
+header svg{height:60px;width:50px;filter:drop-shadow(0 3px 5px #142c3036)}
+h1{font-size:39px;line-height:1.18;font-weight:700;letter-spacing:.17em}
+header small{display:block;margin-top:6px;font-weight:500;font-size:12px;letter-spacing:.28em}
+nav,footer,#dock,#tools,.pills,.row{display:flex;align-items:center;gap:10px}
+nav,footer,#tools{right:var(--edge)}
+nav{top:30px}
+.paper,aside{background:#fff9ebf5;color:var(--ink);border:1px solid #fff8e9c9;box-shadow:0 4px 18px #1021232b,0 1px 3px #10212318;border-radius:40px}
+.paper button:hover,.paper.icon:hover,aside button:hover{background:#e2e7d8}
+.paper [aria-pressed=true],.paper [aria-pressed=true]:hover,#pins[aria-pressed=false]{background:var(--ink);color:var(--paper)}
+.pills{padding:4px;gap:2px}
+.pills button{height:calc(var(--control) - 10px);font-size:14px;padding:0 13px;gap:6px}
+footer,#dock,article{bottom:31px} .moving article{max-width:32vw}
+#tools{flex-direction:column;bottom:103px}
+#tools .paper.row{flex-direction:column;border-radius:28px;gap:0;padding:2px}
+#tools .row button{width:40px;height:40px}
+#tools .row i{width:18px;height:1px;background:#1c474537}
+#cats{flex-direction:column;gap:1px;font-size:12px;line-height:1.1;height:64px;width:var(--control);padding:0}
+#tools button svg{width:22px;height:22px}
+#dock{left:50%;transform:translateX(-50%);gap:12px}
+#browse{gap:1px}
+#browse button{height:var(--control)}
+#list{font-weight:600;letter-spacing:.07em;padding:0 13px}
+#browse .icon svg{width:17px}
+#ride{background:var(--cinnabar);border:1px solid #f7c1987d;font-weight:600;letter-spacing:.07em;color:white;padding:0 21px;box-shadow:0 4px 16px #231d1a35;height:calc(var(--control) + 2px)}
+#ride:hover{background:#d65430}
+#ride svg{width:23px;height:23px}
+article{left:var(--edge);text-shadow:0 1px 9px #0b2629,0 1px 2px #061d2399;pointer-events:none;max-width:min(34vw,470px)}
+article small{display:flex;gap:12px;align-items:center;letter-spacing:.14em;font-size:13px;color:var(--brass)}
+article small i{width:35px;height:1px;background:var(--brass);opacity:.8}
+h2{font-size:clamp(25px,2.2vw,34px);letter-spacing:.085em;line-height:1.6;margin:2px 0 3px}
+article p{font-size:14px;line-height:1.8;letter-spacing:.02em}
+#labels button{pointer-events:auto;position:absolute;height:32px;transform:translate(-50%,-100%);letter-spacing:.07em;font-size:14px;font-weight:bold;box-shadow:0 2px 9px #10222342;padding:0 14px;background:#fff9e9f2;border:1px solid #fffcee;color:#213f3d}
+#labels button:before,#labels button:after{content:"";position:absolute;top:100%;left:50%;background:var(--paper);transform:translateX(-50%);width:1px;height:22px;box-shadow:0 1px 4px #1236}
+#labels button:after{top:calc(100% + 19px);width:8px;height:8px;border:2px solid var(--paper);border-radius:50%;background:#bc452a}
+#labels button:hover{color:#fff9eb;background:var(--cinnabar)}
+aside{position:fixed;left:50%;bottom:93px;transform:translateX(-50%);padding:16px;width:min(460px,93vw);max-height:calc(100dvh - 195px);overflow:auto;border-radius:23px;scrollbar-width:thin;z-index:4}
+aside h3{font-size:22px;letter-spacing:.12em}
+aside .row{justify-content:space-between;padding:0 6px 10px 12px}
+aside .icon{height:34px;width:34px}
+#places{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#places button{justify-content:flex-start;gap:12px;font-size:14px}
+#places small{color:#9c472c;font:italic 14px Georgia,serif}
+#places button[aria-current=true]{background:var(--ink);color:white}
+#places button[aria-current=true] small{color:var(--brass)}
+aside p{color:#4e6865;font-size:12px;padding:12px 8px 2px;border-top:1px solid #1c474527;margin-top:8px;text-align:center;line-height:1.8}
+#progress{bottom:100px;left:50%;transform:translateX(-50%);text-shadow:0 2px 4px #122a2c;gap:13px}
+input{accent-color:var(--cinnabar);width:180px;cursor:pointer}
+#loading{top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;padding:22px;letter-spacing:.13em;background:#123430dd;border-radius:22px}
+[hidden],.clean #ui{display:none!important}
+@media(max-width:1170px){
+ article{bottom:103px;max-width:75vw}#dock{left:var(--edge);transform:none}
+ #progress{bottom:97px;left:var(--edge);transform:none;font-size:13px}input{width:148px}.moving article{bottom:129px}
+}
+@media(max-width:970px){.moving article{max-width:75vw}
+ #progress{bottom:95px;left:var(--edge);transform:none}
+ .moving article{bottom:134px}
+}
+@media(max-width:760px){
+ :root{--edge:15px;--control:42px}
+ header{top:18px;gap:9px}header svg{width:32px;height:43px}h1{font-size:25px;letter-spacing:.11em}
+ header small{font-size:9px;letter-spacing:.15em;margin-top:3px}
+ nav{top:19px;gap:6px}
+ nav .pills button{padding:0;width:33px}nav .pills span{display:none}
+ nav>.icon{height:38px;width:38px}
+ #tools{bottom:168px;gap:7px}
+ footer{bottom:calc(73px + env(safe-area-inset-bottom));left:var(--edge);right:auto}
+ footer .pills button{font-size:13px;padding:0 11px}
+ .moving #dock{gap:5px}.moving #ride{padding:0 9px}.moving #list{padding:0 4px}
+ #dock{bottom:calc(17px + env(safe-area-inset-bottom));gap:10px}
+ #ride{font-size:14px;padding:0 15px}
+ #progress{bottom:calc(122px + env(safe-area-inset-bottom))}
+ article{bottom:calc(131px + env(safe-area-inset-bottom));max-width:76vw}
+ .moving article{bottom:calc(160px + env(safe-area-inset-bottom))}
+ article small{font-size:11px}article p{font-size:13px;line-height:1.55}h2{font-size:23px}
+ #labels button{font-size:12px;height:28px;padding:0 11px}
+ aside{bottom:76px;max-height:calc(100dvh - 160px);padding:11px}
+ #places button{font-size:13px;gap:7px;padding:0 9px}
+ #mist{background:linear-gradient(180deg,#0b292d6b,transparent 18%,transparent 55%,#08222555 73%,#071e23aa)}
+}
+@media(max-width:370px){header svg{display:none}#list{padding:0 5px}#ride{padding:0 11px}#dock{gap:6px}}
+@media(max-height:560px){
+ :root{--control:37px;--edge:12px}header,nav{top:11px}header svg{height:42px;width:35px}
+ h1{font-size:24px}header small,article p,article small{display:none}h2{font-size:20px}
+ article{bottom:60px}#tools{bottom:59px;gap:4px}#tools .row button{height:32px;width:32px}
+ #cats{height:47px} #dock,footer{bottom:10px}footer{right:var(--edge);left:auto}footer .pills button{padding:0 9px}
+ aside{bottom:58px;max-height:calc(100dvh - 110px)}
+ #progress{bottom:64px;left:48%;transform:translateX(-50%)}.moving article{bottom:60px}
+}
+@media(max-width:1170px){.moving article{max-width:70vw}}
+#labels .rivername{font:700 18px "Noto Serif CJK SC",serif;letter-spacing:.44em;color:white;white-space:nowrap;position:absolute;transform:translate(-50%,-50%);text-shadow:0 1px 4px #133330,0 1px 10px #104049}
+@media(max-width:400px){.moving #browse .icon{width:30px}.moving #ride{font-size:13px;gap:3px}}
+@media(max-width:355px){
+ header small{display:none}h1{font-size:23px;letter-spacing:.07em}
+ nav{gap:4px}nav .pills button{width:29px}nav>.icon{width:34px;height:34px}
+ .moving #browse .icon{width:24px}#ride{gap:2px}#dock{gap:4px}}
+@media(max-height:560px) and (max-width:690px){footer .pills button svg{display:none}#browse .icon{width:29px}#ride{padding:0 8px}}
+@media(max-height:360px){#tools{flex-direction:row;top:53px;bottom:auto}#tools .row{flex-direction:row}#tools .row i{width:1px;height:18px}#cats{height:37px}#cats svg{display:none}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="ui">
+<div id="mist"></div>
+<div id="labels" aria-label="岛屿标注"></div>
+<header>
+<svg viewBox="0 0 50 60" aria-hidden="true">
+ <rect x="1" y="1" width="48" height="58" rx="12" fill="#ba4229" stroke="#ffe3b5" stroke-width="1.25"/>
+ <path d="M10 32 Q7 26 11 20 L11 10 20 16 Q25 14 30 16 L39 10 39 20 Q43 27 39 32 M17 25 Q19 28 21 25 M29 25 Q31 28 33 25 M24 30h2 M9 39 Q17 33 25 39 T41 39 M10 46 Q17 40 25 46 T40 46" stroke="#fff3d6" stroke-width="2.35"/>
+</svg>
+<div><h1>两江城</h1><small>猫猫游记 · 合水州</small></div>
+</header>
+<nav aria-label="光照与标注">
+<div id="lights" class="paper pills">
+<button data-icon="sun" title="晴昼"><span>晴昼</span></button>
+<button data-icon="dusk" title="夕照"><span>夕照</span></button>
+<button data-icon="moon" title="灯夜"><span>灯夜</span></button>
+</div>
+<button class="icon paper" id="pins" data-icon="pin" aria-pressed="true" title="地名标注"></button>
+<button class="icon paper" id="hide" data-icon="focus" title="净览（H），轻点恢复"></button>
+</nav>
+<article aria-live="polite"><small><span id="number"></span><i></i><span id="area"></span></small><h2 id="place"></h2><p id="description"></p></article>
+<div id="tools">
+<button class="paper" id="cats" data-icon="cat" title="轮流看猫">看猫</button>
+<button class="icon paper" id="home" title="回到群岛" data-icon="map"></button>
+<div class="row paper"><button class="icon" id="plus" data-icon="plus" title="放大"></button><i></i><button class="icon" id="minus" data-icon="minus" title="缩小"></button></div>
+<button class="icon paper" id="reset" data-icon="reset" title="复位"></button>
+</div>
+<div id="progress" class="row" hidden><span>老城</span><input type="range" min="0" max="1000" value="0" aria-label="过江进度"><span>商埠</span></div>
+<div id="dock">
+<div class="row paper" id="browse">
+<button class="icon" id="prev" title="上一景" data-icon="left"></button>
+<button id="list" aria-expanded="false" aria-controls="book" data-icon="book">风物录</button>
+<button class="icon" id="next" title="下一景" data-icon="right"></button>
+</div>
+<button id="ride"></button>
+<button class="icon paper" id="exit" data-icon="close" title="结束过江" hidden></button>
+</div>
+<footer><div class="paper pills" id="waters">
+<button data-icon="waves">平水</button><button data-icon="paw">冬桥</button><button data-icon="surge">春涨</button>
+</div></footer>
+<aside id="book" hidden><div class="row"><h3>风物录</h3><button class="icon" id="close" title="收起" data-icon="close"></button></div>
+<div id="places"></div>
+<p>拖动旋转 · 滚轮或双指缩放 · 右键或双指平移<br>左右键换景 · H 净览 · 轻点画面恢复</p></aside>
+</div>
+<div id="loading" role="status">正在铺开两江城…</div>
+<script>/*CITY*/</script>
+</body>
+</html>
