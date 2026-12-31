@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {Box3,Matrix4,Vector3} from 'three'
 import {district, boundary, radius, heights} from './districts.js'
-import {H,size,eye,ground,tread,views,stairN,floor,passage,length,stairEnd,pier,crest,ridge,approach} from './atlas.js'
+import {H,size,eye,ground,tread,views,stairN,floor,passage,length,stairEnd,pier,crest,ridge,approach,shortWalk,through} from './atlas.js'
 
 const close=(v,w)=>assert.ok(Math.abs(v-w)<1e-6,`${v} ≠ ${w}`)
 const range=(v,a,b)=>assert.ok(v>=a-1e-6&&v<=b+1e-6,`${v} 超出 ${a}–${b}`)
@@ -17,11 +17,11 @@ assert.deepEqual(size.ferry,[3.6,1.15,.45,.18])
 assert.deepEqual(size.skiff,[2,.62,.28,.08])
 range(floor-stairN*step[1],-step[1],0)
 close(tread(stairEnd,2),floor-stairN*step[1])
-assert.equal(new Set(views.map(v=>v[0])).size,20)
+assert.equal(new Set(views.map(v=>v[0])).size,28)
 for(const [title,,,from,to,fov,pin,time=0] of views){
  assert.ok([...from,...to,...(pin||[]),fov].every(Number.isFinite),title)
  assert.ok(from[1]>Math.max(0,ground(from[0],from[2])),title)
- range(fov,30,85);range(time,0,2)
+ range(fov,30,85);range(time,0,3)
 }
 for(const [i,y] of [[2,.431],[5,floor],[6,floor+.128],[7,floor],[8,floor],[10,tread(-13.4,2)],[11,tread(-16.63,2)],[12,ground(42,0)+.25]]){
  close(views[i][3][1]-y,eye)
@@ -90,7 +90,7 @@ assert.ok(fall<summer*.4&&fall>0)
 assert.equal(canopies(1),summer)
 const obstacles=[],tmp=new Matrix4(),box=new Box3()
 for(const m of scene.children){
- if(!['block','limb','post','pebble','hut','wood'].includes(m.name))continue
+ if(!['block','stock','crook','limb','post','pebble','hut','wood'].includes(m.name))continue
  m.geometry.computeBoundingBox()
  for(let j=0;j<m.count;j++){
   m.getMatrixAt(j,tmp)
@@ -101,12 +101,7 @@ for(const m of scene.children){
 }
 const testPoint=new Vector3(),local=new Vector3()
 const collisions=new Set(),sections=[]
-for(let d=0;d<=length;d+=.06){
- const {from:[x,y,z],to,section}=passage(d)
- if(section!==sections.at(-1))sections.push(section)
- close(y-tread(x,z),eye)
- assert.ok(y>Math.max(0,ground(x,z)),section)
- assert.ok(Math.hypot(to[0]-x,to[2]-z)>.4,section)
+function clearRoute(section,x,y,z){
  for(const o of obstacles){
   testPoint.set(x,y,z)
   if(!o.box.containsPoint(testPoint))continue
@@ -116,8 +111,42 @@ for(let d=0;d<=length;d+=.06){
   }
  }
 }
+for(let d=0;d<=length;d+=.06){
+ const {from:[x,y,z],to,section}=passage(d)
+ if(section!==sections.at(-1))sections.push(section)
+ close(y-tread(x,z),eye)
+ assert.ok(y>Math.max(0,ground(x,z)),section)
+ assert.ok(Math.hypot(to[0]-x,to[2]-z)>.4,section)
+ clearRoute(section,x,y,z)
+}
+const shortSections=[]
+for(let d=0;d<shortWalk;d+=.035){
+ const {from:[x,y,z],section}=through(d)
+ if(section!==shortSections.at(-1))shortSections.push(section)
+ assert.ok(y>Math.max(0,ground(x,z)))
+ clearRoute(section,x,y,z)
+}
+assert.deepEqual(shortSections,['铺前','前店','晒院','三扇门','后廊','临水石阶'])
 assert.deepEqual(sections,['旧渡','江边平野','上坡','望城石','下坡','榆下','横街','砚铺后廊','临水石阶'])
 assert.deepEqual([...collisions],[],'猫眼路线碰到障碍 '+[...collisions].join('、'))
+const {action,spring,still}=await import('./passing.js')
+const tails=animals.filter(a=>a.overhang)
+assert.equal(tails.length,3)
+action(4,.65)
+assert.ok(tails.every(a=>a.tail.morphTargetInfluences[1]>.99))
+action(4,3.1)
+assert.equal(tails.filter(a=>a.tail.morphTargetInfluences[1]===0).length,1)
+still()
+assert.ok(tails.every(a=>a.tail.morphTargetInfluences.every(v=>v===0)))
+season(2,.5)
+const remaining=count('leaf')
+assert.ok(fall<remaining&&remaining<summer)
+assert.ok(canopies(3)>0)
+spring(true);action(24,1.68)
+assert.equal(animals.filter(a=>a.spring).length,8)
+action(25,1.72)
+assert.ok(scene.children.some(m=>m.isInstancedMesh&&m.geometry.type==='RingGeometry'&&m.count>0))
+still();spring(false)
 const adult=animals.find(a=>a.up),kitten=animals.find(a=>a.root.scale.x<.6)
 assert.ok(adult&&kitten)
 const top=(cat,mesh)=>new Box3().setFromObject(mesh,true).max.y-cat.root.position.y
@@ -151,4 +180,4 @@ assert.ok(cam.position.y>=surface(cam.position.x,cam.position.z))
 cam.position.set(0,450,100);ctrl.target.set(0,0,-250);ctrl.update()
 move(cam,ctrl,1,0,.1,true)
 assert.ok(cam.position.y<440&&cam.position.z<90)
-console.log(`通过 · ${(area/10000).toFixed(2)} 公顷、${original+homes.length} 处房址、${views.length} 景、${animals.length} 只猫、三季树冠、器物比例、${stairN} 级石阶及 ${length.toFixed(1)} 米试走路线`)
+console.log(`通过 · ${(area/10000).toFixed(2)} 公顷、${original+homes.length} 处房址、${views.length} 景、${animals.length} 只猫、四季、三件小事、器物比例、${stairN} 级石阶及 ${length.toFixed(1)} 米与 ${shortWalk} 米两条路线`)

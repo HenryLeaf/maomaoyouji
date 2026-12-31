@@ -7,9 +7,10 @@ import {createMover} from './roam.js'
 import {district} from './districts.js'
 import {buildTown} from './town.js'
 import {life,animals} from './life.js'
+import {spring,still,action} from './passing.js'
 import {touchCat} from './cats.js'
 import {lighting,reflect,develop} from './atmosphere.js'
-import {views,path,ground,H,passage,length} from './atlas.js'
+import {views,path,ground,H,passage,length,through,shortWalk} from './atlas.js'
 const $=id=>document.getElementById(id)
 const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'high-performance'})
 document.body.prepend(renderer.domElement)
@@ -21,9 +22,10 @@ const lens=new T.PerspectiveCamera(48,1,.04,4200),plan=new T.OrthographicCamera(
 let camera=lens,orbit,place=0,leaf=1,time=0,busy=0,markers=true,track=false,clean=false,moving=false
 const pins=[]
 let onFoot=false,playing=false,distance=0,previousFrame=0,frame=0
+const walkLength=()=>place===21?shortWalk:length
 function pause(){
  playing=false;cancelAnimationFrame(frame)
- $('play').textContent=onFoot?(distance>=length?'再走一回':'接着走'):'猫眼出发'
+ $('play').textContent=onFoot?(distance>=walkLength()?'再走一回':'接着走'):'猫眼出发'
 }
 function step(s){
  if(!onFoot){
@@ -32,10 +34,10 @@ function step(s){
   lighting(time,leaf,new V(3,2,56),true,renderer,89)
   update()
  }
- distance=Math.min(length,Math.max(0,s))
- const {from,to,section}=passage(distance)
+ distance=Math.min(walkLength(),Math.max(0,s))
+ const {from,to,section}=place===21?through(distance):passage(distance)
  camera.position.fromArray(from);orbit.target.fromArray(to);orbit.update()
- $('position').value=Math.round(1000*distance/length)
+ $('position').value=Math.round(1000*distance/walkLength())
  $('stage').textContent=section
  request()
 }
@@ -43,7 +45,7 @@ function advance(stamp){
  if(!playing)return
  const dt=Math.min(.15,Math.max(0,(stamp-previousFrame)/1000))
  previousFrame=stamp;step(distance+dt*1.56)
- if(distance>=length){pause();relight();return}
+ if(distance>=walkLength()){pause();relight();return}
  frame=requestAnimationFrame(advance)
 }
 function finishWalk(){
@@ -114,12 +116,13 @@ function draw(){
  if(camera===lens){
   const near=T.MathUtils.clamp((camera.position.y-8)*.003,.012,1)
   if(near!==lens.near){lens.near=near;lens.updateProjectionMatrix()}
-  scene.fog.density=Math.min(1,76/Math.max(1,span(),camera.position.y))*[.0042,.0051,.0043][time]
+  scene.fog.density=Math.min(1,76/Math.max(1,span(),camera.position.y))*[.0042,.0051,.0043,.0071][time]
  }
  zoom(camera.position,high())
- for(const a of animals)a.root.visible=camera.position.distanceToSquared(a.root.position)<12**2
- reflect(camera.position.y<102&&!moving&&!animate&&(!playing||distance>length-7)&&(wide()||camera.position.x < -10 || camera.position.x>30||camera.position.z>20))
- expose(camera,playing||moving||high())
+ spring(leaf===3)
+ for(const a of animals)a.root.visible=(!a.spring||leaf===3)&&camera.position.distanceToSquared(a.root.position)<12**2
+ reflect(camera.position.y<102&&!actionFrame&&!moving&&!animate&&(!playing||distance>walkLength()-7)&&(wide()||camera.position.x < -2 || camera.position.x>30||camera.position.z>20))
+ expose(camera,playing||moving||high()||!!actionFrame)
  overlay()
  $('status').hidden=true
 }
@@ -129,7 +132,7 @@ function span(){
 }
 function high(){return camera===plan||span()>230||camera.position.y>100}
 function relight(){
- lighting(time,leaf,playing?new V(3,2,56):orbit.target,playing||wide(),renderer,playing?130:span())
+ lighting(time,leaf,playing?(place===21?new V(-9,2,2):new V(3,2,56)):orbit.target,playing&&place!==21||wide(),renderer,playing&&place!==21?130:span())
  if(camera===plan)scene.fog.density=.00004
  request()
 }
@@ -139,6 +142,11 @@ function update(){
  for(let [i,b] of [...$('seasons').children].entries())pressed(b,i===leaf)
  for(let [i,b] of [...$('list').children].entries())b.setAttribute('aria-current',String(i===place))
  for(const [k,q] of [['stone',place===3&&!track],['pins',markers],['walk',track],['all',place===0&&camera===lens&&!onFoot],['top',camera===plan],['scale',!$('card').hidden]])pressed($(k),q)
+ const verb={4:'喊一声「鱼好了」',9:'等树上落雨',21:'从铺里穿过去',24:'铺上最后一张',25:'等树上落雨'}[place]
+ if(place===24&&!track)$('desc').textContent=leaf===3?views[24][2]:'这块草地到暮春才铺席。'
+ $('act').hidden=!verb||track
+ $('act').textContent=verb||''
+ $('dwindle').hidden=place!==3||leaf===0||leaf===3
  $('trip').hidden=!track||!$('panel').hidden||!$('card').hidden
  $('caption').hidden=track||!$('panel').hidden||(!$('card').hidden&&innerWidth<790)
  $('labels').hidden=!markers||!$('panel').hidden
@@ -197,11 +205,13 @@ function projection(){
  plan.left=-span*ratio;plan.right=-plan.left;plan.top=span;plan.bottom=-span;plan.updateProjectionMatrix()
 }
 function go(i,top=false,reset=false,route=false){
+ endAction()
  if(running)halt()
  const wasRoaming=roaming
  roaming=false;turn=null;finishWalk();place=i;track=route
  if(reset&&wasRoaming)markers=!i||i===16
  const [title,area,body,eye,target,,,clock=0]=views[i]
+ if(!reset&&views[i][8]!==undefined){leaf=views[i][8];$('drop').value=0;season(leaf)}
  if(!reset){time=clock;markers=!i||i===16}
  moving=false
  camera=top?plan:lens
@@ -237,13 +247,20 @@ for(let [i,[title,area]] of views.entries()){
  b.innerHTML='<em>'+String(i+1).padStart(2,'0')+'</em>'+title+'<span>'+area+'</span>'
  b.onclick=()=>go(i);$('list').append(b)
 }
-for(let [i,label,pos] of [[16,'旧渡街坊'],[17,'东街'],[18,'北边的树'],[19,'千家灯火'],[1,'旧渡'],[4,'榆下'],[11,'浅泽'],[12,'空亭'],[8,'葛布院'],[13,'黑瓦河'],[6,'砚铺'],[3,'望城石'],[10,'临水石阶'],[7,'井边'],[1,'长须江',[-15,.2,148]]]){
+for(let [i,label,pos] of [[20,'长棚'],[16,'旧渡街坊'],[17,'东街'],[18,'北边的树'],[19,'千家灯火'],[1,'旧渡'],[4,'榆下'],[11,'浅泽'],[12,'空亭'],[8,'葛布院'],[13,'黑瓦河'],[6,'砚铺'],[3,'望城石'],[10,'临水石阶'],[7,'井边'],[1,'长须江',[-15,.2,148]]]){
  const b=document.createElement('button')
  b.textContent=label;b.onclick=()=>go(i);$('labels').append(b)
  pins.push([b,pos||views[i][6]])
 }
 for(const [i,b] of [...$('time').children].entries())b.onclick=()=>{time=i;update();relight()}
-for(const [i,b] of [...$('seasons').children].entries())b.onclick=()=>{leaf=i;season(i);update();relight()}
+function turnSeason(i,drop=i===2?1:0){
+ endAction()
+ leaf=i;$('drop').value=Math.round(drop*100)
+ season(i,drop);update();relight()
+}
+for(const [i,b] of [...$('seasons').children].entries())b.onclick=()=>turnSeason(i)
+$('drop').oninput=()=>turnSeason(+$('drop').value===0?1:2,+$('drop').value/100)
+$('drop').value=0
 $('compass').onclick=()=>{
  const offset=camera.position.clone().sub(orbit.target)
  camera.position.set(0,offset.y,Math.hypot(offset.x,offset.z)).add(orbit.target);orbit.update();relight()
@@ -258,6 +275,7 @@ $('scale').onclick=()=>showPanel('card')
 $('menu').onclick=()=>showPanel('panel')
 $('pins').onclick=()=>{markers=!markers;if(markers&&onFoot)go(0,true,true);else if(markers&&!wide())go(0);update();overlay()}
 function toggleWalk(){
+ if(track&&place===21){go(21,false,true);return}
  if(track){go(0,true,true);markers=true;update();return}
  go(0,true,true,true);markers=true;update();overlay()
 }
@@ -265,15 +283,36 @@ $('walk').onclick=$('return').onclick=toggleWalk
 $('play').onclick=()=>{
  if(playing){pause();relight();return}
  playing=true
- step(distance>=length?0:distance)
+ step(distance>=walkLength()?0:distance)
  $('play').textContent='停一停'
  previousFrame=performance.now();relight()
  frame=requestAnimationFrame(advance)
 }
 $('position').oninput=e=>{
- step(Number(e.target.value)*length/1000);pause();relight()
+ step(Number(e.target.value)*walkLength()/1000);pause();relight()
 }
-const stops=[5,4,6,7,8,9,10,1,12,17]
+let actionFrame=0
+function endAction(){
+ cancelAnimationFrame(actionFrame);actionFrame=0;still()
+}
+$('act').onclick=()=>{
+ if(place===21){go(21,false,true,true);$('play').click();return}
+ if(place===24&&leaf!==3)turnSeason(3)
+ if(place===25&&leaf!==0)turnSeason(0)
+ endAction()
+ const at=place
+ let last=0,t=0
+ function play(now){
+  if(place!==at)return
+  if(last)t+=Math.min(.16,(now-last)/1000)
+  last=now
+  actionFrame=action(at,t)?requestAnimationFrame(play):0
+  if(!actionFrame)relight()
+  request()
+ }
+ actionFrame=requestAnimationFrame(play)
+}
+const stops=[5,4,6,7,8,9,10,1,12,17,20,21,22,24]
 $('cats').onclick=()=>go(stops[(stops.indexOf(place)+1)%stops.length])
 const ray=new T.Raycaster()
 let down,animate
@@ -298,7 +337,7 @@ renderer.domElement.addEventListener('pointerup',e=>{
 })
 document.querySelectorAll('.close').forEach(b=>b.onclick=()=>showPanel(b.parentNode.id,false))
 window.addEventListener('keydown',e=>{
- if(e.target===$('position')&&e.key.startsWith('Arrow'))return
+ if(e.target.type==='range'&&e.key.startsWith('Arrow'))return
  if(e.altKey||e.metaKey||e.ctrlKey)return
  if(e.key==='Escape'){if(clean)clearUI();else if(track&&$('card').hidden&&$('panel').hidden)toggleWalk();else showPanel('card',false)}
  if(e.key==='ArrowRight')change(1)
@@ -307,4 +346,10 @@ window.addEventListener('keydown',e=>{
 })
 window.addEventListener('resize',resize)
 land();const original=buildTown();life();buildWards(original);finish();season(leaf)
-resize();go(3)
+// 离线风物录可以直达一景。没有指定景号时，从望城石开始。
+function enter(){
+ const index=Number(location.hash.slice(1))-1
+ go(Number.isInteger(index)&&views[index]?index:3)
+}
+window.addEventListener('hashchange',enter)
+resize();enter()

@@ -20,11 +20,12 @@ shape.hut=new T.BoxGeometry()
 shape.hamlet=shape.hut
 shape.wood=new T.CylinderGeometry(.63,1,1,5)
 shape.bough=new T.IcosahedronGeometry(1,0)
-function home({x,y,z,w,d,n,angle},rural=false){
- const h=1.23*n+.17,rise=.87+d*.06
+function home({x,y,z,w,d,n,angle,row,side:alley},rural=false){
+ const kind=Math.abs(Math.floor(5.7*x+13.1*z))%9
+ const h=1.23*n+.17,rise=(kind===1?.54:kind===5?1.18:.87)+d*.06
  const color=pick([0xefe0c6,0xe4cda9,0xf7e5bd,0xd6c5a8,0xf0ddbf])
  const tile=pick([0x353c41,0x42464b,0x2c313b,0x394047])
- const timber=0x60422c
+ const timber=[0x60422c,0x634638,0x502d20][kind%3]
  local(x,y+.063,z,angle,()=>{
   put(rural?'hamlet':'hut',0,h*.5-.29,0,w,h+.58,d,color)
   put('gable',0,h,0,w,rise,d,color)
@@ -32,6 +33,22 @@ function home({x,y,z,w,d,n,angle},rural=false){
   box(0,h-.055,0,w+.72,.105,d+.92,0x44382e)
   box(0,h+rise,0,w+.67,.068,.112,0x282e36)
   for(let j=1;j<n;j++)box(0,1.23*j,0,w+.28,.083,d+.32,tile)
+  // 旧城街面三种常见做法。铺楼的檐下可走，背街人家只挑一段窗台。
+  if(!rural&&row===0&&n>1&&kind<4){
+   const f=d*.5
+   box(0,1.233,f+.316,w+.17,.085,.739,timber)
+   box(0,1.513,f+.625,w,.063,.052,timber)
+   for(const j of [-2,-1,0,1,2]){
+    box(j*w*.237,1.743,f+.618,.066,1.08,.067,timber)
+    if(j!==0)put('light',j*w*.208,1.85,f+.013,.591,.402,.056,0xffc278)
+   }
+   box(0,2.305,f+.41,w+.39,.094,1.07,tile,0,.166)
+   if(!alley)box(0,.864,f+.58,w*.94,.246,.04,[0x56736b,0xb7804b,0xdac697,0x954630][kind])
+  }else if(!rural&&kind===7){
+   for(const s of [-1,1])box(s*w*.51,.284,0,.144,.735,d+.28,0xa78b6a)
+   for(const j of [-1,1])box(0,.82,j*(d/2+.171),w,.046,.422,tile,0,.17*j)
+  }
+  if(n>2&&kind%3===2)put('ridge',0,h-.61,0,w+.93,.472,d+1.17,tile)
   // 檐下留出回廊和低墙。墙随着各家的开间收放。
   if(rnd()<.53){
    const side=rnd()>.5?1:-1
@@ -72,7 +89,9 @@ function home({x,y,z,w,d,n,angle},rural=false){
  })
 }
 function tree(x,z,h){
- if(Math.hypot(x,z)<105){elm(x,z,h*.77);return}
+ if(Math.hypot(x,z)<105||Math.hypot(x-385,z+142)<30){
+  elm(x,z,h*.77,Math.hypot(x-385,z+142)<30);return
+ }
  h*=.83
  const y=ground(x,z),key=rnd(),a=rand(0,2*PI)
  put('wood',x,y+h*.247,z,h*.024,h*.547,h*.024,0x604532)
@@ -104,7 +123,17 @@ function streets(roads){
     shade.push(...tint(width>4?0xf0deba:0xdcc5a3,.92,1.07).toArray())
    }
    const m=p.length/3
-   if(i)f.push(m-4,m-2,m-1,m-1,m-3,m-4)
+   // 两列长棚之间保留正街和横巷，短巷在棚外止步。
+   const market=width<3&&x>379&&x<392&&z< -132&&z> -154
+   if(i&&!market)f.push(m-4,m-2,m-1,m-1,m-3,m-4)
+  }
+ }
+ for(let i=-12;i<=12;i++){
+  const x=385.5+i*.516
+  if(Math.abs(i)<4)continue
+  for(let j=-1;j<=1;j++){
+   const z=-141.964+j*.38
+   box(x,ground(x,z)+.028,z,.507,.042,.372,0xb7a68c,0,-.102)
   }
  }
  const surface=new T.Mesh(geo(p,f,shade),grassMaterial)
