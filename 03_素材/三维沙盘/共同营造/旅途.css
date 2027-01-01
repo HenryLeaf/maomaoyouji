@@ -1,0 +1,16 @@
+:host{position:fixed;display:block;inset:calc(env(safe-area-inset-top) + 12px) 12px auto;z-index:20;pointer-events:none;font:15px "Noto Serif CJK SC",serif;color:#fff8e0}
+.row,section{display:flex;align-items:center;justify-content:space-between}
+section,strong,.more,output:not(:empty),.close{pointer-events:auto;background:#102f30eb;border:1px solid #ffecbd52;box-shadow:0 3px 14px #101e2426;border-radius:20px}
+strong{padding:8px 14px;font-size:17px;letter-spacing:2px}
+button{cursor:pointer;min-height:40px;color:inherit;font:inherit;white-space:nowrap;border:none;background:none;border-radius:20px;padding:0 13px}
+button:hover,button:focus-visible{color:#143233;background:#f7e4ba}
+.more{position:absolute;top:50px;right:0;padding:10px;max-width:min(280px,88vw);max-height:65vh;overflow:auto}
+p{margin:8px;font-size:13px;line-height:1.7;color:#ddd7b9}
+output:not(:empty),.close{position:fixed;left:50%;top:19%;transform:translateX(-50%);padding:9px 14px}
+.close,:host-context(.local) .row,:host-context(.local) .more{display:none}
+:host-context(.local) .close{display:block}
+@media(max-width:560px){
+ :host{inset:calc(env(safe-area-inset-top) + 7px) 5px auto;font-size:13px}
+ button{padding:0 clamp(5px,1.9vw,10px)}
+ strong{letter-spacing:0;font-size:14px;padding:8px}
+}

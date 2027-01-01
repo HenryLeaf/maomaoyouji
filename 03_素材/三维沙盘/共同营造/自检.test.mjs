@@ -1,0 +1,54 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {measure} from './尺度.mjs'
+import {body,metres,catFrame,metrics} from './世界.js'
+import {footings} from './坡基.js'
+import {hull} from '../猫冬城/river.js'
+import {size} from '../迟城/atlas.js'
+import {vessels} from '../两江城/vessels.js'
+const near=(a,b)=>assert(Math.abs(a-b)<.00001,a+' vs '+b)
+test('尺度缺原件不回退，五地坐标可往返',()=>{
+ assert.throws(()=>measure(''))
+ assert.throws(()=>metres('待核',[1]))
+ for(const name in metrics)near(metres(name,[1/metrics[name]])[0],1)
+ const [w,h,l]=catFrame('猫冬城',.448,.9,.55)
+ const values=metres('猫冬城',[w*.448,h*.55,l*.9])
+ ;[body.head,body.shoulder,body.length].forEach((n,i)=>near(values[i],n))
+})
+test('寒爪江船体长宽、迟城与两江城渡船读同一条目',()=>{
+ const mesh=hull();mesh.computeBoundingBox()
+ const {max,min}=mesh.boundingBox
+ const [length,width]=metres('猫冬城',[max.z-min.z,max.x-min.x])
+ near(length,body.ferry.length);near(width,body.ferry.width)
+ assert.deepEqual(Object.values(vessels.ferry),size.ferry)
+})
+test('从平地到斜坡，基顶贴地板，木柱上下有承托',()=>{
+ for(const m of Object.values(metrics))for(const slope of [0,.21,.74,-.63]){
+  const ground=(x,z)=>-.16/m+slope*(x+.5*z)
+  const parts=[]
+  const p=footings(4/m,3/m,m,ground,(...v)=>parts.push(v))
+  assert.equal(p.nx,slope?2:1)
+  const [cap,...below]=parts
+  near(cap[1]+cap[4]/2,0)
+  assert(parts.every(v=>v.every(Number.isFinite)&&v.slice(3,6).every(n=>n>0)))
+  if(!slope)assert.equal(below.length,1)
+  for(const [x,y,z,w,h,d,c] of below)if(c===0x584034){
+   const pad=below.find(a=>a[0]===x&&a[2]===z&&a[3]>w&&a[6]===0x756a5e)
+   assert(pad);near(pad[1]+pad[4]/2,y-h/2)
+   assert(pad[1]-pad[4]/2<ground(x,z))
+   near(y+h/2,-(.092+.17)/m)
+  }
+ }
+ assert.throws(()=>footings(3,3,1,()=>NaN,()=>{}))
+})
+import {entrySteps} from './坡基.js'
+test('门阶从平门槛落向斜巷，过陡的地块标记复核',()=>{
+ for(const m of Object.values(metrics)){
+  const pieces=[],land=(v,u)=>-.33/m-.13*v+.07*u
+  const plan=entrySteps(m,land,.62/m,(...p)=>pieces.push(p))
+  assert(!plan.review&&plan.n===4)
+  const last=pieces.at(-1)
+  near(last[1]+last[4]/2-plan.rise/m,land(last[2]+last[5]/2,0))
+  assert(entrySteps(m,v=>-1/m-v,.6/m,()=>{}).review)
+ }
+})

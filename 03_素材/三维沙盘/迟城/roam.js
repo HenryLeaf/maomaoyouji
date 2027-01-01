@@ -45,7 +45,7 @@ export function surface(x,z){
 export function createMover(scene){
  let blocked
  const offset=new Vector3(),d=new Vector3()
- return (cam,ctrl,forward,right,seconds,fast)=>{
+ return (cam,ctrl,forward,right,seconds,fast,walk=false)=>{
   const p=cam.position
   if(!forward&&!right)return
   offset.subVectors(ctrl.target,p)
@@ -56,7 +56,8 @@ export function createMover(scene){
   const travel=Math.max(1.6,Math.min(440,distance*.47,(height+1)*1.32))*(fast?3:1)*Math.min(seconds,.1)
   const steps=close?Math.ceil(travel/.11):1
   d.set(right,0,-forward).normalize().applyQuaternion(cam.quaternion).multiplyScalar(travel/steps)
-  const follow=height<.14&&Math.abs(d.y)<travel/steps*.24
+  if(walk){d.y=0;d.clampLength(0,1.35*seconds/steps)}
+  const follow=walk||height<.14&&Math.abs(d.y)<travel/steps*.24
   function tryStep(x,y,z){
    if(x< -640||x>1070||z< -970||z>635||y>1420)return false
    y=follow?surface(x,z):Math.max(y,surface(x,z))

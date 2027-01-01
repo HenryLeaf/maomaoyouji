@@ -1,5 +1,7 @@
 # 蝉州 · 衔蝉城　第八版 · 小橘在窗边等你
 
+新版共用[行囊、米制与编验入口](../共同营造/README.md)。原有工具在「行囊 → 地方工具」里。下文若有旧快捷键或构建步骤，以新版入口为准。
+
 [三维沙盘](衔蝉城.html)　·　[五十五处风物与出处](风物录.md)　·　[第七版留存](https://github.com/HenryLeaf/maomaoyouji/tree/6156e8a27fbe3947d112e776abbfbee639ec6219/03_素材/三维沙盘/衔蝉城)　·　[第六版留存](https://github.com/HenryLeaf/maomaoyouji/tree/53c625e5f56e8ecbf2cf18c0790751767ef3561d/03_素材/三维沙盘/衔蝉城)　·　[第五版留存](https://github.com/HenryLeaf/maomaoyouji/tree/f173b06/03_素材/三维沙盘/衔蝉城)　·　[第五版原稿](https://github.com/HenryLeaf/maomaoyouji/tree/0ee8e4f/03_素材/三维沙盘/衔蝉城)　·　[第四版留存](https://github.com/HenryLeaf/maomaoyouji/tree/56df522/03_素材/三维沙盘/衔蝉城)　·　[第三版留存](https://github.com/HenryLeaf/maomaoyouji/tree/ee78184/03_素材/三维沙盘/衔蝉城)　·　[第二版留存](https://github.com/HenryLeaf/maomaoyouji/tree/2b5c324/03_素材/三维沙盘/衔蝉城)　·　[初版留存](https://github.com/HenryLeaf/maomaoyouji/tree/5046ba0858668a00196fd5a57de796f4303daf76/03_素材/三维沙盘/衔蝉城)
 
 单独下载「衔蝉城.html」，用 Chrome、Edge 或 Safari 打开，无需联网。GitHub 的代码页不执行 HTML。若浏览器限制本地文件，可在本目录运行 `python3 -m http.server 8080 --bind 127.0.0.1`，从本机浏览器访问该地址，点开衔蝉城.html。建议开启硬件加速。浏览器无法启动 WebGL 2 时，会自动用 Canvas 2D 绘制同一座三维城。兼容模式保留选景、贴地走、飞行和跳跃，简化远景、倒影和光影，猫的日常小动作暂停。

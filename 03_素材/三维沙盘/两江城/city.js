@@ -1,3 +1,4 @@
+import {travel as southTravel} from '../共同营造/旅途.js'
 import {soundscape} from './sound.js'
 import {trade} from './lodging.js'
 import {visit} from './streetStay.js'
@@ -631,6 +632,9 @@ function start(){
     }else renderer.render(camera,light)
     changed=false
   }
+
+southTravel({town:'两江城',header:'header,#keys,nav',map:'home',book:'list',sound:'sound',sun:i=>$('lights').children[i%3].click(),pause:on=>{if(reduce!==on)$('motion').click()},restore:n=>jump(n-1,false),foot:'foot',soft:!gpu,
+ read:()=>({camera,orbit:controls,site:index+1,sky:{water,light}}),refresh:()=>{changed=true}})
   tick(prev)
   $('loading').hidden=true
 }

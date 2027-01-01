@@ -1,10 +1,11 @@
+import {body as measures} from '../共同营造/世界.js'
 // 米制平面。东为 x 正向，北为 z 负向，浅泽与江面标高同为 0。
 // H 按《南国底层器物设定》M00 试换算，眼位沿用山下镇的近景。
-export const H=.26, eye=.32, floor=1.48
+export const H=measures.shoulder, eye=.32, floor=1.48
 export const size={
   door:[1.55*H,2.12*H],window:[1.1*H,.98*H],sill:.5*H,
   board:[1.6*H,.5*H,.8*H],step:[.4*H,.135*H],cup:.4*H,
-  ferry:[3.6,1.15,.45,.18], skiff:[2,.62,.28,.08],kitten:.7
+  ferry:Object.values(measures.ferry), skiff:Object.values(measures.skiff),kitten:.7
 }
 export const {PI,sin,cos,abs,hypot,min,max,exp,sqrt}=Math
 export const smooth=t=>(t=min(1,max(0,t)),t*t*(3-2*t))

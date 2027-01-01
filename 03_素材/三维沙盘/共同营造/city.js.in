@@ -1,0 +1,66 @@
+import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {metrics,body} from '../共同营造/世界.js'
+import {travel} from '../共同营造/旅途.js'
+import {residents} from '../共同营造/猫.js'
+import {footings,entrySteps} from '../共同营造/坡基.js'
+import {rendererFor} from '../共同营造/兼容.js'
+import {createFlight,bindFlight} from './flight.js'
+const town='TOWNNAME'
+metrics[town]=1
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.02,800)
+const renderer=rendererFor(T,{antialias:true})
+const canvas=renderer.domElement
+document.body.append(canvas)
+const orbit=new OrbitControls(camera,canvas),sun=new T.DirectionalLight(0xffe6ba,2.1)
+const air=new T.HemisphereLight(0xd1ebff,0x665746,1.15)
+scene.add(air,sun)
+renderer.shadowMap.enabled=true
+sun.castShadow=true
+const ground=(x,z)=>-.22*z
+function box(x,y,z,w,h,d,color){
+ const o=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color}))
+ o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;scene.add(o);return o
+}
+// 参考剖面。替换为实地地形和本地风物。
+box(0,-.11,0,48,.2,48,0x849669).rotation.x=Math.atan(.22)
+footings(3,2,1,(x,z)=>ground(x,z)-.52,(x,y,z,...args)=>box(x,y+.52,z,...args))
+box(0,.55,0,3,.06,2,0x84593a)
+const steps=[]
+entrySteps(1,(v,u)=>ground(u,1+v)-.58,.62,(x,y,v,w,h,d,c)=>{
+ steps.push({end:v+d/2,top:y+h/2+.58})
+ box(x,y+.58,1+v,w,h,d,c)
+},14)
+const {catModel}=residents(T,mergeGeometries)
+catModel(scene,[],{pose:'stand',coat:'ginger',x:0,z:0,y:.58,size:1})
+const w=body.door.w2,h=body.door.h2
+for(const s of [-1,1])box(s*(w+.05)/2,.58+h/2,-.45,.05,h,.05,0x573831)
+box(0,.605+h,-.45,w+.1,.05,.05,0x573831)
+let sky=1,site=1,pending=false
+function draw(){
+ if(pending)return
+ pending=true
+ requestAnimationFrame(()=>{pending=false;renderer.render(scene,camera,sky)})
+}
+function light(i){
+ sky=i%4;sun.position.set(5-3*sky,sky===1?8:3,4)
+ scene.background=new T.Color([0xcbbec3,0xc6e1eb,0xdeb792,0x1c2844][sky])
+ air.intensity=sky===3?.32:1.25;sun.intensity=sky===3?.35:2.1;draw()
+}
+const flight=createFlight(camera,orbit,(x,z)=>Math.max(ground(x,z),Math.abs(x)<=1.5&&Math.abs(z)<=1?.58:Math.abs(x)<.31&&z>1?(steps.find(s=>s.end>=z-1)?.top??-Infinity):-Infinity))
+bindFlight(flight,draw,draw)
+function go(n){site=n;camera.position.set(...(n===1?[1,1,2.2]:[3,6,5]));orbit.target.set(0,.72,0);orbit.update();draw()}
+const el=id=>document.getElementById(id)
+el('clock').onclick=()=>light(sky+1)
+el('clear').onclick=()=>document.body.classList.toggle('clean')
+el('reset').onclick=()=>go(site)
+el('map').onclick=()=>go(2)
+el('book').onclick=()=>go(1)
+canvas.onclick=()=>document.body.classList.remove('clean')
+window.addEventListener('keydown',e=>{if(e.code==='KeyH')el('clear').click()})
+orbit.addEventListener('change',draw)
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);draw()}
+window.addEventListener('resize',resize)
+travel({town,map:'map',book:'book',header:'#clock',soft:renderer.soft,read:()=>({camera,orbit,site,sky}),refresh:draw,sun:light,groundWalk:on=>flight.walk(on),restore:go})
+resize();light(1);go(1)

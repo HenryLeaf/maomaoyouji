@@ -1,3 +1,4 @@
+import {travel as southTravel} from '../共同营造/旅途.js'
 import {softwareRenderer} from './software.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
@@ -12,7 +13,7 @@ import {life,animals} from './life.js'
 import {spring,still,action} from './passing.js'
 import {touchCat} from './cats.js'
 import {lighting,reflect,develop} from './atmosphere.js'
-import {listen,sweep,resetEaves} from './eaves.js'
+import {listen,sweep,resetEaves,quietEaves} from './eaves.js'
 import {views} from './guide.js'
 import {courtyards,lightLane,reflectPool} from './courts.js'
 import {path,ground,H,passage,length,through,shortWalk} from './atlas.js'
@@ -27,6 +28,7 @@ renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 renderer.shadowMap.autoUpdate=false
 const lens=new T.PerspectiveCamera(48,1,.04,4200),plan=new T.OrthographicCamera(-50,50,50,-50,.1,4200)
+let wasPlaying=false,followGround=false
 let camera=lens,orbit,place=0,leaf=1,time=0,busy=0,markers=true,track=false,clean=false,moving=false
 const pins=[]
 let visiting=null,spot=1,returnMap=null
@@ -82,7 +84,7 @@ function travel(now){
  if(!held.size)return
  const forward=Number(held.has('KeyW'))-Number(held.has('KeyS'))
  const right=Number(held.has('KeyD'))-Number(held.has('KeyA'))
- move(lens,orbit,forward,right,Math.max((now-then)/1000,1/120),fast)
+ move(lens,orbit,forward,right,Math.max((now-then)/1000,1/120),fast,followGround)
  then=now
  running=requestAnimationFrame(travel)
 }
@@ -409,3 +411,6 @@ function enter(){
 }
 window.addEventListener('hashchange',enter)
 resize();enter()
+
+southTravel({quiet:quietEaves,town:'迟城',header:'header,#corner',map:'top',book:'menu',soft:!gl,groundWalk:on=>{followGround=on},sun:i=>$('time').children[[3,0,1,2][i%4]].click(),pause:on=>{if(on){wasPlaying=playing;if(playing)pause()}else if(wasPlaying&&track&&!playing)document.getElementById("play").click()},restore:n=>go(n-1),
+ read:()=>({camera,orbit,site:place+1,sky:{time,leaf}}),refresh:request})

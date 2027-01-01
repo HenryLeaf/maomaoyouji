@@ -1,7 +1,8 @@
+import {common} from '../共同营造/尺度.mjs'
 import {build} from 'esbuild'
 import {readFileSync as read,writeFileSync as write} from 'node:fs'
 import {places} from './places.js'
-const js=await build({entryPoints:['city.js'],bundle:true,minify:true,write:false})
+const js=await build({...common,entryPoints:['city.js'],bundle:true,minify:true,write:false})
 const html=read('index.html','utf8').replace(/\/\*CITY\*\/[^<]*/,()=>js.outputFiles[0].text.replace(/[ \t]+$/gm,""))
 write('衔蝉城.html',html+'\n<!--\n'+read('node_modules/three/LICENSE','utf8')+'\n-->\n')
 const refs={'世界书':'01_世界/《猫猫游记》世界书.md','顺水六州':'01_世界/风物志·顺水六州.md','岁时记':'01_世界/风物志·南国岁时记.md','饮馔':'01_世界/风物志·香盏肆与南国饮馔.md','再高一点':'02_作品/风物志/衔蝉城/再高一点/剧情卡.md','晒席':'02_作品/风物志/片段卡/段-005_衔蝉城_晒席.md'}

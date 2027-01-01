@@ -1,3 +1,4 @@
+import {footings} from '../共同营造/坡基.js'
 // 州府远景和街坊近景共用同一批房址。城区外形由地块决定。
 import * as T from 'three'
 import {PI,sin,cos,ground,shore,size} from './atlas.js'
@@ -38,7 +39,10 @@ function home({x,y,z,w,d,n,angle,row,side:alley},rural=false){
  const tile=pick([0x353c41,0x42464b,0x2c313b,0x394047])
  const timber=[0x60422c,0x634638,0x502d20][kind%3]
  local(x,y+.063,z,angle,()=>{
-  put(rural?'hamlet':'hut',0,-.29,0,w,.58,d,0x867763)
+  const c=cos(angle),s=sin(angle)
+  let cap=true
+  footings(w,d,1,(u,v)=>ground(x+c*u+s*v,z-s*u+c*v)-y-.063,
+   (...args)=>{if(cap)put(rural?'hamlet':'hut',...args);else box(...args);cap=false},0x867763)
   shell(w,d,h,1.212,color)
   put('gable',0,h,0,w,rise,d,color)
   put('ridge',0,h-.018,0,w+.75,rise,d+.98,tile)

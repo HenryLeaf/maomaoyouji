@@ -1,3 +1,7 @@
+import {body as measures} from '../../../../../共同营造/世界.js'
+import {footings} from '../../../../../共同营造/坡基.js'
+import {travel as southTravel} from '../../../../../共同营造/旅途.js'
+import {rendererFor} from '../../../../../共同营造/兼容.js'
 import {viewMotion} from './movement.js'
 import {valleyLight,wetStone} from './light.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -14,7 +18,7 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import world from './data.json'
 const scene=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,1,30000)
 const pov=new T.PerspectiveCamera(58,1,.075,9500);let camera=ortho
-const renderer=new T.WebGLRenderer({antialias:true,alpha:true})
+const renderer=rendererFor(T,{antialias:true,alpha:true})
 const canvas=renderer.domElement
 document.body.append(canvas)
 renderer.shadowMap.type=T.PCFSoftShadowMap
@@ -60,7 +64,7 @@ for(let i=0;i<pos.count;i++){
 pos.setXYZ(102*600+300,0,2500,-3280)
 const texMap=new T.TextureLoader().load('data:image/jpeg;base64,'+tex,()=>redraw())
 texMap.colorSpace=T.SRGBColorSpace;texMap.anisotropy=8
-const plains=new T.MeshBasicMaterial({map:texMap,side:T.DoubleSide})
+const plains=new T.MeshBasicMaterial({color:renderer.soft?0x929368:0xffffff,map:texMap,side:T.DoubleSide})
 const crags=new T.MeshLambertMaterial({color:0x414957,flatShading:true,side:T.DoubleSide})
 const local=new T.MeshLambertMaterial({color:0x797466,flatShading:true,side:T.DoubleSide})
 const patches=[]
@@ -240,7 +244,8 @@ for(let [x,y,w,d,n,e,r,k] of world.homes){
  function part(u,v,z,W,H,D,c,rx=0,type='body',tilt=0){
  box(x+u*cos(az)+v*sin(az),y+u*sin(az)-v*cos(az),z+h,W,H,D,c,rx,az,type,tilt)
  }
- part(0,0,-.87,w+.19,2.02,d+.19,0x605c55,0,'stone')
+ footings(w+.19,d+.19,1,(u,v)=>height(x+u*cos(az)+v*sin(az),y+u*sin(az)-v*cos(az))-h,
+  (u,t,v,W,H,D,c)=>part(u,v,t,W,H,D,c,0,'stone'),0x605c55)
  part(0,0,e/2,w,e,d,[0xc0ac91,0xb1a58e,0x918779,0xd1c3aa][floor(rand()*4)])
  for(let s of [-1,1]){
  let reach=d/2+.66
@@ -259,8 +264,9 @@ for(let [x,y,w,d,n,e,r,k] of world.homes){
  part(0,0,top-.1,w+.28,.19,d+.32,wood)
  for(let u of [-1,0,1]){
  let door=!j&&!u
+ const dh=measures.door.h2,dw=measures.door.w2
  part(u*w*.315,d/2+.053,base+.76,w*.265,1.31,.13,wood)
- part(u*w*.315,d/2+.13,base+(door?.54:.8),door?.85:w*.215,door?1.04:.88,.046,door?0x251d1b:rand()<.29?0xce9b64:0x514843)
+ part(u*w*.315,d/2+.13,base+(door?dh/2+.02:.8),door?dw:w*.215,door?dh:.88,.046,door?0x251d1b:rand()<.29?0xce9b64:0x514843)
  if(close&&!door)for(let a=-2;a<=2;a++)part(u*w*.315+a*w*.036,d/2+.16,base+.79,.04,.93,.05,wood)
  }
  if(j&&(close||special)){
@@ -966,13 +972,14 @@ $('clear').onclick=()=>clean(true)
 document.addEventListener('pointerdown',e=>{
  if(!e.target.closest('#maps,nav'))menu(false)
 })
+let followGround=false,wasRunning=false
 const movement=viewMotion(controls,runner,()=>{
  if(camera===pov){
   mark(pov.position.x,-pov.position.z)
   if(renderer.shadowMap.enabled&&light.target.position.distanceTo(pov.position)>2)shadows()
  }
  redraw()
-})
+},(x,z)=>followGround?height(x,-z):undefined)
 window.addEventListener('blur',movement.clear)
 document.addEventListener('visibilitychange',movement.clear)
 document.addEventListener('keyup',e=>movement.up(e,performance.now()))
@@ -1129,7 +1136,8 @@ function redraw(){
   const y=-camera.position.z
   if(renderer.shadowMap.enabled && runner.state.active && abs(shadowY-y)>6)shadows()
   cullTown()
-  if(frame)paint(scene,camera,dark,frameId,frame.mountain)
+  if(renderer.soft)renderer.render(scene,camera,dark?3:1)
+  else if(frame)paint(scene,camera,dark,frameId,frame.mountain)
   else renderer.render(scene,camera)
   $('loading').hidden=true
   if(current<6)drawLabels()
@@ -1340,3 +1348,6 @@ pin.onclick=()=>{
 trail.onclick=()=>{overlay.visible=trail.classList.toggle('on');redraw()}
 reset.onclick=()=>goto(current,returnTrip,true)
 goto(/^#([1-8])$/.test(location.hash)?frameStart+Number(location.hash.slice(1))-1:3)
+
+southTravel({town:'山下镇',header:'header,section[aria-label="地图工具"]',map:'maps',book:'series',soft:renderer.soft,groundWalk:on=>{followGround=on},sun:()=>document.getElementById("time").click(),pause:on=>{if(on)wasRunning=runner.state.playing;if(wasRunning&&runner.state.active&&runner.state.playing===on)runner.toggle()},restore:n=>goto(n-1),
+ read:()=>({camera,orbit:controls,site:current+1,sky:{dark}}),refresh:redraw})

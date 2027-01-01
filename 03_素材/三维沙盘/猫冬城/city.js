@@ -1,3 +1,8 @@
+import {travel as southTravel} from '../共同营造/旅途.js'
+import {footings} from '../共同营造/坡基.js'
+import {catFrame,metrics} from '../共同营造/世界.js'
+const [catX,catY,catZ]=catFrame('猫冬城',.448,.90,.55)
+import {rendererFor} from '../共同营造/兼容.js'
 import {mistGLSL} from './cloud.js'
 import {streetPlan} from './map.js'
 import {coat,surface} from './finishes.js'
@@ -14,7 +19,7 @@ function rnd(){seed=seed*16807%2147483647;return seed/2147483647}
 const range=(a,b)=>a+(b-a)*rnd(),pick=a=>a[Math.floor(a.length*rnd())]
 const smooth=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(52,1,.034,4600)
-const renderer=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true})
+const renderer=rendererFor(T,{antialias:false,preserveDrawingBuffer:true})
 document.body.prepend(renderer.domElement)
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
@@ -189,7 +194,7 @@ const banded=material.clone();banded.vertexColors=true
 
 function cat(x,y,z,angle,fur=0xe49a53,pose='sit',scale=1){
  local(x,y,z,angle,()=>{
- if(scale!==1)frame.scale(new V(scale,scale,scale))
+ frame.scale(new V(scale*catX,scale*catY,scale*catZ))
  const white=0xffeddb
  const furball=(...p)=>put('coat',...p)
  const nap=pose==='sleep',tall=pose==='sit'
@@ -556,7 +561,8 @@ function cottage(x,z,yaw,w,d,n=1){
   const y=n*2.43,r=d*(.331+.066*sin(x+z*.36))
   const c=pick([0x794533,0x9c5d40,0x684134,0x956447,0x956344,0x754330])
   const low=min(-.33,...[-1,1].flatMap(a=>[-1,1].map(b=>ground(x+a*w*.61,z+b*d*.68)-h-.25)))
-  box(0,(low+.38)/2,0,w+.19,.38-low,d+.14,stone)
+  footings(w+.19,d+.14,metrics.猫冬城,(u,v)=>ground(x+u*cos(yaw)+v*sin(yaw),z-u*sin(yaw)+v*cos(yaw))-h-.38,
+   (u,t,v,...args)=>box(u,t+.38,v,...args),stone)
   box(0,(y+.32)/2,0,w,y-.32,d,c)
   for(let j=0;j<7;j++)box(0,y+r*(j+.5)/7,0,w,r/7+.013,d*(1-j/7),c)
   roof(w+1.24,d+1.66,y+.1,r+.43,.29+.081*cos(x*8),close)
@@ -1131,6 +1137,11 @@ function expose(){
  }
  const moving=dragging||movement.active(),ratio=pixelRatio(moving)
  if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio)
+ if(renderer.soft){
+  renderer.render(scene,cam,[1,2,3,2][mode])
+  document.getElementById('loading')?.remove()
+  return
+ }
  if(moving){
   reflection.u.wet.value=0
   renderer.render(scene,cam)
@@ -1389,3 +1400,7 @@ renderer.domElement.onpointerup=e=>{
 }
 window.addEventListener('resize',resize)
 resize();showMap(true)
+
+southTravel({town:'猫冬城',header:'header,nav,#extra',map:'openPlan',book:'menu',soft:renderer.soft,sun:i=>$('light').children[[0,1,3,2][i%4]].click(),
+ groundWalk:on=>flight.walk(on),restore:n=>{if(n.startsWith(overview?'州城':'旧城'))look(Number(n.slice(2))-1)},
+ read:()=>({camera:cam,orbit,site:(overview?'州城':'旧城')+(index+1),sky:{mode,seasonIndex}}),refresh:light})

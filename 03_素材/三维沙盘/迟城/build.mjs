@@ -1,8 +1,9 @@
+import {common} from '../共同营造/尺度.mjs'
 import {build} from 'esbuild'
 import {readFileSync as read,writeFileSync as write} from 'node:fs'
 import {views} from './guide.js'
 import {times,seasons} from './atlas.js'
-const js=await build({entryPoints:['city.js'],bundle:true,minify:true,write:false,legalComments:'none'})
+const js=await build({...common,entryPoints:['city.js'],bundle:true,minify:true,write:false,legalComments:'none'})
 const html=read('index.html','utf8').replace('/*CITY*/',()=>js.outputFiles[0].text.replace(/[ \t]+$/gm,""))
 write('迟城.html',html+'\n<!--\n'+read('node_modules/three/LICENSE','utf8')+'\n-->\n')
 const rows=views.map(([title,area,body,eye,aim,fov,pin,time=0,season],i)=>{

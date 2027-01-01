@@ -1,3 +1,5 @@
+import {metrics,body} from '../共同营造/世界.js'
+import {footings,entrySteps} from '../共同营造/坡基.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -18,7 +20,7 @@ function silhouette(n,style,wall,rise,base){
  for(const s of [-1,1]){
   const front=(x,y,z)=>[s*x,y,s*z],side=(x,y,z)=>[s*z,y,-s*x]
   for(const [f,w,l] of [[front,a,d],[side,d,a]]){
-   face(wall,0,f(-w,-3.97,l),f(w,-3.97,l),f(w,h,l),f(-w,h,l))
+   face(wall,0,f(-w,0,l),f(w,0,l),f(w,h,l),f(-w,h,l))
    for(const x of [-1.14,1.14])
     face(0xffd99e,2,f(x-.53,h-1.54,l+.08),f(x+.53,h-1.54,l+.08),f(x+.53,h-.72,l+.08),f(x-.53,h-.72,l+.08))
   }
@@ -63,7 +65,7 @@ function shell(n,style,close){
   add(new T.BoxGeometry(w,h,d).rotateX(a).rotateZ(b).translate(x,y,z),c,tag)
  }
  const b=porch?.88:0
- box(0,-2.04,0,6.07,4.08,4.58,brick)
+ // Each parcel now supplies its own foundations.
  box(0,height*.5,-b*.5,5.94,height,4.44-b,wall)
  const gable=new T.Shape()
  gable.moveTo(-2.24,0);gable.lineTo(2.24,0);gable.lineTo(0,rise*.8);gable.closePath()
@@ -99,10 +101,7 @@ function shell(n,style,close){
    }
    for(const t of [-1,1]){
     if(!j&&s===1&&t<0){
-     box(-1.36,y+.86,z+.025,1.28,1.72,.114,timber)
-     box(-1.36,y+.845,z+.095,1.123,1.62,.072,oak)
-     box(-1.36,y+.48,z+.14,.41,.96,.036,0x362631)
-     box(-1.36,y+.475,z+.165,.37,.93,.035,0x67403a)
+     // The entrance is placed per lot, independent of shell stretching.
      continue
     }
     const a=t*1.365,w=style===1?.88:1.61
@@ -153,19 +152,20 @@ export function terraces({scene,daylight,thaw,world,local,ground,box,detail},blo
   const sy=.946+h.tone*.133
   h.wall=2.31*h.levels*sy
   h.rise=(style===3?2.92:style===1?2.57:2.18)*sy
+  local(h.x,h.floor,h.z,h.a,()=>footings(h.w*6.07/7,h.d*4.58/5.6,metrics.猫冬城,
+   (u,v)=>ground(h.x+u*h.c+v*h.s,h.z-u*h.s+v*h.c)-h.floor,box))
   // Threshold and the last submerged riser share the actual slope.
   const dx=-1.36*h.w/7,dz=h.d*.405
   const x=h.x+dx*h.c+dz*h.s,z=h.z-dx*h.s+dz*h.c
   local(x,h.floor,z,h.a,()=>detail(()=>{
    const land=(v,u=0)=>ground(x+v*h.s+u*h.c,z+v*h.c-u*h.s)-h.floor
-   let n=1
-   while(n<10&&land(.294*n)<-.108*n)n++
-   const drop=Math.max(.02,-land(.294*n)/n)
-   for(let j=0;j<n;j++){
-    const v=.143+j*.294,y=-drop*j
-    const foot=Math.min(y-.23,land(v,-.61),land(v,.61))-.24
-    box(0,(y+foot)*.5,v,1.22,y-foot,.294,j%2?0x806f65:0x907d71)
-   }
+   const w=body.door.w2/metrics.猫冬城,hDoor=body.door.h2/metrics.猫冬城
+   const offset=((style===2?1.34:2.22)/5.6-.405)*h.d
+   box(0,hDoor/2,offset+.024,w+.16,hDoor+.16,.114,timber)
+   box(0,hDoor/2,offset+.094,w,hDoor,.072,oak)
+   box(0,.3,offset+.144,.26,.60,.036,0x362631)
+   box(0,.29,offset+.17,.24,.58,.035,0x67403a)
+   entrySteps(metrics.猫冬城,land,1.22,box)
   }))
   const m=new T.Matrix4().makeRotationY(h.a).scale(new T.Vector3(h.w/7,sy,h.d/5.6)).setPosition(h.x,h.floor,h.z)
   if(h.lit<.061){

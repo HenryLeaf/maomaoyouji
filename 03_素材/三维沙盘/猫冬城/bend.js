@@ -1,3 +1,4 @@
+import {body as spec,metrics} from '../共同营造/世界.js'
 import {waterField} from './waters.js'
 import {benches,opposite,outside} from './shores.js'
 import {layout} from './wards.js'
@@ -559,13 +560,14 @@ export function buildBend(kit){
   ...roofWalk(neighbourhood,station,angle),riverMist(neighbourhood,spine)]
  function skiff(x,y,z,a,red=false,familiar=false){
   local(x,y,z,a,()=>{
-   put('hull',0,0,0,1,1,1,0xffffff)
+   const extra=spec.ferry.depth/metrics.猫冬城-.729
+   put('hull',0,-extra,0,1,1+extra/.729,1,0xffffff)
    for(const s of [-1,1]){
     box(0,.652,3.367*s,.14,.96,.164,bark)
     for(let j=0;j<16;j++){
      const rail=i=>{
       const t=i/8-1
-      return [s*(.94-.84*t*t),.693+.39*t*t,3.42*t]
+      return [s*(.94+(spec.ferry.width/(2*metrics.猫冬城)-.996)*(1-t*t)-.84*t*t),.693+.39*t*t,3.42*t]
      }
      beam(rail(j),rail(j+1),.091,oak)
     }
@@ -648,13 +650,14 @@ export function buildBend(kit){
  only('thaw',()=>cat(-126.8,3.916,-56.19,-2.89,0xb5683e,'sit',.88))
  only('snow',()=>put('bank',-126.79,3.171,-56.18,1.644,.926,1.341,snow,.22))
  const stops=[0,1,2].map(i=>passage(t=>sample(boatpath,t),i))
- only('sail',()=>skiff(0,-.125,0,0,true))
+ const afloatY=(spec.ferry.depth-spec.ferry.draft)/metrics.猫冬城-.729
+ only('sail',()=>skiff(0,afloatY,0,0,true))
  // Off the end of the western slip, after the ice has passed. The boat
  // lies parallel to the river. The shore kitten cannot reach its friend.
  const prow=1.326
  only('thaw',()=>{
-  skiff(-126.9,-.125,91.64,prow,false,true)
-  local(-126.9,-.125,91.64,prow,()=>{
+  skiff(-126.9,afloatY,91.64,prow,false,true)
+  local(-126.9,afloatY,91.64,prow,()=>{
    cat(.619,.602,.004,1.539,0x493830,'loaf',.69)
   })
   cat(-125.62,.624,87.07,-.278,0xe2b569,'sit',.76)
@@ -666,7 +669,7 @@ export function buildBend(kit){
  })
  for(const t of [912,1840]){
   const [x,z]=sample(boatpath,t),[u,v]=sample(boatpath,t+1)
-  only('thaw',()=>skiff(x,-.125,z,Math.atan2(u-x,v-z)))
+  only('thaw',()=>skiff(x,afloatY,z,Math.atan2(u-x,v-z)))
  }
  // Discontinuous shelves of rock, snow lips and reed beds along the
  // actual waterline. Never root a tree or a reed in the navigation channel.

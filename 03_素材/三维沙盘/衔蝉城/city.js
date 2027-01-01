@@ -1,3 +1,6 @@
+import {metrics} from '../共同营造/世界.js'
+import {footings} from '../共同营造/坡基.js'
+import {travel as southTravel} from '../共同营造/旅途.js'
 import {teaWindow} from './repair.js'
 import {foley} from './foley.js'
 import {homeward} from './homeward.js'
@@ -1117,11 +1120,18 @@ for(const s of [-1,1]){
 shapes.hip=geo(hips)
 const lotColours=[0xe7d1aa,0xc58b60,0x914e36,0xdaba88,0xe6cd95]
 const tileColours=[0x223944,0x425b63,0x47505a,0x30455b,0x28423f]
+function slopeBase(x,y,z,w,d,a){
+ const c=cos(a),s=sin(a),north=y+(straight?0:bend(x,y))
+ const point=(u,v)=>{
+  const east=x+c*u+s*v
+  return [east,north+s*u-c*v-(straight?0:bend(east,y))]
+ }
+ footings(w,d,metrics.衔蝉城,(u,v)=>hillside(...point(u,v))-z,
+  (u,t,v,W,H,D,color)=>box(...point(u,v),z+t,W,H,D,color,a),0x696660)
+}
 function block(x,y,z,w,d,h,a){
  district.outbuildings(x,y,z,w,d,h,a,'outer')
- // Extend plinths into the rolling ground on the uphill streets.
- const foundation=2.7+abs(hillside(x,y+d/2)-hillside(x,y-d/2))+abs(hillside(x+w/2,y)-hillside(x-w/2,y))
- box(x,y,z-foundation/2,w+.25,foundation+.05,d+.25,0x696660,a)
+ slopeBase(x,y,z,w+.25,d+.25,a)
  put('home',x,y,z+h/2,w,h,d,lotColours[Math.floor(rand()*5)],a)
  box(x,y,z+h-.23,w+.33,.46,d+.31,0x5b382a,a)
  if(h>6&&sin(x+.9*y)>.02){
@@ -1161,7 +1171,7 @@ for(let j=0;j<58;j++)for(let i=-41;i<=41;i++){
  // The river lots are narrow. Beyond the northern wall whole yards share
  // a roofline, broken by a cross gable or a lower room facing the lane.
  if(near&&rand()<.08&&steep(x,y,8)<3.5){
-  box(x,y,z-2.7,14,6.1,11,0x776458)
+  slopeBase(x,y,z+.35,10.25,7.25,0)
   house(x,y,z+.35,10,7,rand()<.75?3:5,true)
  }else{
   const n=(near?2:1)+Math.floor(rand()*(r<.78?4:3))
@@ -3115,7 +3125,9 @@ function activities(i){
  for(const b of document.querySelectorAll('[data-view]'))
   b.classList.toggle('on',onPath?+b.dataset.view===37:+b.dataset.view===i||i===52&&+b.dataset.view===10||i===51&&+b.dataset.view===46)
 }
+let worldStill=false
 function animate(now){
+ if(worldStill){const elapsed=min(.12,(now-previous)/1000);previous=now;return current===freeView&&advanceFree(elapsed)}
  const dt=previous?min(stroll.running?.45:.22,(now-previous)/1000):0
  previous=now
  const mending=repair.advance(max(0,dt),reducedMotion.matches)
@@ -3154,7 +3166,7 @@ function draw(change=true){
   const again=animate(now)
   dirty||=travelling||current===freeView&&again
   clearTimeout(breath)
-  const idleOK=!software&&current!==8&&!isFlag()&&!stroll.active&&current!==44&&current!==54&&!document.hidden
+  const idleOK=!worldStill&&!software&&current!==8&&!isFlag()&&!stroll.active&&current!==44&&current!==54&&!document.hidden
   const alive=idleOK&&daily.watch(cam.position,now/1000,hour,reducedMotion.matches,marketArrival)
   if(!reducedMotion.matches)ripples.value=now/1000
   const rest=alive&&!again&&!walkingKeys&&!airborne&&!dragging&&cam.position.z<90
@@ -3458,3 +3470,6 @@ window.onkeydown=e=>{
  }
 }
 resize()
+
+southTravel({town:'衔蝉城',header:'header,#modes,#hours',map:'top',book:'menu',foot:'foot',act:'action',sound:'listen',soft:!!software,sun:i=>hours[i%4].click(),pause:on=>{if(on)clock(false);worldStill=on;draw()},restore:n=>{if(n>0&&n<=55)look(n-1)},
+ read:()=>({camera:cam,orbit:control,site:current+1,sky:{hour}}),refresh:()=>draw()})

@@ -1,9 +1,10 @@
+import {common} from '../共同营造/尺度.mjs'
 import {lights,seasons} from './river.js'
 import {build} from 'esbuild'
 import {readFileSync as read,writeFileSync as write} from 'node:fs'
 import {views,riverViews} from './views.js'
 import {sites} from './atlas.js'
-const js=await build({entryPoints:['city.js'],bundle:true,minify:true,write:false})
+const js=await build({...common,entryPoints:['city.js'],bundle:true,minify:true,write:false})
 const html=read('index.html','utf8').replace('/*CITY*/',()=>js.outputFiles[0].text.replace(/[ \t]+$/gm,""))
 function section(label,list){
  const rows=list.map(([title,area,body,eye,aim,fov,after,time,season],i)=>{

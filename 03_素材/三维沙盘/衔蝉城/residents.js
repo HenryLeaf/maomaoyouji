@@ -1,3 +1,4 @@
+import {body as catMeasures} from '../共同营造/世界.js'
 // Local coordinates in the cat's frame. +z is the nose, y=0 is the floor.
 // A fixed body, a turning head and a pair of eyes that can close together.
 import * as T from 'three'
@@ -92,6 +93,7 @@ export function resident(scene,position,{coat,cloth,pose='sit',size=1,yaw=0,turn
  if(stout)root.scale.x*=1.15
  if(kitten)root.scale.y*=.92
  if(elder)root.scale.set(size*1.13,size*.91,size*1.04)
+ root.scale.x*=catMeasures.head/(.386*(catMeasures.shoulder/.549))
  const sitting=pose==='sit',sleep=['curl','nap','belly'].includes(pose)
  const belly=pose==='belly',up=pose==='stand',low=pose==='watch',curl=pose==='curl'
  const white=['marmalade','calico','tux','snow'].includes(coat),patch=coat==='calico'

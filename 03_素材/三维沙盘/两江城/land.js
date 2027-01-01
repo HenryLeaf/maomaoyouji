@@ -1,3 +1,4 @@
+import {footings} from '../共同营造/坡基.js'
 import {quayWalk,tread,incline} from './fittings.js'
 import {platform} from './walking.js'
 import {customers} from './streetStay.js'
@@ -62,10 +63,12 @@ function home(site,i){
   const wall=i===1?pick([0xeac890,0xc57645,0xd49557,0xffdda1,0xb86039]):pick(walls)
   const roof=i===1?pick([0x286264,0x377274,0x794431,0xae5130,0x593633]):i===0?pick([0x2c4657,0x3e596d,0x394a58,0x4b6274,0x5e5552]):pick(roofs)
   const height=1.6*n+(shop&&n>1?.3:0),rise=n===1?1.1:shop?1.2:1.3
-  const foundation=i===0?6.4:1.65
+  const c=cos(angle),s=sin(angle)
   local(x,y+.26,z,angle,()=>{
     const through=i===0&&site.j===-51,inn=i===4&&openHouse(site)
-    box(0,-foundation/2-(through?.26:0),0,w,foundation,5,0x8e7a60)
+    const shift=through?.26:0
+    footings(w,5,1,(u,v)=>ground(i,x+c*u+s*v,z-s*u+c*v)-y-.26+shift,
+      (u,h,v,...rest)=>box(u,h-shift,v,...rest),0x8e7a60)
     for(let level=0;level<n;level++){
       if((through||inn)&&level===n-1)continue
       part('wall',0,height-(level+.5)*1.6,0,w,1.6,5,wall)

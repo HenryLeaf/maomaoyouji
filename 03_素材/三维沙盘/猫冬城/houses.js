@@ -1,3 +1,6 @@
+import {footings,entrySteps} from '../共同营造/坡基.js'
+import {body,metrics} from '../共同营造/世界.js'
+const entry=body.door,unit=metrics.猫冬城
 import {lot,inside,intersects} from './lots.js'
 const {sin,cos,PI,min,max,hypot,abs}=Math
 const timber=0x553329,oak=0x93583a,sill=0xab7349,black=0x38262a,snow=0xf1f6ff
@@ -33,7 +36,7 @@ export function settle(k,plan){
   local(x,floor,z,a,()=>{
    // A continuous stone footing reaches the downhill corner. Only the lower
    // storey is set back under the south loggia.
-   box(0,(under-floor)/2,0,w+.11,floor-under,d+.11,pick(steps))
+   footings(w+.11,d+.11,unit,(u,v)=>surface(u,v)-floor,box,pick(steps))
    box(0,storey/2,-setback/2,w,storey,depth,tone)
    if(n>1)box(0,(wall+storey)/2,0,w,wall-storey,d,panel)
    if(!config.flat)put('gable',0,wall,0,w,rise,d,profile?tone:panel)
@@ -111,20 +114,17 @@ export function settle(k,plan){
     }
    }
    // Mortised corner posts, a new board on an old front, and a low threshold.
-   const doorHeight=profile?1.14:1.31
-   box(door,doorHeight/2,front+.045,1.18,doorHeight,.16,black)
-   box(door,doorHeight/2-.048,front+.14,.94,doorHeight-.1,.067,oak)
-   const doorstep=surface(door,d/2+.5)
-   const drop=max(.12,floor-doorstep+(porch?.1:0)),num=Math.ceil(drop/.21)
-   for(let i=0;i<num;i++){
-    const h=drop*(1-i/num)
-    const top=h-drop+(porch?.1:0)-.012
-    const reach=d/2+.2+i*Math.min(.28,1.87/num)
-    const foot=Math.min(-drop-.55,surface(door,reach)-floor-.69)
-    box(door,(top+foot)/2,reach,1.52,top-foot,.42,pick(steps))
-   }
+   const doorHeight=(profile?entry.h1:entry.h2)/unit+.1,doorWidth=(profile?entry.w1:entry.w2)/unit
+   box(door,doorHeight/2,front+.045,doorWidth+.24,doorHeight,.16,black)
+   box(door,doorHeight/2-.048,front+.14,doorWidth,doorHeight-.1,.067,oak)
+   const stepTop=porch?.088:-.012
+   // Preserve the existing seeded households when the number of risers changes.
+   const oldCourses=Math.ceil(max(.12,floor-surface(door,d/2+.5)+(porch?.1:0))/.21)
+   for(let i=0;i<oldCourses;i++)r()
+   entrySteps(unit,(v,u)=>surface(door+u,d/2+v)-floor-stepTop,1.52,
+    (u,y,v,...args)=>box(door+u,y+stepTop,d/2+v,...args))
    // Break up a high downhill stone face with courses that return round the corner.
-   if(floor-under>1.64)detail(()=>{
+   if(floor-under>1.64&&(floor-under)*unit<.95)detail(()=>{
     for(const angle of [0,PI/2,PI,PI*1.5]){
      local(0,0,0,angle,()=>{
       const turned=angle%PI!==0

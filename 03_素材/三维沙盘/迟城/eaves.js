@@ -76,9 +76,16 @@ export function buildEaves(p,actors){
  }
 }
 // 音量留得很低。只在主动点「听」时，用短噪声擦过几道瓦缝。
-let context,noise
+let context,noise,hushed=false
+export function quietEaves(on){
+ hushed=on
+ if(on&&context){
+  noise?.stop()
+  context.suspend().catch(()=>{})
+ }
+}
 function rustle(){
- if(!window.AudioContext)return
+ if(hushed||!window.AudioContext)return
  try{
   context??=new AudioContext()
   if(context.state==='suspended')context.resume().catch(()=>{})

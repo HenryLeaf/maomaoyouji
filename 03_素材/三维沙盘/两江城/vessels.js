@@ -1,10 +1,11 @@
+import {body as measures} from '../共同营造/世界.js'
 // 《南国底层器物设定》§1、§2、§9。沙盘和表格一律用米。
 // 舱深自龙骨底量起，舷顶与内甲板之间留一道低挡沿。
-export const standardCat={shoulder:.26,length:.39,seated:.315}
+export const standardCat={shoulder:measures.shoulder,length:measures.length,seated:.315}
 export const gangway={length:1.8,width:.45,thickness:.04,tread:.09}
 export const vessels={
-  skiff:{length:2,width:.62,depth:.28,draft:.08},
-  ferry:{length:3.6,width:1.15,depth:.45,draft:.18},
+  skiff:measures.skiff,
+  ferry:measures.ferry,
   passenger:{length:6.4,width:1.8,depth:.65,draft:.25,cabin:.85,door:.6,headroom:.55},
   cargo:{length:8,width:2.1,depth:.75,draft:.35,mast:6}
 }

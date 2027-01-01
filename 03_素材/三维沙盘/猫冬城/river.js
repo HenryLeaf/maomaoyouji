@@ -1,3 +1,4 @@
+import {body,metrics} from '../共同营造/世界.js'
 import * as T from 'three'
 // A single hull travels down the river. Distances are measured along the
 // town drawing in SVG units. The stations represent three different times.
@@ -48,9 +49,9 @@ vec2 iceAt(vec2 p){
 // inside the boat, where the gaps between separate boxes used to show.
 export function hull(){
  const p=[],colors=[],indices=[]
- const m=36
+ const m=36,beam=body.ferry.width/(2*metrics.猫冬城)-.026
  for(let j=0;j<=m;j++){
-  const t=2*j/m-1,z=t*3.42,q=t*t,width=.97-.896*q
+  const t=2*j/m-1,z=t*3.42,q=t*t,width=beam-(beam-.074)*q
   const keel=.25*q,sheer=.66+.39*q
   const starboard=[
    [0,keel],[width*.63,keel],[width*.839,keel+.24],[width*.94,sheer-.25],

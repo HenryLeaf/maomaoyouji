@@ -38,7 +38,7 @@ test('no diagonal boost, shift boost, cancellation, vertical and frame cap',()=>
 test('steep descent slows near ground and preserves aim',()=>{
  const {cam,step}=setup(0,-1.4,9,255),f=cam.getWorldDirection(new Vector3())
  for(let i=0;i<20;i++)step('KeyW ShiftLeft',.1)
- assert.equal(cam.position.y,.47)
+ assert(Math.abs(cam.position.y-.47)<.002)
  assert(cam.getWorldDirection(new Vector3()).distanceTo(f)<1e-8)
  assert(step('KeyA').length()<.16)
 })

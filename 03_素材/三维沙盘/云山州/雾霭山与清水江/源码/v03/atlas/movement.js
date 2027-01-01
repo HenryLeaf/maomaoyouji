@@ -4,7 +4,7 @@ const floor=.12
 
 // OrbitControls must translate both ends of the sight line. On the walking
 // route the camera is independent, and its yaw and pitch come from dragging.
-export function viewMotion(controls,runner,changed){
+export function viewMotion(controls,runner,changed,walkFloor){
  // An orbit around a distant target can otherwise dip below the river,
  // leaving the next keypress to correct the entire height difference.
  controls.addEventListener('change',()=>{
@@ -45,6 +45,8 @@ export function viewMotion(controls,runner,changed){
   }
   delta.clampLength(0,1).multiplyScalar(dt*speed*(fast?4:1))
   if(cam.isPerspectiveCamera)delta.y=Math.max(Math.min(0,floor-cam.position.y),delta.y)
+  const y=walkFloor?.(cam.position.x+delta.x,cam.position.z+delta.z)
+  if(cam.isPerspectiveCamera&&Number.isFinite(y))delta.y=y+.32-cam.position.y
   if(!delta.lengthSq())return
   cam.position.add(delta)
   if(!runner.state.active){
