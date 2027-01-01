@@ -83,3 +83,28 @@ test('kitten turns at the counters, sleepers keep resting and neighbours return 
  assert.equal(young.walking,1)
  assert.equal(day.watch(new Vector3(900,900,900),4,0,false),false)
 })
+
+test('南窗白爪猫随开扇避亮，西雨过后离镜也不重播回望',()=>{
+ const {stall,sleeper,young,old}=street()
+ const sill={root:new Object3D(),head:new Object3D(),lids:new Object3D(),role:'sill'}
+ sill.root.position.set(-22.38,10.039,-26.98)
+ const sash={fraction:0},day=neighbours([stall,sleeper,young,old,sill],paths,sash)
+ const here=new Vector3(-22.27,10.64,-28.47)
+ day.settle(1,false,0)
+ day.watch(here,1,1,true)
+ close(sill.lids.scale.y,1)
+ sash.fraction=1
+ day.watch(here,2,1,true)
+ assert.ok(sill.lids.scale.y<.7)
+ day.settle(1,true,3)
+ day.watch(here,4,1,false)
+ assert.ok(sill.head.rotation.y<0&&sill.head.rotation.x<0)
+ day.settle(1,false,5)
+ day.watch(here,6,1,false)
+ assert.ok(sill.head.rotation.y<0)
+ day.watch(here,31,1,false)
+ assert.ok(sill.head.rotation.y>0&&sill.head.rotation.x>0)
+ day.settle(3,false,32)
+ day.watch(here,33,3,true)
+ close(sill.lids.scale.y,1)
+})

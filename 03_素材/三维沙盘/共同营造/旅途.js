@@ -72,13 +72,15 @@ export function travel({town,read,refresh,map,book,header,sound,foot,soft,act,su
  tool('回到此处',()=>{
   try{last??=JSON.parse(localStorage.getItem(key))}catch{}
   if(!last)return note('还没有记下歇处')
+  if(last.town!==town||last.unit!=='m'||
+     ![last.eye,last.target].every(a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite))||
+     !(Number.isFinite(last.zoom)&&last.zoom>0)||
+     (last.projection==='PerspectiveCamera'&&!(Number.isFinite(last.fov)&&last.fov>0&&last.fov<180)))return note('机位记录无效')
+  release()
+  if(restore&&last.site!==read().site)restore(last.site)
+  // 回到院里可能已经换了相机和控制器。只还原眼位，不倒拨时令。
   const {camera:c,orbit:o,site}=read()
-  if(restore&&last.site!==site){
-   restore(last.site)
-   if(read().camera!==c)return note('已回原景，再点一次回到此处')
-  }
-  if(last.site!==read().site||last.projection!==c.type)return note('请先回到原景 · '+last.site)
-  if(![last.eye,last.target].every(a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite))||!(last.zoom>0))return note('机位记录无效')
+  if(last.site!==site||last.projection!==c.type)return note('请先回到原景 · '+last.site)
   c.position.fromArray(last.eye).divideScalar(metrics[town])
   o.target.fromArray(last.target).divideScalar(metrics[town])
   c.zoom=last.zoom
@@ -90,10 +92,11 @@ export function travel({town,read,refresh,map,book,header,sound,foot,soft,act,su
   a.href=URL.createObjectURL(new Blob([JSON.stringify(shot(),null,2)],{type:'application/json'}))
   a.download=town+'·机位.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
  })
- let audio,wantsWind=false
+ let audio,gate,wantsWind=false
  function syncSound(){
   const hush=paused||document.hidden
   quiet?.(hush)
+  gate?.(wantsWind&&!hush)
   if(audio)return (hush||!wantsWind?audio.suspend():audio.resume()).catch(()=>note('请重新开启声音'))
  }
  async function listen(){
@@ -107,16 +110,17 @@ export function travel({town,read,refresh,map,book,header,sound,foot,soft,act,su
     const wind=audio.createBufferSource(),filter=audio.createBiquadFilter(),volume=audio.createGain()
     wind.buffer=wave;wind.loop=true;filter.type='lowpass';filter.frequency.value=town==='猫冬城'?380:690
     volume.gain.value=.038
-    windProfile?.(filter.frequency,volume.gain,audio)
+    gate=windProfile?.(filter.frequency,volume.gain,audio)
     wind.connect(filter).connect(volume).connect(audio.destination);wind.start()
    }
    wantsWind=!wantsWind
    await syncSound()
-   note(!wantsWind?'风声已关':paused?'继续后听风':'风声已开')
+   const label=windProfile?'声音':'风声'
+   note(!wantsWind?label+'已关':paused?'继续后可听':label+'已开')
   }catch{note('此浏览器未能开启声音')}
  }
  document.addEventListener('visibilitychange',syncSound)
- tool(sound?'听声 · M':'听风 · M',listen)
+ tool(sound||windProfile?'听声 · M':'听风 · M',listen)
  if(foot||groundWalk)tool('步行 · G',walk)
  const help=document.createElement('p')
  help.textContent=(soft?'兼容绘制 · ':'')+'WASD 漫游　Shift 加速　H 净览　Home 复位。歇处按同一景别恢复，保留当前天色。'

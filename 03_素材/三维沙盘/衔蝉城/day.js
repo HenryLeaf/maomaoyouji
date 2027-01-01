@@ -1,7 +1,22 @@
 // Residents travel between actual surfaces. A change of hour also changes
 // which part of the same street is sunny. The cloth stays with its owner.
-export function neighbours(residents,paths){
- const {stall,sleeper,young,old}=Object.fromEntries(residents.filter(c=>c.role).map(c=>[c.role,c]))
+// 南窗席上看窗格投下的亮带。与室内着色器共用斜射方向、开扇行程和西雨衰减。
+// 雨在西边，席子没有淋湿。放晴先眯眼，过一会儿目光才从西边落回前爪。
+function sillPose(cat,hour,opening,wet,sinceClear){
+ const slant=hour===0?-1:hour===2?1:0
+ const {x,z}=cat.root.position
+ const stripe=Math.abs(x+23.06+slant*(z+25.78)*.41)
+ const aperture=Math.min(1,Math.max(0,(1.67*opening-stripe+.15)/.3))
+ const light=hour===3?0:(wet?.35:1)*aperture
+ const lingering=wet?1:1-Math.min(1,Math.max(0,sinceClear-1.5)/5)
+ const west=lingering*opening
+ cat.head.rotation.y=-.48*west+(.31*slant+.16*opening)*(1-west)
+ cat.head.rotation.x=-.19*west+(.11+.28*light)*(1-west)
+ cat.lids.scale.y=1-light*(.38+.38*lingering)
+}
+
+export function neighbours(residents,paths,shutter={fraction:0}){
+ const {stall,sleeper,young,old,sill}=Object.fromEntries(residents.filter(c=>c.role).map(c=>[c.role,c]))
  const treeLevel=paths[2][0][2]
  const positions=[
   [stall,[[-23.43,23,4,.15],[-23.43,23,4,-.37],[-17.84,32,10,1.94],[-18.34,31.77,10,1.91]]],
@@ -9,7 +24,11 @@ export function neighbours(residents,paths){
   [old,[[-36.59,23,4,-1.3],[-36.59,23,4,-1.3],[-34.26,23.52,4,-.2],[-34.26,23.52,4,.49]]]
  ]
  let home=false
- function settle(hour,wet){
+ let raining=false,cleared=-Infinity
+ function settle(hour,wet,seconds=performance.now()/1000){
+  if(raining&&!wet)cleared=seconds
+  raining=!!wet
+  if(sill)sillPose(sill,hour,shutter.fraction,raining,Infinity)
   for(const [cat,stops] of positions){
    const [x,y,h,angle]=stops[hour]
    cat.root.position.set(x,h,-y)
@@ -27,7 +46,7 @@ export function neighbours(residents,paths){
   young.lids.scale.y=1
   young.stride(0,0)
  }
- const still=residents.filter(c=>!c.moving&&c!==young).map((c,i)=>({
+ const still=residents.filter(c=>!c.moving&&c!==young&&c!==sill).map((c,i)=>({
   ...c,i,yaw:c.head.rotation.y,pitch:c.head.rotation.x
  }))
  // A slow blink is an answer to lingering in front of an awake cat.
@@ -46,9 +65,16 @@ export function neighbours(residents,paths){
   c.lids.scale.y=1-.906*Math.max(0,1-Math.abs(cycle-1.75)/duration)**1.38
  }
  function watch(camera,seconds,hour,reduced,arrival){
+  if(sill)sillPose(sill,hour,shutter.fraction,raining,reduced?Infinity:seconds-cleared)
   if(reduced)return false
   const close=cat=>camera.distanceToSquared(cat.root.position)<18*18
   let alive=false
+  if(sill&&close(sill)){
+   const lightLids=sill.lids.scale.y
+   notice(sill,camera,seconds+2.7)
+   sill.lids.scale.y*=lightLids
+   alive=true
+  }
   // Twice each trip the kitten waits by the tables. Feet advance by the
   // distance travelled, with the opposite paw in the air on each side.
   if(!home&&hour!==3){

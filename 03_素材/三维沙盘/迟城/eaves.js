@@ -84,21 +84,31 @@ export function quietEaves(on){
   context.suspend().catch(()=>{})
  }
 }
+const grooves=[-.349,.1747,0]
 function rustle(){
  if(hushed||!window.AudioContext)return
  try{
   context??=new AudioContext()
   if(context.state==='suspended')context.resume().catch(()=>{})
+  const lane=grooves[turn]
   const n=Math.ceil(context.sampleRate*1.4),data=context.createBuffer(1,n,context.sampleRate)
   const channel=data.getChannelData(0)
+  const beats=[.09,.315,.53,.732,.867,.979,1.07].map((t,i)=>t+lane*.052*sin(3*i))
   for(let j=0;j<n;j++){
    const t=j/context.sampleRate
-   const pulse=[.09,.315,.53,.732,.867,.979,1.07].reduce((v,u)=>v+Math.exp(-Math.abs(t-u)*34),0)
+   const pulse=beats.reduce((v,u)=>v+Math.exp(-Math.abs(t-u)*34),0)
    channel[j]=(Math.random()-.5)*(.12*pulse+.026*sin(PI*t/1.4)**2)
   }
   const filter=context.createBiquadFilter()
-  filter.type='bandpass';filter.frequency.value=2740;filter.Q.value=.8
-  noise=context.createBufferSource();noise.buffer=data;noise.connect(filter);filter.connect(context.destination)
+  filter.type='bandpass';filter.frequency.value=2740+lane*630;filter.Q.value=.8
+  noise=context.createBufferSource();noise.buffer=data;noise.connect(filter)
+  if(context.createStereoPanner){
+   // 檐下正望屋脊。叶子沿同一条沟靠近，越近左右越分明。
+   const stereo=context.createStereoPanner()
+   stereo.pan.setValueAtTime(lane*.82,context.currentTime)
+   stereo.pan.linearRampToValueAtTime(lane*2.28,context.currentTime+1.22)
+   filter.connect(stereo).connect(context.destination)
+  }else filter.connect(context.destination)
   noise.start()
  }catch{noise=null}
 }
@@ -112,7 +122,7 @@ export function listen(){
  rustle()
 }
 export function sweep(t){
- const channel=[-.349,.1747,0][turn]
+ const channel=grooves[turn]
  const lead=.09
  for(const [i,o] of chips.entries()){
   const start=lead+i*.092

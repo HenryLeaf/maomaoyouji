@@ -609,9 +609,10 @@ function start(){
       if(step===1)pause()
     }
     if(!tour&&!reduce)ferryPhase=(ferryPhase+dt/30)%2
-    moveFleet(water,time,tour?progress():1-Math.abs(1-ferryPhase))
+    const ferryAt=tour?progress():1-Math.abs(1-ferryPhase)
+    moveFleet(water,time,ferryAt)
     trade(light,time,reduce);visit(time,light)
-    nearMotion=(advanceCats(time,camera.position,light===2)||boatNearby(camera.position))&&!reduce
+    nearMotion=(advanceCats(time,camera.position,light===2,ferryAt)||boatNearby(camera.position))&&!reduce
     updateHousehold(time)
     sound.update(camera,time,waters[water].y,light===2,reduce,door.rotation.x)
     if(camera.position.y<waters[water].y+.19){
@@ -633,7 +634,7 @@ function start(){
     changed=false
   }
 
-southTravel({town:'两江城',header:'header,#keys,nav',map:'home',book:'list',sound:'sound',sun:i=>$('lights').children[i%3].click(),pause:on=>{if(reduce!==on)$('motion').click()},restore:n=>jump(n-1,false),foot:'foot',soft:!gpu,
+southTravel({town:'两江城',header:'header,#keys,nav',map:'home',book:'list',sound:'sound',sun:i=>$('lights').children[i%3].click(),pause:on=>{if(reduce!==on)$('motion').click()},restore:n=>{if(Number.isInteger(n)&&views[n-1])jump(n-1,false)},foot:'foot',soft:!gpu,
  read:()=>({camera,orbit:controls,site:index+1,sky:{water,light}}),refresh:()=>{changed=true}})
   tick(prev)
   $('loading').hidden=true

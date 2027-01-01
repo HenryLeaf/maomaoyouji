@@ -967,3 +967,22 @@ test('固定机位留在水上，离船后篷下的阴影随船离开',()=>{
   }
   setLight(0,0);moveFleet(0,0,0)
 })
+
+test('短埠三花认得从面前走过再回来的猫；俯瞰和背后不触发',()=>{
+  const cat=population().find(c=>c.quayKeeper)
+  summer.visible=true
+  const front=new Vector3(61.9,3.45,1.58),far=new Vector3(45,3.5,1)
+  advanceCats(100,far)
+  cat.familiar=false;cat.away=false;cat.returned=undefined
+  advanceCats(101,new Vector3(63.5,3.43,1.9))
+  advanceCats(102,new Vector3(62,4.27,1.5))
+  assert.equal(cat.familiar,false)
+  advanceCats(103,front)
+  assert.equal(cat.familiar,true)
+  assert.equal(cat.returned,undefined)
+  advanceCats(106,far)
+  advanceCats(119,front)
+  assert.equal(cat.returned,119)
+  advanceCats(147,front)
+  assert.equal(cat.returned,119)
+})

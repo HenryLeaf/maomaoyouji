@@ -14,14 +14,20 @@ export function hearing(eye,right,water,night,time){
   }
   const low=x>67.54&&x<70.1&&z> -3.14&&z<-.09
   const tea=x>183.57&&x<190.73&&z>151.1&&z<156.1
-  const indoors=tea||low||(abs(x+397)<3.2&&abs(z-828)<2.45)||(abs(x+279)<3.1&&abs(abs(z-834)-5.52)<2.45)
+  // 临江低窗以西是水，向后退到卧席时窗洞变窄，过门槛时逐渐放开。
+  const edge=min(x-67.54,70.1-x,z+3.14,-.09-z,y-3.2,4.9-y)
+  const enclosed=min(1,max(0,edge/.34))
+  const aperture=exp(-dist(67.57,3.88,-1.6)/.82)
+  const room=tea||(abs(x+397)<3.2&&abs(z-828)<2.45)||(abs(x+279)<3.1&&abs(abs(z-834)-5.52)<2.45)
+  const shade=room?1:enclosed*(1-.57*aperture)
+  const indoors=room||(low&&edge>0)
   const quay=dist(66,3,-.6),porch=dist(-380,3,819),court=dist(187.15,6.2,156.1)
   const bank=exp(-min(porch,quay)/19)
   const chill=night?.69:1
   return {
-    water:(1.36*bank+.85*exp(-abs(y-water)/4.7))*(indoors?.31:1)*(.86+.14*sin(time*.93)),
-    air:chill*(indoors?.44:1)*exp(-max(y-24,0)/150)*(.68+.32*sin(.43*time+.2)),
-    lowpass:indoors?590:2300,
+    water:(1.36*bank+.85*exp(-abs(y-water)/4.7))*(1-.69*shade)*(.86+.14*sin(time*.93)),
+    air:chill*(1-.56*shade)*exp(-max(y-24,0)/150)*(.68+.32*sin(.43*time+.2)),
+    lowpass:2300-1710*shade,
     riverPan:porch<quay?pan(x,water,817):pan(63,water,z),
     rack:({x,z})=>({pan:pan(x,4.31,z),level:exp(-dist(x,4.31,z)/5)}),
     cloth:exp(-dist(-279.304,4.84,830.89)/1.58),clothPan:pan(-279.304,4.84,830.89),

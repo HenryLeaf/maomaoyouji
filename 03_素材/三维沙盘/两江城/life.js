@@ -51,7 +51,7 @@ function pivot(out,base,x,y,z,rx,ry,rz,sy=1,dx=0,dy=0,dz=0){
   return out
 }
 
-function animate(rig,time,eye,night,passers){
+function animate(rig,time,eye,night,passers,ferryAt){
   const {slots:s,seed,pace,rest,asleep,walk,chin,snout,frame,external,point}=rig
   const phase=time+seed*23,age=time-rig.touch
   const welcome=span(time-(rig.returned??-100),0,3.6,.53,1.23)
@@ -82,6 +82,13 @@ function animate(rig,time,eye,night,passers){
       yaw+=(clamp(look,-.97,.97)-yaw)*mix
       pitch+=.1*mix
     }
+  }
+  // 渡船临埠时先望船，跳板放下才低头。熟客走到跟前时让出视线。
+  if(rig.quayKeeper){
+    const vessel=1-smoothstep(ferryAt,.05,.135)
+    const plank=1-smoothstep(ferryAt,0,.04)
+    yaw+=(-.62+.31*plank-yaw)*vessel
+    pitch+=(.115+.26*plank-pitch)*vessel
   }
   if(wake&&!asleep){
     delta.subVectors(eye,point)
@@ -158,7 +165,7 @@ function visible(node){
   for(;node;node=node.parent)if(!node.visible)return false
   return true
 }
-export function liveNearby(time,eye,night,passers){
+export function liveNearby(time,eye,night,passers,ferryAt=1){
   let active=false
   updated.clear()
   for(const r of residents){
@@ -167,9 +174,13 @@ export function liveNearby(time,eye,night,passers){
     if(!visible(r.parent))continue
     locate(r)
     const d=r.point.distanceToSquared(eye)
+    // 正面近身经过才算见过，俯瞰、背后和隔层都不计。第二趟才慢眨。
+    const passing=r.quayKeeper&&d<1.65**2&&abs(eye.y-r.point.y)<.79&&
+      delta.subVectors(eye,r.point).dot(forward.setFromMatrixColumn(r.direction,2))>0
+    if(passing)r.familiar=true
     if(r.familiar&&!r.asleep){
       if(d>8*8)r.away=true
-      else if(r.away&&d<2.5*2.5){
+      else if(r.away&&(r.quayKeeper?passing:d<2.5*2.5)){
         r.away=false
         if(time-r.touch>3.2&&time-(r.returned??-100)>14)r.returned=time
       }
@@ -179,7 +190,7 @@ export function liveNearby(time,eye,night,passers){
     active=true
     if(d>100&&time-r.last<.115)continue
     r.last=time
-    animate(r,time,eye,night,passers)
+    animate(r,time,eye,night,passers,ferryAt)
   }
   for(const buffer of updated)buffer.needsUpdate=true
   return active

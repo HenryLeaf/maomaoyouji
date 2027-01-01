@@ -211,12 +211,42 @@ export function town(scene,world,height,stair,cx,animals){
  curl(.175,.332,.032,0)
  playmates[0].head.attach(curls.pop())
  const workshopStop=stops.at(-1)
- workshopStop.interact=ray=>{
+ // 灰猫找地上的刨花，旁边两只偶尔追着它额上的那片看。
+ // 点过哪一堆，下一次低头还看那里。离开再进铺子不重置进度。
+ const [grey,left,right]=playmates
+ const loose=curls.filter(o=>o.position.x>.04&&o.position.x<.23)
+ let lastCurl=null,noticedAt=-Infinity
+ workshopStop.idle=(seconds,dark)=>{
+  const settle=T.MathUtils.smoothstep
+  const glance=(t,length)=>settle(t,0,.54)*(1-settle(t,length,length+.76))
+  const lap=Math.floor(seconds/11),phase=seconds%11
+  const recall=seconds-noticedAt
+  const remembered=lastCurl&&recall<7
+  const target=remembered?lastCurl:loose[lap%loose.length]
+  const dip=dark?0:glance(remembered?recall-3:phase,remembered?2.1:1.45)
+  const turn=Math.atan2(target.position.x-grey.root.position.x-.083,target.position.z-.065)
+  grey.head.rotation.set(grey.tilt+(dark?.23:.39*dip),
+    T.MathUtils.lerp(grey.look,T.MathUtils.clamp(turn,-1,1),dip),-.12*dip,'YXZ')
+  grey.tail.rotation.y=.13*Math.sin(seconds*4)*dip
+  for(const [j,kit] of [left,right].entries()){
+   const lead=(lap+j)%2===0
+   const t=remembered?recall-3:phase
+   const follow=dark?0:glance(t-(lead?.32:.96),lead?2.1:1.34)
+   const doze=dark?.31+.03*Math.sin(seconds*1.3+j):.24*glance(phase-5-j,2)
+   kit.head.rotation.set(kit.tilt+doze-.51*follow,kit.look+(j?-.83:.88)*follow,
+     (j?1:-1)*.18*follow,'YXZ')
+   kit.tail.rotation.y=.09*follow*Math.sin(5*t+j)
+  }
+ }
+ workshopStop.interact=(ray,seconds,foley)=>{
   const center=ray?ray.intersectObjects(curls)[0]?.object:curls[7]
   if(!center)return
+  lastCurl=center
+  noticedAt=seconds
   const pos=center.position.clone()
   const group=curls.filter(o=>o.position.distanceTo(pos)<.18)
   const target=workshopStop.root.localToWorld(pos.clone())
+  foley?.('curl',target)
   const follow=playmates.map(a=>watch(a,target,.055))
   return t=>{
    follow.forEach((react,j)=>react(t-[.12,0,.24][j]))

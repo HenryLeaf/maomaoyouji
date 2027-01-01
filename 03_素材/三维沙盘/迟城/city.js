@@ -11,7 +11,7 @@ import {register,homes,prepare,roomsAt,doorstep,pickHouse} from './rooms.js'
 import {buildTown,shopfronts} from './town.js'
 import {life,animals} from './life.js'
 import {spring,still,action} from './passing.js'
-import {touchCat} from './cats.js'
+import {touchCat,neighbourhood} from './cats.js'
 import {lighting,reflect,develop} from './atmosphere.js'
 import {listen,sweep,resetEaves,quietEaves} from './eaves.js'
 import {views} from './guide.js'
@@ -133,6 +133,7 @@ function draw(){
  spring(leaf===3)
  for(const a of animals)if(!a.neighbour)a.root.visible=(!a.spring||leaf===3)&&camera.position.distanceToSquared(a.root.position)<12**2
  roomsAt(camera.position,time)
+ neighbours.draw(camera.position,time,leaf,!!animate)
  reflectPool(camera.position,!high())
  reflect(camera.position.y<102&&!actionFrame&&!moving&&!animate&&(!playing||distance>walkLength()-7)&&(wide()||camera.position.x < -2 || camera.position.x>30||camera.position.z>20))
  expose(camera,playing||moving||high()||!!actionFrame)
@@ -352,6 +353,7 @@ $('act').onclick=()=>{
  endAction()
  if(place===35){if(leaf!==2)turnSeason(2);listen()}
  const at=place
+ if(at===28)neighbours.lit()
  let last=0,t=0
  function play(now){
   if(place!==at)return
@@ -402,6 +404,7 @@ window.addEventListener('keydown',e=>{
 })
 window.addEventListener('resize',resize)
 land();const original=buildTown();life();const lots=buildWards(original);register(shopfronts,lots);courtyards(lots.yards,animals);finish();prepare(animals);season(leaf)
+const neighbours=neighbourhood(animals,request)
 // 离线风物录可以直达一景。没有指定景号时，从望城石开始。
 function enter(){
  const link=/^#home-(\d+)(?:-([0-4]))?$/.exec(location.hash)
@@ -412,5 +415,9 @@ function enter(){
 window.addEventListener('hashchange',enter)
 resize();enter()
 
-southTravel({quiet:quietEaves,town:'迟城',header:'header,#corner',map:'top',book:'menu',soft:!gl,groundWalk:on=>{followGround=on},sun:i=>$('time').children[[3,0,1,2][i%4]].click(),pause:on=>{if(on){wasPlaying=playing;if(playing)pause()}else if(wasPlaying&&track&&!playing)document.getElementById("play").click()},restore:n=>go(n-1),
- read:()=>({camera,orbit,site:place+1,sky:{time,leaf}}),refresh:request})
+southTravel({quiet:on=>{quietEaves(on);neighbours.quiet(on)},town:'迟城',header:'header,#corner',map:'top',book:'menu',soft:!gl,groundWalk:on=>{followGround=on},sun:i=>$('time').children[[3,0,1,2][i%4]].click(),pause:on=>{if(on){wasPlaying=playing;if(playing)pause()}else if(wasPlaying&&track&&!playing)document.getElementById("play").click()},restore:n=>{
+  const door=/^home-(\d+)-([0-4])$/.exec(n)
+  if(door&&homes[door[1]-1])return visit(homes[door[1]-1],Number(door[2]))
+  if(Number.isInteger(n)&&views[n-1])go(n-1,false,true)
+ },
+ read:()=>({camera,orbit,site:visiting?`home-${homes.indexOf(visiting)+1}-${spot}`:place+1,sky:{time,leaf}}),refresh:request})

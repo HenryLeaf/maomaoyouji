@@ -1,3 +1,4 @@
+import {rests} from './船棚.js'
 import * as T from 'three'
 import {terraces} from './terraces.js'
 import {seedFrom,markets,rise,open} from './wards.js'
@@ -140,7 +141,9 @@ export function capital(kit,spine,distance,skiff,town,far){
     roof(9.44,10.4,3.37,3.16,.26,false)
     for(let p=-10;p<=10;p++)box(0,.066,p*.415,1.42,.132,.394,p%4?oak:old)
     if(!j){
-     cat(-.15,.132,2.49,.4,fur[index],'sit')
+     if(index===1){
+      for(const [tag,[u,v,w,yaw,pose]] of Object.entries(rests))only(tag,()=>cat(u,v,w,yaw,fur[index],pose))
+     }else cat(-.15,.132,2.49,.4,fur[index],'sit')
      for(let k=0;k<6;k++)ring(.39,.167+k*.065,-2.6,.28,0xc39a60)
     }
    })

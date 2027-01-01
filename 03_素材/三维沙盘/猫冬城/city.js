@@ -1,3 +1,5 @@
+import {restingAt} from './船棚.js'
+import {closeSounds} from '../共同营造/近响.js'
 import {travel as southTravel} from '../共同营造/旅途.js'
 import {footings} from '../共同营造/坡基.js'
 import {catFrame,metrics} from '../共同营造/世界.js'
@@ -1204,7 +1206,7 @@ function light(){
    const {x,z,yaw}=bend.stops[station]
    m.position.set(x,0,z);m.rotation.y=yaw
   }
-  m.visible=s==='first'&&seasonIndex===4||s==='both'||s==='market'&&seasonIndex===0||s==='sail'&&spring||s===(spring?'thaw':'snow')||s==='bloom'&&seasonIndex===2
+  m.visible=s===restingAt(seasonIndex,mode)||s==='first'&&seasonIndex===4||s==='both'||s==='market'&&seasonIndex===0||s==='sail'&&spring||s===(spring?'thaw':'snow')||s==='bloom'&&seasonIndex===2
   m.userData.active=m.visible
  }
  plumes.visible=!spring
@@ -1401,6 +1403,43 @@ renderer.domElement.onpointerup=e=>{
 window.addEventListener('resize',resize)
 resize();showMap(true)
 
-southTravel({town:'猫冬城',header:'header,nav,#extra',map:'openPlan',book:'menu',soft:renderer.soft,sun:i=>$('light').children[[0,1,3,2][i%4]].click(),
- groundWalk:on=>flight.walk(on),restore:n=>{if(n.startsWith(overview?'州城':'旧城'))look(Number(n.slice(2))-1)},
+// 同冬市模型 only('market') 的季节一致。退摊后，檐下只剩风。
+function marketWind(freq,level,audio){
+ const dishes=closeSounds(),gate=dishes.attach(audio)
+ const stalls=[]
+ for(const k of [-2,-1,1,2])stalls.push(new V(-134+k*4.18,bend.ground(-134,-239)+.56,-238.66))
+ const [,x,,z]=bend.sites[4]
+ for(const j of [2,5,8,11]){
+  const u=x+sin(.32)*(j*3.15+1.52)+cos(.32)*1.26
+  const v=z-cos(.32)*(j*3.15+1.52)+sin(.32)*1.26
+  stalls.push(new V(u,bend.ground(u,v)+1.01,v))
+ }
+ const old=[new V(5.99,1.24,4.54)]
+ let timer,next=0
+ function listen(){
+  const here=cam.position
+  let nearest,dist=22
+  for(const spot of overview?stalls:old){
+   const d=spot.distanceTo(here)
+   if(d<dist){nearest=spot;dist=d}
+  }
+  const occupied=!!nearest&&seasonIndex===0
+  const cover=max(0,1-dist/15)
+  freq.setTargetAtTime(380-cover*(occupied?172:87),audio.currentTime,.14)
+  level.setTargetAtTime(.038-cover*(occupied?.025:.014),audio.currentTime,.14)
+  if(!occupied)next=0
+  else if(audio.currentTime>=next){
+   dishes.play('bowl',nearest,cam)
+   next=audio.currentTime+4+Math.random()*6
+  }
+  timer=setTimeout(listen,320)
+ }
+ return on=>{
+  clearTimeout(timer)
+  gate(on)
+  if(on){next=0;listen()}
+ }
+}
+southTravel({windProfile:marketWind,town:'猫冬城',header:'header,nav,#extra',map:'openPlan',book:'menu',soft:renderer.soft,sun:i=>$('light').children[[0,1,3,2][i%4]].click(),
+ groundWalk:on=>flight.walk(on),restore:n=>{if(typeof n!=='string'||!n.startsWith(overview?'州城':'旧城'))return;const i=Number(n.slice(2))-1;if(!views[i])return;if(overview&&isBoatView(i))station=i-28;look(i,false)},
  read:()=>({camera:cam,orbit,site:(overview?'州城':'旧城')+(index+1),sky:{mode,seasonIndex}}),refresh:light})

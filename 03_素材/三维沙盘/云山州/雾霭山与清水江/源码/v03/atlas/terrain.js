@@ -1,3 +1,5 @@
+import {closeSounds} from '../../../../../共同营造/近响.js'
+const near=closeSounds()
 import {body as measures} from '../../../../../共同营造/世界.js'
 import {footings} from '../../../../../共同营造/坡基.js'
 import {travel as southTravel} from '../../../../../共同营造/旅途.js'
@@ -1060,6 +1062,7 @@ canvas.addEventListener('pointerup',e=>{
  if(stops[current-first]?.interact)activate(ray)
 })
 function disturb(point){
+ near.play('water',point,camera)
  since=null
  ripple.value.set(point.x,point.z,0)
  animate=t=>{
@@ -1074,10 +1077,18 @@ function activate(ray){
  animate=null;since=null
  const stop=stops[current-first]
  if(current===24)return disturb(stop.root.localToWorld(new V(.155,-.09,.31)))
- const fn=stop?.interact?.(ray)
+ const fn=stop?.interact?.(ray,workshopSeconds(),(kind,point)=>near.play(kind,point,camera))
  if(fn){since=null;animate=fn;redraw()}
 }
 let since,lastRunFrame=0,motionRatio=1.5
+const curlStop=stops.find(s=>s.idle)
+let started=performance.now(),held=null,workshopFrame
+const workshopSeconds=()=>((held??performance.now())-started)*.001
+function quietWorkshop(on){
+ const now=performance.now()
+ if(on&&held===null)held=now
+ if(!on&&held!==null){started+=now-held;held=null;redraw()}
+}
 const tempPosition=new V()
 function cullTown(){
  const pos=camera.position
@@ -1136,6 +1147,11 @@ function redraw(){
   const y=-camera.position.z
   if(renderer.shadowMap.enabled && runner.state.active && abs(shadowY-y)>6)shadows()
   cullTown()
+  clearTimeout(workshopFrame)
+  if(curlStop.root.visible&&!animate&&camera.position.distanceToSquared(curlStop.root.position)<16){
+   curlStop.idle(workshopSeconds(),dark)
+   if(held===null)workshopFrame=setTimeout(redraw,dark?240:75)
+  }
   if(renderer.soft)renderer.render(scene,camera,dark?3:1)
   else if(frame)paint(scene,camera,dark,frameId,frame.mountain)
   else renderer.render(scene,camera)
@@ -1349,5 +1365,5 @@ trail.onclick=()=>{overlay.visible=trail.classList.toggle('on');redraw()}
 reset.onclick=()=>goto(current,returnTrip,true)
 goto(/^#([1-8])$/.test(location.hash)?frameStart+Number(location.hash.slice(1))-1:3)
 
-southTravel({town:'山下镇',header:'header,section[aria-label="地图工具"]',map:'maps',book:'series',soft:renderer.soft,groundWalk:on=>{followGround=on},sun:()=>document.getElementById("time").click(),pause:on=>{if(on)wasRunning=runner.state.playing;if(wasRunning&&runner.state.active&&runner.state.playing===on)runner.toggle()},restore:n=>goto(n-1),
+southTravel({windProfile:(_freq,_level,audio)=>near.attach(audio),quiet:quietWorkshop,town:'山下镇',header:'header,section[aria-label="地图工具"]',map:'maps',book:'series',soft:renderer.soft,groundWalk:on=>{followGround=on},sun:()=>document.getElementById("time").click(),pause:on=>{if(on)wasRunning=runner.state.playing;if(wasRunning&&runner.state.active&&runner.state.playing===on)runner.toggle()},restore:n=>{if(Number.isInteger(n)&&n>=1&&n<=frameStart+frames.length)goto(n-1,false,true)},
  read:()=>({camera,orbit:controls,site:current+1,sky:{dark}}),refresh:redraw})

@@ -228,3 +228,24 @@ for(const name of ['出山集','竹林','后街客栈']){
  delete globalThis.document
 }
 console.log('山下镇 · 视角移动、坡街、猫群与近景交互检查通过')
+
+// 无需点击也能低头。途中离镜与一直在场应得到同一姿态，不积累转角。
+{
+ const shop=stop('木作铺')
+ const angles=(t,dark=false)=>{
+  shop.idle(t,dark)
+  return residents('木作铺').flatMap(a=>[a.head.rotation.x,a.head.rotation.y,a.tail.rotation.y])
+ }
+ const away=angles(23)
+ for(let t=0;t<23;t+=.13)angles(t)
+ assert.deepEqual(angles(23),away)
+ assert.notDeepEqual(angles(23,true),away)
+ assert.notDeepEqual(angles(24),angles(27))
+ const beforeTouch=angles(28),afterExpiry=angles(34)
+ let heard=[]
+ const release=shop.interact(null,24,kind=>heard.push(kind))
+ release(3)
+ assert.deepEqual(heard,['curl'])
+ assert.notDeepEqual(angles(28),beforeTouch)
+ assert.deepEqual(angles(34),afterExpiry)
+}

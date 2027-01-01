@@ -145,7 +145,13 @@ function bough(a,b,r,c){
  if(!groups.has('bough'))groups.set('bough',[])
  groups.get('bough').push([dummy.matrix.clone(),new T.Color(c)])
 }
-const sound=foley($("#listen"))
+const sound=foley($("#listen"),()=>{
+ const {x,y,z}=cam.position
+ return {
+  distance:Math.hypot(x-windowX,y-11.18,z+25.78),
+  opening:indoors(x,-z,y)&&y>9.94?shutters.state.fraction:1
+ }
+})
 const kit={put,box,beam,post,ring,lamp,ball,bough}
 const district=quarters(kit)
 function tree(x,y,h,r){
@@ -2328,7 +2334,9 @@ growSlope(settled,false)
 
 const repair=teaWindow(scene,kit)
 straight=false
-const daily=neighbours(residents,paths)
+// 小橘从席西边上来，东边的白爪猫留在原位。席面高出楼板 .039。
+cat(-22.38,26.98,10.039,'tux',0xb86b37,'sit',.87,-.58,0,1,false,'sill')
+const daily=neighbours(residents,paths,shutters.state)
 const spark=[]
 for(const [m] of groups.get('lamp')){
  const [x,h,z]=m.elements.slice(12)
@@ -3132,6 +3140,8 @@ function animate(now){
  previous=now
  const mending=repair.advance(max(0,dt),reducedMotion.matches)
  const opening=shutters.advance(max(0,dt),hour,weather.value,reducedMotion.matches)
+ // 兼容模式不跑待机循环，窗扇移动时仍更新猫在这一刻的静态姿势。
+ if(software&&opening)daily.watch(cam.position,now/1000,hour,true)
  if(opening||mending){renderer.shadowMap.needsUpdate=true;dirty=true}
  if(trip?.finished)trip.watchWindow(shutters.state.fraction)
  const moving=current===freeView&&advanceFree(max(0,min(.14,dt)))||opening||mending
@@ -3471,5 +3481,5 @@ window.onkeydown=e=>{
 }
 resize()
 
-southTravel({town:'衔蝉城',header:'header,#modes,#hours',map:'top',book:'menu',foot:'foot',act:'action',sound:'listen',soft:!!software,sun:i=>hours[i%4].click(),pause:on=>{if(on)clock(false);worldStill=on;draw()},restore:n=>{if(n>0&&n<=55)look(n-1)},
+southTravel({quiet:sound.quiet,town:'衔蝉城',header:'header,#modes,#hours',map:'top',book:'menu',foot:'foot',act:'action',sound:'listen',soft:!!software,sun:i=>hours[i%4].click(),pause:on=>{if(on)clock(false);worldStill=on;draw()},restore:n=>{if(Number.isInteger(n)&&n>=-1&&n<=places.length)look(n-1,true)},
  read:()=>({camera:cam,orbit:control,site:current+1,sky:{hour}}),refresh:()=>draw()})

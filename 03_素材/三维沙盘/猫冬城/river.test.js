@@ -60,3 +60,20 @@ test('Suggested seasons do not interrupt a summer boat trip',()=>{
  assert.equal([32,27,28].reduce(visit,1),3)
  assert.equal([1,22,24,25].reduce(visit,2),2)
 })
+
+import {restingAt,rests} from './船棚.js'
+test('河头白猫随冰况、日照换位置，仍在两排船架间的木道上',()=>{
+ const seen=new Set()
+ for(const s of seasons.keys())for(const l of lights.keys()){
+  const key=restingAt(s,l)
+  seen.add(key)
+  const [x,y,z]=rests[key]
+  assert.equal(y,.132)
+  assert(Math.abs(x)+.6<.71&&Math.abs(z)+.61<4.34&&z> -1.98)
+  if(l===2)assert.equal(rests[key][4],'sleep')
+  if(key==='rack-spring'||key==='rack-shade')assert(afloat(s))
+ }
+ assert.deepEqual(seen,new Set(Object.keys(rests)))
+ assert.notEqual(restingAt(0,0),restingAt(3,0))
+ assert.notEqual(restingAt(1,0),restingAt(2,0))
+})

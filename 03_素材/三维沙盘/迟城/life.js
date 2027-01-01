@@ -15,6 +15,7 @@ function cat(x,y,z,a,fur=honey,pose='loaf',s=1){
  const look=pose==='stand'?1.47:.54
  const coat=fur===ivory?(x<0?'patches':'snow'):fur===honey?'ginger':fur===silver?'grey':'socks'
  catModel(scene,animals,{x,y,z,size:s,coat,pose:pose==='nap'?'sleep':pose,yaw:a-look,look,seed:x+z})
+ return animals.at(-1)
 }
 function bowl(x,y,z){
  const r=size.cup*.5
@@ -268,12 +269,13 @@ function docks(){
  box(4.77,.431+rise*.04/run/2,pier+.385,size.boardWidth,.04*rise/run,.07,wood)
  box(4.77,.431-rise/2+.02/Math.cos(tilt),pier+.42+run/2,size.boardWidth,.04,Math.hypot(run,rise)+.08,wood,0,tilt)
  for(const [x,d,a,c,p,s] of [[2.87,-.14,1.12,ink,'sit'],[3.31,.18,1.37,honey,'loaf'],
-     [3.63,-.12,.48,ivory,'sit'],[4.32,.119,1.25,silver,'loaf'],[4.72,.235,.83,honey,'sit',.74]]){
-  cat(x,.22+.081*((x-4.12)/1.8)**4,pier+1.29+d,a,c,p,s)
+     [3.63,-.12,.48,ivory,'sit'],[4.32,.119,1.25,silver,'loaf'],[4.72,.235,2.19,honey,'sit',.74]]){
+  const passenger=cat(x,.22+.081*((x-4.12)/1.8)**4,pier+1.29+d,a,c,p,s)
+  if(s===.74)passenger.habit='aboard'
  }
  for(let j=0;j<16;j++)box(5.13+j*.027,.231+j*.0013,pier+1.29,.026,.013,.396,j%4?0xd9b674:0x996947)
  for(const [x,d] of [[10,3.9],[-2.5,4.6],[-27,13],[-4,25],[47,19],[22,12],[-48,7],[-61,9],[66,42]])boat(x,shore(x)+d,x*.175,size.skiff,false)
- cat(5.655,.435,pier-.479,-.53,ivory,'sit')
+ cat(5.655,.435,pier-.479,-.53,ivory,'sit').habit='ashore'
  cat(3.724,.435,pier-.29,1.34,honey,'loaf')
  for(let j=0;j<4;j++)local(1.56+.24*j,.438,pier-1.16,0,()=>{box(0,.11,0,.213,.22,.21,wood);box(0,.179,0,.22,.024,.221,0xdab278)})
 }

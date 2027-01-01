@@ -374,7 +374,15 @@ function quay(s){
   }
   group(summer,()=>{
     for(const [j,z,size,angle] of [[3,-2.96,1,-.48],[8,-5.1,.95,.4],[10,-4.8,1.1,1.11],[10,-3.1,.67,1.86],[6,-2.97,.92,1.64]]){
-      cat((64.5-j)*s,4,z,-s*angle,size,undefined,j===8)
+      // 右耳黄、左耳黑的三花一直坐在上阶转平的地方。栏柱上系着同色旧布。
+      if(s<0&&j===10&&z===-4.8){
+        const cloth=0x187d88
+        const keeper=cat(-54.5,4,z,1.87,size,3,false,null,null,cloth)
+        keeper.quayKeeper=true
+        const x=-65+quayWalk.span*3/(8*quayScale)
+        post(x,4.48,-6.02,.103,.223,cloth)
+        box(x+.13,4.492,-6.02,.123,.314,.046,cloth,0,0,.39)
+      }else cat((64.5-j)*s,4,z,-s*angle,size,undefined,j===8)
     }
   })
   if(s<0)platform(75.12,5.88,-8.752,5.28,2.57)

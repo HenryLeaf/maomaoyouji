@@ -3,7 +3,12 @@ import {tea} from './rooms.js'
 
 // The groove, the screen and the splinter are separate parts. The corner
 // of the screen rides up when it meets the splinter, then falls back.
-export function teaWindow(scene,kit){
+export function teaWindow(scene,kit,storage=()=>globalThis.sessionStorage){
+ const key='nan.v1.衔蝉城.香盏肆南窗'
+ // 只有推到底才算修好。离开时还卡着的窗，回来仍得修。
+ function remember(){
+  try{storage()?.setItem(key,stage===5?'opened':'closed')}catch{}
+ }
  const b=tea.x,n=tea.north-2.71,h=tea.floor+3.04+.709
  const dark=0x693518,cedar=0xa35427
  for(let j=0;j<2;j++){
@@ -72,6 +77,7 @@ export function teaWindow(scene,kit){
   update()
   if(t===1){
    stage=action===6?5:action+1
+   if(stage>=5)remember()
    action=-1
    tool.visible=false
    chip.visible=stage<2
@@ -86,7 +92,14 @@ export function teaWindow(scene,kit){
   sound(['jam','pick','rub','rub','slide','close','slide'][action])
   advance(0,instant)
  }
- pose(0)
+ try{
+  const saved=storage()?.getItem(key)
+  if(saved==='opened'||saved==='closed'){
+   stage=saved==='opened'?5:6
+   chip.visible=fray.visible=false
+  }
+ }catch{}
+ pose(stage===5?1:0)
  chip.rotation.z=.59
  tool.visible=group.visible=false
  return {advance,start,group,get label(){return action<0?labels[stage]:['窗角抬了一下','湿木刺','顺着木纹','顺着木纹','推到头','拉回','推到头'][action]},

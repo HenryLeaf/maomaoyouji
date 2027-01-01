@@ -121,12 +121,13 @@ export function basin(stop,x,y,z,w,d,sourceX,sourceZ){
  water.rotation.x=-Math.PI/2
  water.position.set(x,y,z)
  stop.root.add(water)
- stop.interact=ray=>{
+ stop.interact=(ray,_seconds,foley)=>{
   const hit=ray?.intersectObject(water)[0]
   if(ray&&!hit)return
   const p=hit?stop.root.worldToLocal(hit.point):new T.Vector3(sourceX,0,sourceZ)
   const {center,age}=water.material.uniforms
   center.value.set(p.x-x,p.z-z)
+  foley?.('water',stop.root.localToWorld(p.clone().setY(y)))
   return t=>{age.value=t;return t<1.7}
  }
 }

@@ -49,8 +49,8 @@ function lamps(p,cat){
   }
   lanterns.push({shade,light})
  }
- cat(-.315,.008,1.85,'peach','sit',.19)
- cat(.118,.006,1.98,'snow','loaf',-.67,.72)
+ cat(-.315,.008,1.85,'peach','sit',.19).habit='lamp'
+ cat(.118,.006,1.98,'snow','loaf',-.67,.72).habit='underLamp'
 
 }
 function cloth(cat){
@@ -202,6 +202,7 @@ export function courtyards(yards,actors){
   const cat=(x,y,z,coat,pose,yaw,scale=1)=>{
    const [u,v,w]=at(p,x,y,z)
    catModel(scene,actors,{x:u,y:v,z:w,coat,pose,yaw:yaw+p.angle,size:scale,seed:actors.length,tilt:pose==='dip'?.51:0})
+   return actors.at(-1)
   }
   for(const s of [-1,1]){
    const [x,y,z]=at(p,s*5.9,-.032,3.6)

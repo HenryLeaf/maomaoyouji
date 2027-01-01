@@ -86,9 +86,9 @@ register('shawl',shawl(),new T.MeshLambertMaterial({side:T.DoubleSide}))
 register('scarf',new T.TorusGeometry(.264,.045,5,18))
 const order=[0,2,1,3,4,6,7,0,5,3,1,4,2,7,6,1,0,3,2]
 let serial=0
-export function cat(x,y,z,yaw,s=1,style,rest=false,walking=null,head=null) {
+export function cat(x,y,z,yaw,s=1,style,rest=false,walking=null,head=null,scarf=null) {
   const j=serial++,i=style??order[j%order.length]
-  const cloth=walking?.scarf??(Math.abs(x+379.74)<.001?0xc78d43:scarves[(j*5+Math.floor(j/6))%scarves.length])
+  const cloth=scarf??walking?.scarf??(Math.abs(x+379.74)<.001?0xc78d43:scarves[(j*5+Math.floor(j/6))%scarves.length])
   const [base,mark,paw,left,right]=coats[i]
   const tex=new T.Color(i,0,0)
   // 旧短埠局部 1 单位折合 0.4 米。统一以成年坐猫的头顶（不含耳）校准全身。
@@ -282,7 +282,7 @@ function walkRamp({body,legs,ramp,scale},stride,phase){
     leg.position.y+=Math.max(adjust(0),adjust(slope))
   }
 }
-export function advanceCats(time,eye,night=false){
+export function advanceCats(time,eye,night=false,ferryAt=1){
   let near=false
   const boat=bayPassage(Math.max(0,time-.32))
   for(const {body,head} of watchers){
@@ -296,7 +296,7 @@ export function advanceCats(time,eye,night=false){
     place(rig,time)
     if(rig.body.position.distanceTo(eye)<24)near=true
   }
-  return liveNearby(time,eye,night,walkers.map(w=>w.body).filter(b=>b.visible))||near
+  return liveNearby(time,eye,night,walkers.map(w=>w.body).filter(b=>b.visible),ferryAt)||near
 }
 
 // 街心留给穿街的猫，树院外的两段互不相交。短埠和屋脊各循本身的宽度。

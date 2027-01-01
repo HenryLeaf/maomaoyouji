@@ -1,7 +1,24 @@
 // Tiny offline foley synthesizer. Only started by the sound button.
 // The resonant knock comes from the frame, the noise from wood on wood.
-export function foley(button){
- let ctx,bus,noise,enabled=false
+export function foley(button,windowHearing){
+ let ctx,bus,noise,enabled=false,hushed=false
+ let street,screen,air,listener
+ // 楼下石巷的风从木窗进来，关窗仍能隐约听见巷子。
+ function update(){
+  clearTimeout(listener)
+  if(!ctx)return
+  const audible=enabled&&!hushed&&!document.hidden
+  bus.gain.value=audible?.71:0
+  if(!audible||!windowHearing)return
+  const {distance,opening}=windowHearing()
+  const near=Math.max(0,1-distance/11)
+  const set=(param,value)=>param.setTargetAtTime(value,ctx.currentTime,.075)
+  set(screen.frequency,360+opening*1850)
+  set(street.gain,.27+.73*opening)
+  set(air.gain,.066*near*(.86+.14*Math.sin(ctx.currentTime*1.23)))
+  listener=setTimeout(update,100)
+ }
+ let output
  const Audio=window.AudioContext||window.webkitAudioContext
  if(!Audio)button.hidden=true
  function voice(f,duration,level,start,friction=false,pan=0){
@@ -21,8 +38,8 @@ export function foley(button){
   if(ctx.createStereoPanner&&pan){
    const stereo=ctx.createStereoPanner()
    stereo.pan.value=pan
-   gain.connect(stereo).connect(bus)
-  }else gain.connect(bus)
+   gain.connect(stereo).connect(output)
+  }else gain.connect(output)
   gain.gain.setValueAtTime(0,time)
   gain.gain.linearRampToValueAtTime(level,time+(friction?duration*.2:.004))
   gain.gain.exponentialRampToValueAtTime(.0001,time+duration)
@@ -35,7 +52,8 @@ export function foley(button){
   voice(1740,.15,level,start,true,pan)
  }
  function sound(name){
-  if(!enabled||document.hidden)return
+  if(!enabled||hushed||document.hidden)return
+  output=name==='cart'?street:bus
   if(name==='paw')return tap(0,228+Math.random()*52,.062)
   if(name==='pick')return tap(.12,790,.085)
   if(name==='rub'){
@@ -65,16 +83,22 @@ export function foley(button){
    noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate)
    const samples=noise.getChannelData(0)
    for(let j=0;j<samples.length;j++)samples[j]=Math.random()*2-1
+   street=ctx.createGain();screen=ctx.createBiquadFilter()
+   screen.type='lowpass'
+   street.connect(screen).connect(bus)
+   air=ctx.createGain();air.gain.value=0
+   const wind=ctx.createBufferSource()
+   wind.buffer=noise;wind.loop=true
+   wind.connect(air).connect(street);wind.start()
   }
   enabled=!enabled
-  bus.gain.value=enabled?.71:0
+  update()
   button.setAttribute('aria-pressed',String(enabled))
   button.classList.toggle('on',enabled)
   button.title=button.ariaLabel=enabled?'关声音':'听城里的声音'
   if(enabled){await ctx.resume();sound('pick')}
  }
- document.addEventListener('visibilitychange',()=>{
-  if(ctx)bus.gain.value=enabled&&!document.hidden?.71:0
- })
+ document.addEventListener('visibilitychange',update)
+ sound.quiet=on=>{hushed=on;update()}
  return sound
 }
