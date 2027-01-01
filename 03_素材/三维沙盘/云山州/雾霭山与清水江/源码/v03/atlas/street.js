@@ -76,9 +76,27 @@ export function street(camera,canvas,cx,redraw,update) {
  const $ = id=>document.getElementById(id)
  const bar=$('progress')
  const point=y=>streetPoint(y,cx)
- const state={active:false,playing:false,direction:1,y:49}
+ const state={active:false,free:false,playing:false,direction:1,y:49}
  let yaw=0,pitch=0,last=0,drag
+ // Leave the guided position on the slider so play, turn and seek can
+ // return to the route. While detached, dragging only changes orientation.
+ function manual(){
+  if(state.free)return
+  play(false)
+  state.free=true
+  if(drag){
+   drag.yaw+=camera.rotation.y-yaw
+   drag.pitch+=camera.rotation.x-pitch
+  }
+  yaw=camera.rotation.y
+  pitch=camera.rotation.x
+ }
  function pose(){
+  if(state.free){
+   camera.rotation.set(pitch,yaw,0,'YXZ')
+   redraw()
+   return
+  }
   const {y,direction}=state
   camera.position.copy(point(y))
   const ahead=point(y+direction*3.8)
@@ -89,13 +107,21 @@ export function street(camera,canvas,cx,redraw,update) {
   update(state)
   redraw()
  }
+ function rejoin(){
+  if(!state.free)return
+  state.free=false
+  yaw=pitch=0
+  drag=null
+ }
  function play(value){
+  rejoin()
   last=0
   state.playing=value
   $('play').textContent=value?'停下':'跑起来'
   redraw()
  }
  function turn(){
+  rejoin()
   state.direction*=-1
   yaw=pitch=0
   pose()
@@ -132,12 +158,13 @@ export function street(camera,canvas,cx,redraw,update) {
  canvas.addEventListener('pointermove',e=>{
   if(!drag || !state.active || !e.isPrimary)return
   yaw=drag.yaw+(e.clientX-drag.x)*.005
-  pitch=T.MathUtils.clamp(drag.pitch+(e.clientY-drag.y)*.004,-1,1)
+  const limit=state.free?Math.PI/2-.01:1
+  pitch=T.MathUtils.clamp(drag.pitch+(e.clientY-drag.y)*.004,-limit,limit)
   pose()
  })
  canvas.addEventListener('lostpointercapture',()=>drag=null)
  document.addEventListener('visibilitychange',()=>{last=0})
- return {state, tick, start, pose, toggle, turn, stop(){
+ return {state, tick, start, pose, toggle, turn, manual, stop(){
   drag=null
   state.active=false
   play(false)

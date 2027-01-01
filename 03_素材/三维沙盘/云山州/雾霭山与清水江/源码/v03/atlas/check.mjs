@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import * as T from 'three'
-import {centerline,stair,tread,spacing,streetPoint} from './street.js'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {viewMotion} from './movement.js'
+import {centerline,street,stair,tread,spacing,streetPoint} from './street.js'
 import {populate,touchCat} from './cats.js'
 import {frames,frameFar} from './frames.js'
 import {quays} from './quays.js'
@@ -130,4 +132,99 @@ for(const name of ['出山集','竹林','后街客栈']){
  assert(react(.4))
  assert.equal(react(3),false)
 }
-console.log('山下镇 · 坡街、猫群与近景交互检查通过')
+// Keyboard movement follows the live lens. No GPU or operating-system
+// key repeat is needed, even for a tap between two animation frames.
+{
+ const camera=new T.PerspectiveCamera()
+ const controls=new OrbitControls(camera)
+ const motion=viewMotion(controls,{state:{active:false}},()=>{})
+ const V=T.Vector3
+ const key=(k,shiftKey=false)=>({key:k,code:'Key'+k.toUpperCase(),shiftKey})
+ const close=(a,b)=>assert(a.distanceTo(b)<1e-7,a.toArray()+' vs '+b.toArray())
+ function aim(dir){
+  controls.target.copy(camera.position).add(dir)
+  controls.update()
+ }
+ camera.position.set(2,4,-5)
+ for(const direction of [new V(1,1,0),new V(-2,-1,3),new V(.01,4,.01)]){
+  aim(direction)
+  const start=camera.position.clone(),to=controls.target.clone()
+  for(const [k,x,z] of [['w',0,-1],['s',0,1],['a',-1,0],['d',1,0]]){
+   const before=camera.position.clone(),delta=new V(x,0,z).applyQuaternion(camera.quaternion)
+   motion.down(key(k),0)
+   motion.up(key(k),100)
+   close(camera.position,before.addScaledVector(delta,.36))
+  }
+  close(camera.position,start)
+  close(controls.target,to)
+ }
+ aim(new V(0,0,-1))
+ const start=camera.position.clone()
+ motion.down(key('w'),0)
+ for(let i=1;i<=5;i++)motion.tick(20*i)
+ aim(new V(1,0,0))
+ motion.tick(200)
+ close(camera.position,start.add(new V(.36,0,-.36)))
+ motion.down(key('d'),200)
+ motion.tick(300)
+ assert(Math.abs(camera.position.distanceTo(start)-.36)<1e-7)
+ motion.clear()
+ const stopped=camera.position.clone()
+ motion.down({...key('w'),repeat:true},301)
+ motion.tick(400)
+ close(camera.position,stopped)
+ motion.down(key('e',true),400)
+ motion.up(key('e',true),500)
+ close(camera.position,stopped.add(new V(0,1.44,0)))
+ motion.down(key('q'),500)
+ motion.up(key('q'),500)
+ assert(camera.position.y<stopped.y)
+ camera.position.y=.13
+ motion.down(key('q'),600)
+ motion.up(key('q'),700)
+ assert(Math.abs(camera.position.y-.12)<1e-7)
+ camera.position.set(0,-9,10)
+ controls.target.set(0,5,0)
+ controls.update()
+ assert(Math.abs(camera.position.y-.12)<1e-7)
+ const atWater=camera.position.clone()
+ motion.down(key('a'),0)
+ motion.up(key('a'),100)
+ close(camera.position,atWater.add(new V(-.36,0,0)))
+ const map=controls.object=new T.OrthographicCamera(-10,10,10,-10)
+ map.position.set(100,100,0)
+ controls.target.set(0,0,0)
+ controls.update()
+ motion.down(key('w'),0)
+ motion.up(key('w'),100)
+ close(map.position,new V(99.36,100,0))
+ assert(!motion.down(key('q'),100))
+}
+
+// Taking over while running must not jump back to the route on a drag.
+{
+ const els={play:{},turn:{},progress:{setAttribute(){}}},events={}
+ globalThis.document={getElementById:id=>els[id],addEventListener(){}}
+ const canvas={addEventListener(k,cb){events[k]=cb},setPointerCapture(){}}
+ const cam=new T.PerspectiveCamera()
+ const walk=street(cam,canvas,cx,()=>{},()=>{})
+ const move=viewMotion(new OrbitControls(cam),walk,()=>{})
+ walk.start(49,1,true)
+ const home=cam.position.clone(),fwd=cam.getWorldDirection(new T.Vector3())
+ const w={key:'w'}
+ move.down(w,0)
+ move.tick(100)
+ assert(walk.state.free&&!walk.state.playing)
+ const point=home.clone().addScaledVector(fwd,.36)
+ assert(cam.position.distanceTo(point)<1e-7)
+ events.pointerdown({isPrimary:true,clientX:0,clientY:0})
+ events.pointermove({isPrimary:true,clientX:200,clientY:-40})
+ assert(cam.position.distanceTo(point)<1e-7)
+ move.up(w,200)
+ assert(cam.position.distanceTo(point.addScaledVector(cam.getWorldDirection(fwd),.36))<1e-7)
+ walk.toggle()
+ walk.tick(300)
+ assert(!walk.state.free&&walk.state.playing&&cam.position.distanceTo(home)<1e-7)
+ delete globalThis.document
+}
+console.log('山下镇 · 视角移动、坡街、猫群与近景交互检查通过')

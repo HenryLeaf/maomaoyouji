@@ -1,3 +1,4 @@
+import {viewMotion} from './movement.js'
 import {valleyLight,wetStone} from './light.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {workshop,lowerStreet} from './architecture.js'
@@ -965,6 +966,16 @@ $('clear').onclick=()=>clean(true)
 document.addEventListener('pointerdown',e=>{
  if(!e.target.closest('#maps,nav'))menu(false)
 })
+const movement=viewMotion(controls,runner,()=>{
+ if(camera===pov){
+  mark(pov.position.x,-pov.position.z)
+  if(renderer.shadowMap.enabled&&light.target.position.distanceTo(pov.position)>2)shadows()
+ }
+ redraw()
+})
+window.addEventListener('blur',movement.clear)
+document.addEventListener('visibilitychange',movement.clear)
+document.addEventListener('keyup',e=>movement.up(e,performance.now()))
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){
   if(document.body.classList.contains('clean'))clean(false)
@@ -973,24 +984,14 @@ document.addEventListener('keydown',e=>{
   else if(runner.state.active)goto(12)
   return
  }
- if(e.altKey||e.metaKey||e.ctrlKey||e.target.matches('select,input'))return
- // Free inspection in the same space. Stay above the waterline.
- if(frame && /^[wasdqe]$/i.test(e.key)){
-  const key=e.key.toLowerCase(),delta=pov.getWorldDirection(new V())
-  delta.y=0
-  delta.normalize()
-  if(key==='q'||key==='e')delta.set(0,1,0)
-  if(key==='a'||key==='d')delta.cross(new V(0,1,0))
-  delta.multiplyScalar(('saq'.includes(key)?-1:1)*(e.shiftKey?.84:.21))
-  delta.y=max(.12-pov.position.y,delta.y)
-  pov.position.add(delta)
-  controls.target.add(delta)
-  controls.update()
-  shadows()
-  redraw()
+ if(e.altKey||e.metaKey||e.ctrlKey||e.isComposing||e.target.isContentEditable)return
+ if(e.target.matches('textarea,input:not([type=range]),select:not(#walks)'))return
+ if(movement.down(e,performance.now())){
   e.preventDefault()
+  redraw()
   return
  }
+ if(e.target.matches('select,input'))return
  if(/^[1-8]$/.test(e.key))return goto(frameStart+Number(e.key)-1)
  if(e.key.toLowerCase()==='h')clean(!document.body.classList.contains('clean'))
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
@@ -1109,6 +1110,7 @@ function redraw(){
  if(pending)return
  pending=true
  requestAnimationFrame(now=>{
+  movement.tick(now)
   if(runner.state.active)runner.tick(now)
   if(animate){
    if(since==null)since=now
@@ -1117,7 +1119,7 @@ function redraw(){
   }
   // Retain full resolution while resting. Reduce fill only during slow runs.
   const ratio=min(devicePixelRatio,1.5)
-  if(!runner.state.playing)lastRunFrame=0
+  if(!runner.state.playing&&!movement.active)lastRunFrame=0
   else{
    if(lastRunFrame && now-lastRunFrame>64)motionRatio=max(.58,motionRatio*.78)
    lastRunFrame=now
@@ -1132,7 +1134,7 @@ function redraw(){
   $('loading').hidden=true
   if(current<6)drawLabels()
   pending=false
-  if(animate || runner.state.playing)redraw()
+  if(animate || runner.state.playing || movement.active)redraw()
  })
 }
 function drawLabels(){
@@ -1213,6 +1215,7 @@ function lighting(){
 }
 $('time').onclick=()=>{dark=!dark;lighting()}
 function goto(i,back=false,keepTime=false,restore=null){
+ movement.clear()
  if(frames[i-frameStart]&&!frame){
   savedMap=isTownMap(current)&&scenic?{
    view:current,position:ortho.position.clone(),target:controls.target.clone(),zoom:ortho.zoom
@@ -1279,7 +1282,7 @@ function goto(i,back=false,keepTime=false,restore=null){
  document.querySelector('header small').textContent=frame?'山下镇　/　'+frame.place:'猫猫游记　/　云山州'
  title.textContent=frame?number(frameId)+' · '+frame.name:i<6?['雾霭山与清水江','雾霭山与清水江','清水江沿岸','山下镇','雾月渡','云猫峰'][i]:i===12?'山下镇 · 出山集':place(i)
  $('mini').hidden=i<8||i===11
- $('hint').textContent=onMap?'点景名进入　点「地名」看街巷':i===12?'轻点猫咪或风轮':'拖动旋转　滚轮缩放'
+ $('hint').textContent=onMap?'点景名进入　WASD 平移':i<6?'WASD 平移　滚轮缩放':i===12?'WASD 移动　轻点猫咪或风轮':'拖动旋转　WASD 移动'
  if(!frame)atStop()
  if(i>=6){
   for(const {tag} of tags)tag.hidden=true
