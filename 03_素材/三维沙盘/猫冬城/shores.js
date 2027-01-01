@@ -30,10 +30,33 @@ export function benches(blocks,raw){
  }
 }
 
+// School, shops and the shared winter courtyard keep their sunny frontage.
+export const courts=[lot(-134,-239,31,17),lot(-92,-242,24,16),lot(-111,-219,21,31)]
 export function opposite(raw,shore){
  const blocks=[],roads=[{points:[[-112,-251],[-108,-215],[-112,-195],[-112,-161]],w:2.4}],r=seedFrom(779)
+ // Cross streets tie the hillside lanes to the landing and the school.
+ for(const points of [
+  [[-112,-251],[-117,-274],[-113,-309],[-82,-326]],
+  [[-176,-211],[-162,-252],[-158,-295],[-131,-324]],
+  [[-59,-201],[-71,-233],[-48,-272],[-55,-320]],
+  [[3,-241],[9,-281],[35,-325]],
+  [[-184,-231],[-111,-230],[-56,-235],[0,-248],[80,-246],[148,-242],[215,-192]],
+  [[165,-205],[154,-258],[172,-305]],[[226,-173],[216,-229],[240,-289]],
+  [[-171,257],[-180,297]],[[12,295],[7,339]]
+ ]){
+  const knots=[]
+  for(let i=1;i<points.length;i++){
+   const [x,z]=points[i-1],[u,v]=points[i],n=Math.ceil(Math.hypot(u-x,v-z))
+   for(let j=0;j<n;j++)knots.push([x+(u-x)*j/n,z+(v-z)*j/n])
+  }
+  roads.push({points:knots,w:2.5})
+ }
+ const residentialStart=roads.length
  for(const [x0,x1,z0,tilt] of [[-183,90,-227,-.22],[-189,80,-253,-.2],[-174,-18,-193,-.22],
-   [101,263,-230,.28],[93,243,-255,.26],[-190,147,269,.2],[-210,44,292,.19]]){
+   [101,263,-230,.28],[93,243,-255,.26],[-190,147,269,.2],[-210,44,292,.19],
+   [-183,122,-277,-.031],[-161,50,-296,-.04],[-148,113,-313,.02],
+   [32,206,-320,.14],[64,257,-298,.165],[117,286,-266,.19],
+   [-206,-82,-216,-.025],[-42,129,-223,-.005]]){
   const points=[]
   for(let x=x0;x<x1;x+=2){
    const z=z0+tilt*(x-x0)+6*Math.sin(x*.053+z0)
@@ -41,16 +64,16 @@ export function opposite(raw,shore){
   }
   roads.push({points,w:2.6})
  }
- for(const {points} of roads.slice(1))for(let i=2;i<points.length-3;i+=4+Math.floor(4*r())){
+ for(const {points} of roads.slice(residentialStart))for(let i=2;i<points.length-3;i+=4+Math.floor(4*r())){
   const [x,z]=points[i],a=Math.atan2(z-points[i+2][1],4)
   for(const sign of [1,-1]){
    if(r()<.18)continue
    const h=lot(x-sign*5.5*Math.sin(a),z-sign*5.5*Math.cos(a),5.4+3*r(),5+r(),a+(sign<0?Math.PI:0))
-   if(shore(h.x,h.z)<15||blocks.some(p=>intersects(h,p,.9))||
+   if(courts.some(p=>intersects(h,p,.4))||shore(h.x,h.z)<15||blocks.some(p=>intersects(h,p,.9))||
       roads.some(l=>l.points.some(([u,v])=>inside(h,u,v,1.4)))||Math.abs(h.x+112)<9)continue
    const y=raw(h.x,h.z)
-   if(y<3)continue
-   blocks.push(Object.assign(h,{type:'porch',levels:r()<.67?1:2,floor:y+.15,base:y-2,variant:2,tone:r(),lit:r()}))
+   if(y<3||Math.abs(raw(h.x,h.z-3)-raw(h.x,h.z+3))>2.35)continue
+   blocks.push(Object.assign(h,{type:h.z< -272?"wood":"porch",levels:r()<.76?1:2,floor:y+.15,base:y-2,variant:2,tone:r(),lit:r()}))
   }
  }
  return {blocks,roads}
@@ -62,13 +85,56 @@ export function outside(kit,far,skiff){
  for(let i=0;i<17800;i++){
   const x=r()*1170-497,z=-267-r()*865
   if(basin.shore(x,z)<4||Math.abs(x-218)<20&&z> -705||
-    z> -320&&x<290||Math.sin(x*.037)+Math.cos(z*.063+x*.017)<-.45)continue
+    z> -351&&x<315||Math.sin(x*.037)+Math.cos(z*.063+x*.017)<-.45)continue
   pine(x,z,5+r()*12,false,ground)
  }
  for(let i=0;i<4600;i++){
   const x=-1350+r()*540,z=555+r()*502
   if(basin.shore(x,z)>5&&ground(x,z)>3)pine(x,z,4+r()*13,false,ground)
  }
+ // A long low eave along the north edge of the market. The middle
+ // bay is empty once the winter stalls come out.
+ for(const [x,z,school] of [[-134,-239,false],[-92,-242,true]]){
+  local(x,ground(x,z)+.12,z,0,()=>{
+   const width=school?13:22
+   box(0,-.64,0,width,1.28,7,dark)
+   box(0,1.42,-3.31,width,2.84,.28,oak)
+   for(const s of [-1,1]){
+    box(s*(width/2-.12),1.4,-.68,.24,2.8,5.62,oak)
+    post(s*(width/2-.28),0,3.06,.14,2.81,dark)
+   }
+   for(let k=-2;k<=2;k++){
+    const u=k*width*.19
+    put('evening',u,1.53,-3.14,width*.15,1.57,.07,0xffcf8c)
+    box(u,1.52,-3.08,.081,1.63,.08,dark)
+    box(u,1.52,-3.08,width*.15,.074,.08,dark)
+    if(school){
+     for(let j=0;j<2;j++)box(u,.055,.24-1.63*j,1.76,.11,1.23,0xb88b54)
+    }else if(k!==0)only('market',()=>{
+     box(u,.22,.34,3.56,.44,1.12,wood)
+     for(let j=-2;j<=2;j++)bowl(u+.55*j,.444,.34,.197,k>0?0x346075:0x976243)
+    })
+   }
+   for(const s of [-1,1]){
+    post(s*width*.19,0,3,.129,2.84,dark)
+    lamp(s*width*.19,2.16,2.77,.22)
+   }
+   box(0,2.72,3,width,.23,.27,dark)
+   roof(width+1,8.2,2.76,2.69,.25,false)
+   for(let i=0;i<3;i++)box(0,-.27-i*.13,3.72+i*.4,3,.53,.43,oak)
+   if(school){
+    cat(-2.49,.112,.25,-.13,0xc17c34,'sit',.64)
+    cat(.1,.112,.32,.34,0x45362e,'loaf',.7)
+    cat(2.7,.112,-1.33,.05,0xab9b86,'sleep')
+    cat(-.54,.01,2.35,3,0xddd6cc)
+   }else cat(-1.62,0,2.77,1.2,0x96664f,'sleep')
+  })
+ }
+ // A ferry tied to the outer edge of the northern landing in open water.
+ only('thaw',()=>{
+  skiff(-109.51,-.125,-151.35,0)
+  beam([-110.23,.59,-152.87],[-110.84,1.97,-153.98],.055,wood)
+ })
  // Landings face one another. No passage on the ice.
  for(const [z,s] of [[-161,1],[-60,-1]]){
   for(let j=0;j<=14;j++){

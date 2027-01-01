@@ -1206,15 +1206,15 @@ function light(){
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-r*.0000018
  sun.shadow.normalBias=r*.00115;renderer.shadowMap.needsUpdate=true
  for(const [i,b] of [...$('seasons').children].entries()){
-  b.hidden=(!overview&&i>=2)||(i===4&&index<51)
+  b.hidden=(!overview&&i>=2)||(i===4&&(index<51||index>=54))
   b.setAttribute('aria-pressed',i===seasonIndex)
  }
  $('cloud').hidden=!overview||![0,2,3,13,23,24,36,37,38,45,48,49,50].includes(index)
  $('study').textContent=overview?'旧城近景':'返回江弯'
- $('menu').textContent=overview?'风物录 · 五十四景':'近景 · 十八景'
+ $('menu').textContent=overview?'风物录 · 六十景':'近景 · 十八景'
  $('region').textContent=overview?'猫猫游记　／　江弯试景':'猫猫游记　／　原街区习作'
  $('all').textContent=overview?'全城':'街区'
- $('desc').textContent=overview&&index>=51&&seasonIndex!==4?(spring?'江上空着。':'江面浮着冰。'):
+ $('desc').textContent=overview&&index===57&&seasonIndex===3?'摊子收了，屋檐下还留着一只猫。':overview&&index>=51&&index<54&&seasonIndex!==4?(spring?'江上空着。':'江面浮着冰。'):
   overview&&seasonIndex===3&&index===31?'从岸上挑一块冰，看看它能走多远。':
   overview&&seasonIndex===3&&isBoatView(index)?'浮冰还在，船留在棚里。':
   overview&&seasonIndex===3&&index===33?'岸冰还没散。':

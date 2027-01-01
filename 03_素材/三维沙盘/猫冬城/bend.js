@@ -204,7 +204,14 @@ export function buildBend(kit){
  function ground(x,z){
   const e=Math.max(Math.abs(x-218)-6,Math.abs(z+664)-6)
   const t=smooth(0,13,e)
-  return graded(x,z)*t+4.6*(1-t)
+  const y=graded(x,z)
+  if(z< -226&&z> -254&&x> -153&&x< -78){
+   for(const [u,v,w] of [[-134,-239,11.5],[-92,-242,7]]){
+    const d=max(abs(x-u)-w,abs(z-v)-4.5)
+    if(d<3)return T.MathUtils.lerp(raw(u,v),y,smooth(0,3,d))
+   }
+  }
+  return y*t+4.6*(1-t)
  }
  let seed=3145
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)

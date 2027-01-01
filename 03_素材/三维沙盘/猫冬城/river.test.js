@@ -7,7 +7,7 @@ import {sites,worldX,worldZ,planX,planZ} from './atlas.js'
 
 const main=riverViews(sites.map(([label,x,z])=>[label,x,0,z]))
 test('Each view has one place in the walking guide and a valid suggested sky',()=>{
- assert.equal(main.length,54)
+ assert.equal(main.length,60)
  const numbers=tours.flatMap(([,list])=>list)
  assert.deepEqual(numbers.sort((a,b)=>a-b),main.map((_,i)=>i+1))
  for(const v of main){
@@ -20,7 +20,7 @@ test('Each view has one place in the walking guide and a valid suggested sky',()
 test('Thaw is still unsafe for travel. Summer and spring share the sailing route',()=>{
  assert.deepEqual(seasons.filter((_,s)=>afloat(s)),['春深','盛夏'])
  assert.deepEqual(main.map((_,i)=>i).filter(isBoatView),[28,29,30])
- for(const [i,v] of main.entries())assert.equal(afloat(v[8]),isBoatView(i)||i===32||i===33||i>=48&&i<=50)
+ for(const [i,v] of main.entries())assert.equal(afloat(v[8]),isBoatView(i)||i===32||i===33||i>=48&&i<=50||i===55)
 })
 test('The boat passes from right to left on both sides of the ridge',()=>{
  // Local tangents on the south, east and north stretches in atlas.js.

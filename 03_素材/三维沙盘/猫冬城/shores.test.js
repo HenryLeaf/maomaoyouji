@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {waterField,lakes,channel} from './waters.js'
-import {benches} from './shores.js'
-import {lot} from './lots.js'
+import {benches,opposite,courts} from './shores.js'
+import {lot,intersects} from './lots.js'
 import {arrivalSeason,afloat} from './river.js'
 
 test('Downstream to the east, only the south bank retreats',()=>{
@@ -32,4 +32,10 @@ test('First snowfall is separate from both the ice season and normal ferry traff
  assert.equal(arrivalSeason(51,2,4),4)
  assert(!afloat(4))
  assert.equal(arrivalSeason(0,4),0)
+})
+
+test('隔江住屋避开小市、学堂与井前空地',()=>{
+ const {blocks}=opposite(()=>9,()=>40)
+ assert(blocks.length>0)
+ for(const h of blocks)for(const court of courts)assert(!intersects(h,court,0))
 })

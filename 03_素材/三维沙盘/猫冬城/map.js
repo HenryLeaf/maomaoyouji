@@ -4,6 +4,7 @@ import {river,routes,sites,planX as x,planZ as z,scale} from './atlas.js'
 import {alleys} from './lots.js'
 import {afloat} from './river.js'
 export const tours=[
+ ['落脚的地方',[55,56,57,58,59,60]],
  ['江的另一岸',[47,48]],
  ['翻山看湖',[49,50,51]],
  ['上游初雪',[52,53,54]],
@@ -84,6 +85,7 @@ export function streetPlan(bend,views,go){
    }
    for(const {w,points} of roads)path(line(points),w*.76,w>=3?'#b58e65':'#d2b894')
    for(const {points,w} of bend.westTown.far.roads)path(line(points),w,'#b58e65')
+   boxes([{x:-134,z:-239,a:0,w:23,d:8.2},{x:-92,z:-242,a:0,w:14,d:8.2}],'#713b29')
    boxes(bend.westTown.far.blocks,'#965d3d')
    boxes(bend.blocks,'#764832')
    boxes(blocks.filter(h=>h.levels===1),'#c5a382')
@@ -99,6 +101,7 @@ export function streetPlan(bend,views,go){
     [-112,-214,'对岸',861,366,48],[-460,10,'猫冬城',374,438,35],
     [-1050,876,'寒江上游',508,799,52]
    ]:[
+     [-112,-220,'隔江小城',821,176,57],
      [-36,0,'江弯老城',951,450,2],[-419,35,'松背',693,584,37],
      [-486,-30,'上街',652,301,40],[-875,-62,'西坡市',142,402,46],
      [-634,-289,'北埠',255,153,44],[-716,226,'南坡',199,624,38],
@@ -163,7 +166,7 @@ export function streetPlan(bend,views,go){
  panel.addEventListener('keydown',e=>e.stopPropagation())
  return (index,eye,aim,season,station)=>{
   focus={eye,aim,season,station}
-  draw(index>=34||eye.x< -330||Math.abs(eye.z)>580,index>=48||Math.abs(eye.z)>580)
+  draw(index>=34||eye.x< -330||Math.abs(eye.z)>580,index>=48&&index<54||Math.abs(eye.z)>580)
   for(const [b,n] of buttons)b.classList.toggle('on',index+1===n)
   panel.showModal();panel.scrollTop=0
  }

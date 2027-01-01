@@ -75,10 +75,11 @@ export function waterField(spine){
   if(d>40&&north+south===0)return h
   // The high ground behind the ferry faces south. Beyond it the creek
   // cuts through a much higher, forested divide below the lake.
-  const crest=9*bell(z+265+.08*x-9*sin(.036*x),37)
+  const terrace=step(190,345,-z)
+  const crest=terrace*(19+2.8*sin(.038*x))+2*bell(z+268+.08*x-7*sin(.036*x),36)
   const ridge=bell(z+455+28*cos(.012*x)+21*sin(.024*x),93)
   const fold=sin(.043*x+.052*z)+.72*cos(.063*x-.017*z)
-  const roll=7.3+crest+1.97*fold+ridge*(89+23*sin(x*.035)+14*fold)+
+  const roll=7.3+crest+1.97*fold+ridge*step(311,414,-z)*(74+11*sin(x*.035)+6*fold)+
     step(1030,1280,-z)*56+step(340,600,-z)*(10+6*sin(.027*x-.018*z)+4*fold)
   const inner=max(2,h)*(1-north)+north*roll
   const far=inner+south*(86+13*fold)*bell(z-618-.19*(x+969),115)
