@@ -12,8 +12,8 @@ import unicodedata
 from maintain import visible_lines, workspace_files
 
 HERE = Path(__file__).resolve().parent
-ROOTS = dict(zip('00_导航 01_世界 02_作品 03_素材 04_bad_case 05_寻道 99_归档 skill'.split(),
-                 '导航 世界 作品 素材 复盘 寻道 归档 技能'.split()))
+ROOTS = dict(zip('00_导航 01_世界 02_作品 03_素材 04_bad_case 05_寻道 06_灵光闪闪 99_归档 skill'.split(),
+                 '导航 世界 作品 素材 复盘 寻道 灵感 归档 技能'.split()))
 SOURCES = ('作者原话', *ROOTS.values())
 COMMANDS = {
     '模糊': '字片段、近似名、无声调拼音 → 登记对象与稿件候选',

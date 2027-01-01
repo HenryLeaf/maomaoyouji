@@ -117,6 +117,18 @@ class Catalog(unittest.TestCase):
             self.assertFalse(query.execute('全文', ['松风'], 0)[0]['行'])
             self.assertEqual(self.index_files(doc), (1, 0))
 
+    def test_inspiration_is_a_separate_source(self):
+        idea = Path('06_灵光闪闪/00_随手记.md')
+        world = Path('01_世界/小镇.md')
+        for page in (idea, world):
+            page.parent.mkdir(exist_ok=True)
+            page.write_text('小镇的松风')
+        self.index_files(idea, world)
+        with patch.object(query, 'build', lambda: build(self.root)):
+            for source, page in [('灵感', idea), ('世界', world)]:
+                rows = query.execute('全文', ['松风'], 0, source)[0]['行']
+                self.assertEqual([(row[1], row[2]) for row in rows], [(source, str(page))])
+
     def test_semantic_neighbors_without_literal_overlap(self):
         doc = Path('00_导航/短章.md')
         doc.write_text('松风 纸舟 青色\n松风 纸舟 红色\n纸舟漂远\n孤寂无言\n')

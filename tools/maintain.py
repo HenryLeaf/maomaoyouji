@@ -80,7 +80,7 @@ def workspace_files():
 def md_files():
     tracked = set(git("ls-files", "-z", "--", "*.md").split("\0"))
     return [p for p in workspace_files() if p.suffix.lower() == ".md"
-            and (str(p) in tracked or p.parts[0] in {"00_导航", "01_世界", "02_作品", "04_bad_case", "05_寻道", "skill"})]
+            and (str(p) in tracked or p.parts[0] in {"00_导航", "01_世界", "02_作品", "04_bad_case", "05_寻道", "06_灵光闪闪", "skill"})]
 
 
 def category(path):
