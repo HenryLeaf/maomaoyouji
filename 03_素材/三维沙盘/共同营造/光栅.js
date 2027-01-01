@@ -238,7 +238,7 @@ export function softwareRenderer(){
           const direct=max(0,(nx*sun.x+ny*sun.y+nz*sun.z)/norm)
           const dist=(p[a+2]+p[b+2]+p[c+2])/3
           const haze=clamp((dist-max(75,altitude*1.44))/(inst?range*1.67:4600))
-          const value=(.68+.14*sky+.4*direct)*(1-haze)
+          const value=(.68+.14*sky+(world.userData?.overcast ? .075 : .4)*direct)*(1-haze)
           veilR=fog[0]*haze;veilG=fog[1]*haze;veilB=fog[2]*haze
           r=cr;g=cg;blue=cb
           if(colors){

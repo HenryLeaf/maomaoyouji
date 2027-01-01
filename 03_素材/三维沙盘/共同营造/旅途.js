@@ -1,6 +1,6 @@
 import {metres,metrics,body} from './世界.js'
 import css from './旅途.css'
-export function travel({town,read,refresh,map,book,header,sound,foot,soft,act,sun,pause,groundWalk,restore,quiet}){
+export function travel({town,read,refresh,map,book,header,sound,foot,soft,act,sun,pause,groundWalk,restore,quiet,windProfile}){
  const id=k=>document.getElementById(k),click=k=>id(k)?.click()
  const host=document.createElement('div')
  host.id='south'
@@ -106,7 +106,9 @@ export function travel({town,read,refresh,map,book,header,sound,foot,soft,act,su
     for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(.7-.3*Math.cos(2*Math.PI*i/data.length))
     const wind=audio.createBufferSource(),filter=audio.createBiquadFilter(),volume=audio.createGain()
     wind.buffer=wave;wind.loop=true;filter.type='lowpass';filter.frequency.value=town==='猫冬城'?380:690
-    volume.gain.value=.038;wind.connect(filter).connect(volume).connect(audio.destination);wind.start()
+    volume.gain.value=.038
+    windProfile?.(filter.frequency,volume.gain,audio)
+    wind.connect(filter).connect(volume).connect(audio.destination);wind.start()
    }
    wantsWind=!wantsWind
    await syncSound()

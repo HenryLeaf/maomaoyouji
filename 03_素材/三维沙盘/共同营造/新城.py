@@ -1,10 +1,13 @@
 """新建米制试尺场。只创建不存在的目录，不写世界书。"""
 from pathlib import Path
-import argparse,re
+import argparse,re,json
 root=Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('name')
-name=parser.parse_args().name
+parser.add_argument('--land',choices=['河谷','坡岸','水湾'])
+parser.add_argument('--seed',type=int,default=1)
+args=parser.parse_args()
+name=args.name
 if not re.fullmatch('[一-龥]{2,10}',name) or name=='山下镇':parser.error('请用未占用的中文地名')
 city=root/name
 city.mkdir()
@@ -17,3 +20,10 @@ for filename in ['build.mjs','city.js']:
     (city/filename).write_text((root/'共同营造'/(filename+'.in')).read_text().replace('TOWNNAME',name))
 (city/'README.md').write_text('# '+name+' · 米制试尺场\n\n先核地点与地理依据。在 city.js 中替换坡面、街屋、居民和机位，保留尺度原件与检查。\n')
 print(city)
+
+if args.land:
+    config=dict(kind=args.land,seed=args.seed,years=3,omit=[],style={})
+    (city/'地方.json').write_text(json.dumps(config,ensure_ascii=False,indent=2)+'\n')
+    (city/'city.js').write_text((root/'共同营造'/'岸城.js.in').read_text().replace('TOWNNAME',name))
+    (city/'check.mjs').write_text((root/'共同营造'/'岸检.mjs.in').read_text())
+    (city/'README.md').write_text('# '+name+' · '+args.land+'试建\n\n按[共同营造](../共同营造/README.md)核对原件。地方.json 只给试建初值，非世界设定。\n')

@@ -1,0 +1,4 @@
+import {readFileSync} from 'node:fs'
+import {audit,river} from '../共同营造/河岸.js'
+const p=river(JSON.parse(readFileSync('地方.json','utf8')))
+console.log('已连通住宅',audit(p),'留空复核',p.rejected)

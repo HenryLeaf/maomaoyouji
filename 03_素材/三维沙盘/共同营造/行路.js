@@ -1,7 +1,7 @@
 // The camera and its orbit pivot translate together. Pitch belongs to W/S;
 // Q/E always move along world up, even while looking almost straight down.
 export const flightKeys=['KeyW','KeyS','KeyA','KeyD','KeyE','KeyQ']
-export function createFlight(camera,orbit,floor,bounds=()=>[445,330,655],metre=1){
+export function createFlight(camera,orbit,floor,bounds=()=>[445,330,655],metre=1,surface=null,passable=null){
  const vec=camera.position.clone(),offset=camera.position.clone(),eye=camera.position
  let walking=false,reach=0,previous=0
  function reset(){reach=previous=0}
@@ -23,10 +23,11 @@ export function createFlight(camera,orbit,floor,bounds=()=>[445,330,655],metre=1
   vec.setLength(stride/steps)
   const [west,bank,sky,east=445]=bounds()
   for(let i=0;i<steps;i++){
+   if(walking&&surface&&!passable(surface,eye.x,eye.z,eye.x+vec.x,eye.z+vec.z))break
    eye.add(vec)
    eye.x=Math.max(-west,Math.min(east,eye.x))
    eye.z=Math.max(-bank,Math.min(bank,eye.z))
-   eye.y=walking?floor(eye.x,eye.z)+.32/metre:Math.max(floor(eye.x,eye.z)+.247/metre,Math.min(sky,eye.y))
+   eye.y=walking?(surface||floor)(eye.x,eye.z)+.32/metre:Math.max(floor(eye.x,eye.z)+.247/metre,Math.min(sky,eye.y))
   }
   // A large aerial orbit must not send the next mouse drag through town.
   const height=eye.y-floor(eye.x,eye.z)
