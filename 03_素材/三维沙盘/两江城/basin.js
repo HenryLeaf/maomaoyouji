@@ -90,6 +90,13 @@ export function settlement(i){
   }
   return {sites,paths,bank,side}
 }
+// 两座小岛的岸线朝向相反。猫、板面和步行共用埠根的坡面。
+export function pierRamp(i){
+  const {x,z}=islands[i],{side,bank}=settlement(i)
+  const pier=z+bank,length=8.35,start=pier+side*6.37,end=start-side*length
+  const base=1.22,climb=ground(i,x,end)+.159-base
+  return {x,pier,side,base,start,end,length,climb,slope:-side*climb/length}
+}
 // 两江交汇。v 是长须江纵向中线以南的距离，u=x+z 跨越清水江。
 export function edge(x,side){
   return 1100+286/(1+exp(-x/510))+466*hill((x-140)/1420)

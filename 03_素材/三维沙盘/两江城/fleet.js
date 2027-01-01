@@ -11,6 +11,14 @@ river.add(ferry)
 const bayBoat=new T.Group()
 bayBoat.name='bay-boat'
 river.add(bayBoat)
+// 船身、乘客和活动跳板一起投影，留在原处的码头可以继续复用阴影。
+export const movingFleet=new Set([ferry,bayBoat])
+export function boatNearby(eye){
+  for(const b of movingFleet){
+    if(b.visible&&b.name!=='gangway'&&eye.distanceToSquared(b.position)<24**2)return true
+  }
+  return false
+}
 
 // 各船型独立放样。甲板、低船帮和底板共用同一断面，靠埠处留平口。
 function hull(kind){
@@ -121,6 +129,7 @@ function gangways(){
       plank.name='gangway'
       plank.position.set(x,pierHeight+thickness,pier.hinge)
       river.add(plank)
+      movingFleet.add(plank)
       ramps.push({plank,w,end,sign:pier.sign})
       group(plank,()=>{
         box(0,-thickness/2,pier.sign*length/2,width,thickness,length,0xce884c)
@@ -135,6 +144,13 @@ function gangways(){
 export function buildFleet(){
   vessel(ferry,0,0,0,'ferry',0x37716b)
   gangways()
+  group(river,()=>{
+    // 船边靠脚的小木台，水巷靠外的一小段候船板。与可走区域一起随水浮动。
+    for(const [x,z,w,d] of [[nap[0]-3.4,nap[1]+2.02,1.274,2.942],[-672.36,86.093,3.836,.772]]){
+      for(let j=0;j<15;j++)box(x,.25,z+d*((j+.5)/15-.5),w,.11,d/15-.006,j%2?0xb68053:wood)
+      for(const k of [-1,1])box(x+k*w*.389,.138,z,.103,.149,d,dark)
+    }
+  })
   vessel(river,...nap,-1.25,'passenger',0x558271,'nap')
   vessel(river,1630,-316,.94,'skiff')
   vessel(river,1116.94,588.68,-.09,'passenger',0xbb5535,'home')
@@ -178,6 +194,7 @@ export function buildFleet(){
     const b=new T.Group()
     vessel(b,0,0,0,'cargo',color)
     river.add(b)
+    movingFleet.add(b)
     craft.push({b,x,z,yaw})
   }
   vessel(bayBoat,0,0,0,'cargo',0xf7d299)

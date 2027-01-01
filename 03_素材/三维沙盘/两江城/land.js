@@ -1,3 +1,7 @@
+import {quayWalk,tread,incline} from './fittings.js'
+import {platform} from './walking.js'
+import {customers} from './streetStay.js'
+import {openHouse,roomShell,lodge} from './lodging.js'
 import {oldGrove,exchange,backLane,hamlet,reedBank,loneLanding} from './places.js'
 import {buildHousehold} from './household.js'
 import {address} from './joinery.js'
@@ -6,7 +10,7 @@ import {parcels,towers,court} from './districts.js'
 export {parcels}
 import {harbor,cutInlets} from './harbor.js'
 import {front,garden,streetLife,streetFronts,roofPaths,traders} from './neighbors.js'
-import {east,west,section,islands,terrainPoint,resolution,coast,ground,radius,bankPoint,settlement,tau} from './basin.js'
+import {east,west,section,islands,terrainPoint,resolution,coast,ground,radius,bankPoint,settlement,pierRamp,tau} from './basin.js'
 import {cat,stroll,dailyWalks} from './cats.js'
 import {pierHeight,berths} from './vessels.js'
 import * as T from 'three'
@@ -60,14 +64,15 @@ function home(site,i){
   const height=1.6*n+(shop&&n>1?.3:0),rise=n===1?1.1:shop?1.2:1.3
   const foundation=i===0?6.4:1.65
   local(x,y+.26,z,angle,()=>{
-    const through=i===0&&site.j===-51
+    const through=i===0&&site.j===-51,inn=i===4&&openHouse(site)
     box(0,-foundation/2-(through?.26:0),0,w,foundation,5,0x8e7a60)
     for(let level=0;level<n;level++){
-      if(through&&level===n-1)continue
+      if((through||inn)&&level===n-1)continue
       part('wall',0,height-(level+.5)*1.6,0,w,1.6,5,wall)
       if(level)box(0,height-level*1.6,0,w+.4,.15,5.44,roof)
     }
-    if(height>1.6*n)box(0,.15,0,w,.3,5,wood)
+    if(inn)roomShell(site,wall)
+    if(!inn&&height>1.6*n)box(0,.15,0,w,.3,5,wood)
     if(i<2){
       part('ridge',0,height,0,w+.71,rise,6.12,roof)
       if(i===1&&shop){
@@ -82,7 +87,7 @@ function home(site,i){
     }
     address(i,{...site,shop},height,rise*.89,roof,0)
     tile(0,height,0,w+.6,6.12,rise*.89,roof)
-    box(0,.5,2.51,.8,1,.06,wood)
+    if(!inn)box(0,.5,2.51,.8,1,.06,wood)
     for(const k of [-1,1]){
       post(k*(w/2-.23),0,3.235,.065,1.62,dark)
       lantern(k*(w/2-.45),1.35,3,.13)
@@ -187,6 +192,28 @@ function smallIsland(i){
   reedBank(i)
   const pier=z+bank
   box(x,1.015,pier+side*7,3.6,.35,18,dark)
+  platform(x,1.22,pier+side*7,3.6,18)
+  // 两侧留出靠船处。埠根铺上宽缓坡，接回原有石路，坡面与脚下托底共用顶高。
+  const {length,start,end,climb,slope}=pierRamp(i)
+  const angle=-Math.atan(slope)
+  for(let j=0;j<100;j++){
+    const t=(j+.5)/100,h=1.22+climb*t,v=start-side*t*length
+    box(x,h-.086/cos(angle),v,3.597,.172,length/100/cos(angle)+.001,j%5?0xb36e42:0xc08755,0,angle)
+    platform(x,h,v,3.597,length/100+.001,slope)
+    if(j%18===4)for(const k of [-1,1]){
+      post(x+k*1.707,.71,v,.051,h-.36,dark)
+      if(j%36===4&&k>0)lantern(x+k*1.707,h+.462,v,.111)
+      part('crown',x+k*(2+.141*cos(j)),h-.351,v,.41,.55,.68,leaf[j%5])
+    }
+  }
+  for(const k of [-1,1]){
+    beam([x+k*1.707,1.56,start],[x+k*1.707,1.56+climb,end],.044,wood)
+    for(let j=0;j<36;j++){
+      const u=x+k*(2.18+j*.345),v=pier+side*(.58+.35*sin(j))
+      part('crown',u,1.24+.38*cos(1.4*j),v,.65,.51+.39*sin(j),.638,slate,j)
+      if(j%2)part('crown',u,1.79+.125*sin(j),v-.131*side,.59,.49,.718,leaf[j%6],j)
+    }
+  }
   for(let j=0;j<60;j++){
     const v=pier+side*(j*.3-1.85)
     part('board',x,1.205,v,3.6,.03,.296,j%4?0xb16d40:0xcb8751)
@@ -220,7 +247,13 @@ function smallIsland(i){
     else part('crown',u,y,v,range(1,3),range(.8,2),range(1,3),pick(leaf))
   }
   if(i===2)tree(nap[0]-1.3,2,pier-2,17,leaf,true)
-  else for(let j=0;j<3;j++)cat(x+1-j,1.22,pier-12+j*.5,PI-.4*j,.39)
+  else{
+    const first=cat(x+.78,1.22,pier-12.3,PI-.56,.39)
+    cat(x-.179,1.22,pier-11.287,2.16,.368,undefined,true)
+    const third=cat(x-1.02,1.22,pier-12.777,1.977,.404)
+    first.action=t=>({yaw:.69*sin(t*.51),pitch:.17+.132*sin(t*.71)})
+    third.action=t=>({yaw:-.431*cos(t*.617),pitch:.181+.173*sin(t*.43)})
+  }
 }
 
 export function buildLand(){
@@ -231,16 +264,50 @@ export function buildLand(){
     local(x+65*s*quayScale,y,z,PI,()=>quay(s),quayScale)
   }
   shoreDetails()
+  // 旧岸外叠有涨落水留下的石脚，间隔露出背后的土岸。主航道与短埠栈板留空。
+  for(let j=0;j<79;j++){
+    const z=3.097+.177*j
+    const x=63.479+.099*(z-3)+.351*sin(1.5*z)+.129*cos(7.3*j)
+    for(let b=0;b<3;b++){
+      const r=.229+.075*sin(j*1.72+b)+.039*b
+      part('crown',x+b*.479,.298+.506*b+.203*cos(j*1.92+b),z,
+        r*1.93,r*1.55,r*1.79,[0x837365,0x947b60,0xb69871,0x70665d][(b+j)%4],j*.93,b*.46)
+    }
+    if(j%4===0)for(let b=0;b<6;b++){
+      const v=.641+.417*sin(b*5.02+j*.71)
+      beam([x+.211,v,z+.041*b],[x+.123+.138*cos(b*3.78),v+.518+.173*cos(2*b),z+.067*b],.018,0x818451)
+    }
+  }
   stroll(4.11,[[-523,834.32],[-516,834.28],[-512,834.33],[-511,834],[-512,833.6],[-522,833.64],[-523.87,833.95]],3)
   stroll(4.11,[[-386.7,833.8],[-382,834.32],[-375,834.22],[-374,833.46],[-381,833.52]],0,.36)
   stroll(5.85,[[185.1,168.97],[182.63,165],[186,160],[191.63,161.25],[193,166],[190.6,169.77]],4,.39,.305)
   stroll(8.59,[[-502.2,171.86],[-506,172.3],[-508,173.4],[-504,173.97],[-494,173.37],[-493.24,172.34]],7,.4,.43)
   buildHousehold()
   dailyWalks()
+  lodge()
+  customers()
 }
 // 复用上一轮短埠的局部坐标，随老城与商埠转向。两边的廊檐止于各自岸边。
 function quay(s){
   box(s*82.5,-4,0,35,15.98,80,stone)
+  // 岸墙沿水边分级退台，让低潮时露出的基脚也看得到支承。
+  for(let j=-36;j<=36;j++){
+    if(abs(j+4)<3)continue
+    const v=j*1.09,u=64.81-.22*sin(j*2.817)
+    for(let b=0;b<4;b++){
+      const d=.743+.172*cos(j*3+b)
+      box(s*(u-b*.372),3.463-b*.666,v,.97+b*.51,d,1.058,b%2?0x896451:0xad8762)
+    }
+    if(j%3!==0)part('crown',s*(u-1.031),.827+.34*sin(j),v,1.29,.639,.926,slate,j)
+    if(j%3===1||j%4===-2){
+      for(let m=0;m<5;m++){
+        const h=-.531-m*1.158
+        part('crown',s*(u-1.367-m*.24),h,v+.52*sin(4*j+m),1.33,.96,1.156,m%3?0x726657:slate,m)
+      }
+      for(let m=0;m<7;m++)beam([s*(u-1.66),-.29,v+.12*m],[s*(u-1.95-.181*sin(m*3)),1.165+.63*cos(j+m),v+.12*m],.033,0x97925a)
+    }
+    if(j%4===1||j%4===-3)part('crown',s*(u-.458),3.58,v,.571,.427,.572,leaf[abs(j)%5])
+  }
   for(let j=-4;j<=4;j++){
     const z=j*9
     const old=s<0
@@ -249,22 +316,53 @@ function quay(s){
     if(!old||abs(z)>13)house(77*s,4,z,old?PI/2:-PI/2,7.2,6.3,old?1:2,pick(walls),pick(roofs))
     if(!old||abs(z)>13){
       box(68*s,7.25,z,6.8,.36,9,slate,0,0,.115*s)
-      post(65.7*s,4,z-4,.19,3.33,dark)
-      lantern(65.7*s,6.53,z-3,.32)
+      // 码头正对的廊柱靠边，留出登岸后穿过长檐的路。
+      const pillar=!old&&j===0?1.14:z-4
+      post(65.7*s,4,pillar,.19,3.33,dark)
+      lantern(65.7*s,6.53,pillar+1,.32)
     }
   }
   group(summer,()=>{
     const z=-4
-    for(let j=0;j<17;j++){
-      const top=3.99-.051*j
-      box((64.5-j)*s,top-.18,z,1,.36,3.9,j%2?wood:0xac6036)
-      if(j%3===0)for(const k of [-1,1])post((64.5-j)*s,-7,z+k*1.87,.17,top+7.4,dark)
+    const q=quayWalk,K=quayScale
+    const along=d=>(65-d/K)*s,level=h=>4+(h-q.top)/K
+    // 保留候船处横板，中央留一条直路。靠老城一侧接上歇脚处。
+    for(let j=0;j<12;j++){
+      const x=along((j+.5)*q.upper/12)
+      box(x,3.82,z,q.upper/12/K,.36,3.9,j%2?wood:0xac6036)
     }
-    // 末段留平，给跳板的绳环和横档留位置。
-    for(let j=0;j<20;j++){
-      const x=(47.62-j*.75)*s,top=3.14+Math.min(1,(j+1)/16)*((pierHeight-1.4)/quayScale-3.14)
-      box(x,top-.19,z,.76,.38,3.9,wood)
-      if(j%4===3)for(const k of [-1,1])post(x,-7,z+k*1.87,.15,top+7.4,dark)
+    if(s<0)for(let j=10;j<17;j++){
+      const top=3.99-.051*j
+      box((64.5-j)*s,top-.18,-.77,1,.36,2.57,j%2?wood:0xac6036)
+      if(j%3===1)post((64.5-j)*s,-7,.381,.123,top+7.2,dark)
+    }
+    // 迎江的立面入夜后仍看得见铜包边。每隔几阶换一块浅木。
+    for(let j=0;j<q.steps;j++){
+      const d=q.upper+(j+.5)*q.run,x=along(d),top=level(tread(d))
+      box(x,top-.146,z,q.run/K,.292,3.9,j%5===0?0xe1a768:j%2?0xb36234:0x824533)
+      box(x-s*q.run/(2*K),top-.018,z,.028,.038,3.81,j%5===0?cream:0xe5ac63)
+    }
+    const angle=Math.atan(s*(q.top-q.base)/q.span)
+    for(let j=0;j<64;j++){
+      const d=(j+.5)*q.span/64
+      box(along(d),level(incline(d))-.15/cos(angle),-7.35,q.span/64/K/cos(angle)+.003,.3,2.8,
+        j%4?0xa5613a:0xd19252,0,0,angle)
+    }
+    for(const lateral of [-2.13,-6.02,-8.61]){
+      for(let j=0;j<=8;j++){
+        const d=q.span*j/8,x=along(d),h=level(lateral< -8?incline(d):tread(d))
+        post(x,-7,lateral,.081,h+7.88,dark)
+        if(j%2===1&&lateral> -3)lantern(x,h+.581,lateral,.173)
+        if(j===8)break
+        const v=q.span*(j+1)/8
+        const end=level(lateral< -8?incline(v):tread(v))
+        beam([x,h+.86,lateral],[along(v),end+.86,lateral],.066,0xb66935)
+      }
+    }
+    // 末段留平，给跳板和转往缓坡的猫留地方。
+    for(let j=0;j<6;j++){
+      const d=q.span+(j+.5)*(q.lower-q.span)/6
+      box(along(d),level(q.base)-.16,-5.4,(q.lower-q.span)/6/K,.32,6.7,j%2?wood:0xc78649)
     }
   })
   for(const [u,v,a,size] of [[67,-32,1.45,.98],[69,-26,2.84,.84],[69.2,-24.8,-2.4,1.08],[67.8,32,1.62,1.05],[68.5,30.1,.14,.78],[72,18,.54,.9],[67,9,1.22,.87],[66.1,-13,1.04,1.07],[68,-14,1.78,.73],[70,-1,-.55,.86]]){
@@ -272,10 +370,11 @@ function quay(s){
     cat(s*u,4,v,-s*a,size,undefined,u===72||v===30.1)
   }
   group(summer,()=>{
-    for(const [j,z,size,angle] of [[3,-3.7,1,-.48],[8,-5.1,.95,.4],[10,-4.8,1.1,1.11],[10,-3.1,.67,1.86],[14,-4.3,.92,1.64]]){
-      cat((64.5-j)*s,3.99-.051*j,z,-s*angle,size,undefined,j===8)
+    for(const [j,z,size,angle] of [[3,-2.96,1,-.48],[8,-5.1,.95,.4],[10,-4.8,1.1,1.11],[10,-3.1,.67,1.86],[6,-2.97,.92,1.64]]){
+      cat((64.5-j)*s,4,z,-s*angle,size,undefined,j===8)
     }
   })
+  if(s<0)platform(75.12,5.88,-8.752,5.28,2.57)
   if(s<0)oldCourt()
   else stalls()
 }
@@ -285,7 +384,7 @@ function oldCourt(){
   for(const k of [-1,1]){
     box(-69,6.7,4+k*3.75,6,3.6,.29,cream)
     post(-66.55,4,4+k*3,.14,4.1,dark)
-    lantern(-65.9,7.11,4+2.68*k,.29)
+    lantern(-65.97,7.11,4+2.11*k,.29)
   }
   tile(-69.7,8.14,4,10.5,11,2)
   box(-66.68,5.22,4,1.14,.2,7.68,0xc4844b)
@@ -304,6 +403,13 @@ function oldCourt(){
   for(let j=0;j<3;j++)post(-80.9,11.2,20.2+j*.62,.29,.58,0x9d4729)
 }
 function stalls(){
+  group(summer,()=>{
+    for(let i=0;i<13;i++){
+      box(60.012,3.729,27.94-i*.681,5.96,.23,.676,i%3?0xb26b41:wood)
+      if(i%4===0)post(57.211,-6,27.94-i*.681,.14,10.152,dark)
+    }
+    for(let i=1;i<=4;i++)box(60.012,3.729,27.94+i*.681,5.96,.23,.676,wood)
+  })
   cat(65.6,4,12,-1.5,1.09,2)
   group(summer,()=>{
     for(let n=0;n<5;n++){

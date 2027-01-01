@@ -1,3 +1,5 @@
+import {fittings,quayWalk} from './fittings.js'
+import {verifyScale} from './verify-scale.mjs'
 import {advanceCats} from './cats.js'
 import {greet,population} from './life.js'
 import {updateHousehold} from './household.js'
@@ -8,7 +10,7 @@ import {Matrix4, Vector3, PerspectiveCamera, Raycaster} from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {createMover} from './navigation.js'
 import {ground,coast,islands,radius,west,east,mid,section,settlement,terrainPoint,resolution,grade,bankPoint} from './basin.js'
-import {views, waters, crossing, bed, pools,dockEast,dockWest} from './map.js'
+import {views, waters, arrival, crossing, bed, pools,dockEast,dockWest} from './map.js'
 import {scene, world, finish, feast, summer, winter} from './model.js'
 import {buildLand,parcels} from './land.js'
 import {buildFleet, moveFleet} from './fleet.js'
@@ -420,6 +422,7 @@ test('二十只活动猫在街巷、屋脊和埠头绕圈，足底不穿地，�
   assert.equal(movers.length,20)
   const still=residents(0,0).places
   const start=movers.map(m=>m.position.clone())
+  assert.ok(start[17].y>2&&start[18].y>2)
   const targets=start.map(p=>still.filter(q=>q.distanceTo(p)<27&&q.distanceTo(p)>.23))
   const previous=start.map(v=>v.clone())
   const span=movers.map(()=>0)
@@ -436,17 +439,27 @@ test('二十只活动猫在街巷、屋脊和埠头绕圈，足底不穿地，�
       for(const other of targets[i]){
         assert.ok(Math.hypot(q.x-other.x,q.z-other.z)>.36,'散步路线太近 '+[i,q.x,q.z,other.x,other.z])
       }
-      const floor=({2:5.85,3:8.59,4:5.856,14:7.63,15:9.55,16:62.552,17:1.22,18:1.22})[i]??4.11
+      const pier=i===17||i===18
+      const floor=pier?0:({2:5.85,3:8.59,4:5.856,14:7.63,15:9.55,16:62.552})[i]??4.11
       m.updateMatrixWorld()
       const foot=m.children.filter(c=>c.isGroup).map(leg=>{
         const dot=leg.getObjectByName('dot'),matrix=new Matrix4()
         dot.getMatrixAt(dot.count-1,matrix)
         const e=matrix.premultiply(dot.matrixWorld).elements
+        if(pier){
+          // 用步行网格在爪垫前后取得真实切面，坡脚同时检验平段与斜段。
+          const height=dz=>support(e[12],e[14]+dz,5,0)-.41
+          const y=height(0),g=(height(.14)-height(-.14))/.28
+          const edge=t=>Math.hypot(e[1]-t*e[2],e[5]-t*e[6],e[9]-t*e[10])
+          const gap=e[13]-y-edge(g)
+          assert.ok(gap>=-.0015&&gap<.05,'栈桥爪垫 '+[i,j,gap])
+          return gap
+        }
         return e[13]-Math.hypot(e[1],e[5],e[9])
       })
       assert.equal(foot.length,4)
-      if(stops[i])close(Math.max(...foot),floor)
-      if(i!==19)close(Math.min(...foot),floor)
+      if(stops[i])close(Math.max(...foot),floor,pier?.0015:.0001)
+      if(i!==19)close(Math.min(...foot),floor,pier?.0015:.0001)
       else assert.ok(Math.min(...foot)>=floor-.0001,'小橘猫落地 '+[j,...foot])
       assert.ok(Math.max(...foot)<floor+(i===19?.23:.05))
     })
@@ -485,7 +498,7 @@ test('每只猫都绑定了关节，近处点中一只猫会慢眨眼，拉远�
   assert.ok(height(partWorld(server.slots.eyes[0]))>.01)
   advanceCats(5,eye.clone().addScalar(100))
   assert.equal(greet(ray,5),undefined)
-  server.touch=-100
+  server.touch=-100;server.familiar=false;server.away=false;server.returned=undefined
 })
 
 test('送盏时爪尖贴托边，收回也不悬空，两面看都是同一张案',()=>{
@@ -499,8 +512,8 @@ test('送盏时爪尖贴托边，收回也不悬空，两面看都是同一张�
       advanceCats(t,eye)
       updateHousehold(t)
       const paw=partWorld(server.slots.leg1[1]).elements
-      close(paw[14]+paw[10],tray.position.z-.137,.006)
-      close(paw[13]-paw[5],tray.position.y+.013,.002)
+      close(paw[14]+paw[10],tray.position.z-fittings.trayD/2,.006)
+      close(paw[13]-paw[5],tray.position.y+fittings.trayH,.002)
     }
   }
   updateHousehold(0)
@@ -629,4 +642,328 @@ test('在老栈能横向挪步靠近柱子，也能在不同水位退回柱间',
     for(let j=0;j<4;j++)move(0,-1,false,.1,w)
     assert.ok(eye.x>initial.x)
   }
+})
+
+test('直接读取外部器物原件，缺条目或尺寸变化必须重新校核', async()=>{
+  const {readFileSync}=await import('node:fs')
+  const doc=readFileSync(new URL('../../../01_世界/器物设定/南国底层器物设定_v0.1.md',import.meta.url),'utf8')
+  assert.match(verifyScale(),/^[0-9a-f]{64}$/)
+  assert.throws(()=>verifyScale(doc.replace('| 盏口外径 |','| 缺项 |')),/盏口外径/)
+  assert.throws(()=>verifyScale(doc.replace(/本文按 \*\*H＝[\d.]+ cm/,'本文按 **H＝99 cm')),/肩高/)
+})
+
+test('小扇开口让耳尖、披巾和尾梢完整经过，测量往返时穿过门框的顶点',()=>{
+  const flap=scene.getObjectByName('swing-door')
+  const actor=scene.getObjectsByProperty('name','strolling-cat')[4]
+  const eye=eyeAt('门下小扇'),point=new Vector3(),m=new Matrix4()
+  const seen=new Set()
+  for(let i=0;i<1100;i++){
+    const t=i/50
+    advanceCats(t,eye)
+    updateHousehold(t)
+    if(Math.abs(actor.position.z-flap.position.z)>.46)continue
+    actor.updateMatrixWorld()
+    actor.traverse(mesh=>{
+      if(!mesh.isInstancedMesh||mesh.name==='box')return // 胡须可弯
+      for(let j=0;j<mesh.count;j++){
+        mesh.getMatrixAt(j,m)
+        m.premultiply(mesh.matrixWorld)
+        const p=mesh.geometry.attributes.position
+        for(let k=0;k<p.count;k++){
+          point.fromBufferAttribute(p,k).applyMatrix4(m)
+          if(Math.abs(point.z-flap.position.z)>.077)continue
+          seen.add(mesh.name+Math.sign(flap.rotation.x))
+          assert.ok(Math.abs(point.x-flap.position.x)<fittings.doorW/2,mesh.name)
+          assert.ok(point.y<flap.position.y,mesh.name)
+          assert.ok(Math.abs(flap.rotation.x)>1.26)
+        }
+      }
+    })
+  }
+  for(const type of ['head','shawl','tip','tail'])for(const dir of [-1,1])assert.ok(seen.has(type+dir))
+  advanceCats(0,eye);updateHousehold(0)
+})
+
+test('饮盏时鼻尖在盏口上方，席上的客猫和离座的客猫不会同时出现',()=>{
+  const guest=population().find(c=>c.parent.name==='tea-guest')
+  const moving=population().find(c=>c.parent.name==='leaving-tea')
+  const tray=scene.getObjectByName('tea-tray')
+  assert.equal(guest.scarf,moving.scarf)
+  for(let j=0;j<265;j++){
+    const t=j/10
+    advanceCats(t,eyeAt('檐下两盏'))
+    updateHousehold(t)
+    assert.notEqual(guest.parent.visible,moving.parent.visible)
+    if(t>=4.75&&t<=9.1){
+      const nose=new Vector3().setFromMatrixPosition(partWorld(guest.slots.face.at(-1)))
+      const delta=nose.sub(tray.position)
+      assert.ok(Math.hypot(delta.x,delta.z)<fittings.cupW/2)
+      assert.ok(delta.y>fittings.trayH+fittings.cupH-.001&&delta.y<fittings.trayH+fittings.cupH+.02)
+    }
+  }
+  advanceCats(0,eyeAt('檐下两盏'));updateHousehold(0)
+})
+
+test('两户能沿正门走到后窗，低窗不穿墙，廊下留出避开三花的路',()=>{
+  for(const [title,goal] of [['黄墙屋门前',828],['廊上人家',828],['后巷听水',-378],['临江低窗',67.8]]){
+    const {eye,move}=walking(title)
+    const origin=eye.clone()
+    for(let j=0;j<24;j++){
+      advanceCats(1,eye)
+      move(1,0,false,.1,0)
+      if(title==='后巷听水')assert.ok(Math.hypot(eye.x+380.64,eye.z-819.81)>.29)
+    }
+    if(title==='后巷听水')assert.ok(eye.x>goal)
+    else if(title==='临江低窗')assert.ok(eye.x>goal&&eye.x<origin.x-.5)
+    else assert.ok(eye.z<goal&&eye.z>825.8)
+  }
+})
+
+test('声场随转身换侧，走进低窗后高频与水声衰减',async()=>{
+  const {hearing}=await import('./sound.js')
+  const porch=eyeAt('后巷听水'),right=new Vector3(0,0,1)
+  const hear=pos=>hearing(pos,right,0,false,0)
+  const a=hear(porch)
+  right.negate()
+  assert.ok(a.riverPan<0&&hear(porch).riverPan>0)
+  const room=hear(eyeAt('临江低窗'))
+  assert.ok(room.lowpass<a.lowpass&&room.water<a.water)
+  assert.ok(hear(eyeAt('门下小扇')).door>hear(porch).door)
+})
+
+test('街岛两铺的货筐依次穿过各自门洞，收完后可还原，合盖声晚于落筐',async()=>{
+  const {trade,rooms,rackEvents}=await import('./lodging.js')
+  const loads=scene.getObjectsByProperty('name','market-basket')
+  assert.ok(loads.length>=6)
+  const center=g=>{
+    const mesh=g.getObjectByName('post')
+    const at=new Matrix4()
+    mesh.getMatrixAt(0,at);mesh.updateWorldMatrix(true,false)
+    return new Vector3().setFromMatrixPosition(at.premultiply(mesh.matrixWorld))
+  }
+  trade(0,0,true)
+  const testLoads=loads.map(g=>({g,start:center(g)})).filter(({start})=>Math.abs(start.x+281)<1.8)
+  assert.equal(testLoads.length,6)
+  const supports=[]
+  const decks=['market-base','basket-runner'].flatMap(name=>scene.getObjectsByProperty('name',name))
+  for(const deck of decks){
+    const mesh=deck.getObjectByName('box')
+    mesh.updateWorldMatrix(true,false)
+    for(let j=0;j<mesh.count;j++){
+      const m=new Matrix4()
+      mesh.getMatrixAt(j,m);m.premultiply(mesh.matrixWorld)
+      const a=m.elements
+      if(Math.abs(a[13]+Math.abs(a[5])/2-4.26)<.001)
+        supports.push([a[12],a[14],Math.abs(a[0])/2,Math.abs(a[10])/2])
+    }
+  }
+  assert.ok(supports.length>=6)
+  const events=[]
+  const seen=new Set()
+  for(let i=1;i<551;i++){
+    trade(2,i/100,false)
+    events.push(...rackEvents.filter(e=>Math.abs(e.x+281)<1.8&&e.z<834))
+    for(const {g,start} of testLoads){
+      const room=rooms.find(r=>Math.abs(r.x+279)<1&&Math.sign(r.z-834)===Math.sign(start.z-834))
+      const pos=center(g)
+      assert.ok(Math.abs(pos.y-.048-4.26)<.001)
+      assert.ok(supports.some(([x,z,w,d])=>Math.abs(pos.x-x)<=w+.001&&Math.abs(pos.z-z)<=d+.001),JSON.stringify({pos,start,i}))
+      for(const other of testLoads)if(other.g!==g)assert.ok(pos.distanceTo(center(other.g))>.416)
+      if(Math.abs(pos.z-room.front)<.286){
+        seen.add(g)
+        assert.ok(Math.abs(pos.x-room.door)+.206<.694-.047)
+      }
+    }
+  }
+  assert.equal(seen.size,6)
+  assert.deepEqual(events.map(e=>e.roll?'转':e.lid?'盖':'入'),['转','入','转','入','转','入','盖'])
+  for(const {g,start} of testLoads)assert.ok(Math.abs(center(g).z-start.z)>1.6)
+  trade(0,6,true)
+  for(const {g,start} of testLoads)assert.ok(center(g).distanceTo(start)<.001)
+})
+
+
+test('点过的醒猫在离开后认出一次回访，未走远不能连续触发',()=>{
+  const server=population().find(c=>c.parent.name==='window-seat')
+  const eye=eyeAt('檐下两盏')
+  advanceCats(28,eye)
+  const pt=new Vector3(0,server.chin,server.snout).applyMatrix4(server.direction)
+  assert.equal(greet(new Raycaster(eye,pt.sub(eye).normalize()).ray,28)?.id,server.id)
+  advanceCats(31,eye.clone().addScalar(33));advanceCats(34,eye)
+  assert.equal(server.returned,34)
+  advanceCats(57,eye)
+  assert.equal(server.returned,34)
+  server.touch=-100;server.familiar=false;server.returned=undefined
+})
+
+test('收摊时两位摊主的右爪跟着摇柄转，收完松爪',async()=>{
+  const {trade}=await import('./lodging.js'),{visit}=await import('./streetStay.js')
+  const at=eyeAt('收摊之前')
+  trade(0,0,true)
+  const wheels=scene.getObjectsByProperty('name','basket-winch').filter(w=>w.position.distanceTo(at)<7)
+  assert.equal(wheels.length,2)
+  for(let i=0;i<53;i++){
+    const t=i*.1
+    trade(2,t,false);visit(t,2);advanceCats(t,at)
+    if(i<4||i>48)continue
+    for(const w of wheels){
+      const seller=population().find(c=>c.parent.name==='shopkeeper'&&c.parent.position.distanceTo(w.position)<.57)
+      assert.ok(seller)
+      const paw=new Vector3().setFromMatrixPosition(partWorld(seller.slots.leg1[1]))
+      const k=w.position.z>834?-1:1
+      const grip=new Vector3(.042,0,k*.055).applyQuaternion(w.quaternion).add(w.position)
+      grip.y+=.031
+      assert.ok(paw.distanceTo(grip)<.002)
+    }
+  }
+  trade(0,6,true);visit(6,0);advanceCats(0,at)
+})
+
+test('步行在商埠岸沿止步，东南小岛能从埠根上坡走回岛上',()=>{
+  for(const [w,{y}] of waters.entries()){
+    setLight(w,0)
+    const {eye,aim,controls,move}=walking('老栈柱下')
+    eye.y+=y;aim.y+=y;controls.update()
+    for(let j=0;j<30;j++)move(1,0,false,.1,w,true)
+    assert.ok(eye.z>159.54&&eye.z<161.3)
+  }
+  setLight(0,0)
+  const {eye,aim,controls,move}=walking('苇岸归舟')
+  aim.set(1120,1.949,602.71);controls.update()
+  for(let j=0;j<104;j++)move(1,0,false,.1,0,true)
+  assert.ok(eye.z>603.7&&eye.y>2.68,eye.toArray().join())
+})
+
+
+test('近景初始落脚，逐景按步行键都能起步，短埠和屋脊能继续走',()=>{
+  let checked=0
+  for(const view of views){
+    const {eye,controls,move}=walking(view.title)
+    if(controls.getDistance()>18)continue
+    const origin=eye.clone(),w=view.water??0
+    setLight(w,view.light??0)
+    for(let j=0;j<12;j++){
+      advanceCats(j*.1,eye)
+      move(1,0,false,.1,w,true)
+    }
+    const dist=Math.hypot(eye.x-origin.x,eye.z-origin.z)
+    assert.ok(dist>.25,view.title)
+    if(['等船的猫','屋脊小路'].includes(view.title))assert.ok(dist>1.3)
+    checked++
+  }
+  assert.equal(checked,32)
+  setLight(0,0)
+})
+
+
+test('俯身转柄时披布面片随背部起伏，取三角形边中点和中心查穿插',async()=>{
+  const {trade}=await import('./lodging.js'),{visit}=await import('./streetStay.js')
+  const eye=eyeAt('收摊之前')
+  trade(0,0,true)
+  const at=(shape,cat)=>cat.slots.breath.find(p=>p.batch.mesh.name===shape)
+  for(let j=0;j<=52;j++){
+    const t=j/10
+    trade(2,t,false);visit(t,2);advanceCats(t,eye,true)
+    const sellers=population().filter(c=>c.parent.name==='shopkeeper'&&c.point.distanceTo(eye)<7)
+    assert.equal(sellers.length,2)
+    for(const cat of sellers){
+      const shawl=at('shawl',cat),body=at('coat',cat)
+      const relative=partWorld(body).invert().multiply(partWorld(shawl))
+      const g=shawl.batch.mesh.geometry,idx=g.index
+      const v=i=>new Vector3().fromBufferAttribute(g.attributes.position,idx.getX(i)).applyMatrix4(relative)
+      for(let i=0;i<idx.count;i+=3){
+        const a=v(i),b=v(i+1),c=v(i+2)
+        assert.ok(a.clone().add(b).add(c).divideScalar(3).length()>1.02)
+        for(const [one,two] of [[a,b],[b,c],[c,a]])assert.ok(one.clone().lerp(two,.5).length()>1.02)
+      }
+    }
+  }
+  trade(0,6,true);visit(6,0);advanceCats(0,eye)
+})
+
+test('滑台上过筐时，客猫一侧仍留出从街到屋里的通路',async()=>{
+  const {trade}=await import('./lodging.js'),{visit}=await import('./streetStay.js')
+  for(const phase of [0,.72,1.68,3.37]){
+    const {eye,aim,controls,move}=walking('黄墙屋门前')
+    eye.x+=.233;aim.x+=.233;controls.update()
+    trade(0,0,true)
+    for(let j=0;j<44;j++){
+      const t=phase+j/10
+      trade(2,t,false);visit(t,2);advanceCats(t,eye,true)
+      for(const g of scene.getObjectsByProperty('name','market-basket')){
+        const mesh=g.getObjectByName('post'),m=new Matrix4()
+        mesh.getMatrixAt(0,m);mesh.updateWorldMatrix(true,false)
+        const p=new Vector3().setFromMatrixPosition(m.premultiply(mesh.matrixWorld))
+        assert.ok(Math.hypot(eye.x-p.x,eye.z-p.z)>.36)
+      }
+      move(1,0,false,.1,0,true)
+    }
+    assert.ok(eye.z<829)
+  }
+  trade(0,10,true);visit(10,0);advanceCats(0,eyeAt('黄墙屋门前'))
+})
+
+
+test('平水、冬桥、春涨往返均能在到达埠起步，继续走向岸上',()=>{
+  for(const w of [0,1,2])for(const old of [true,false]){
+    const {eye,aim,move,controls}=walking('等船的猫'),pose=arrival(w,old)
+    eye.fromArray(pose.eye);aim.fromArray(pose.aim)
+    setLight(w,0);controls.update()
+    const dir=old?1:-1
+    const start=eye.x
+    for(let i=0;i<17;i++){
+      advanceCats(i*.1,eye)
+      move(1,0,false,.1,w,true)
+      assert.ok(eye.x*dir>0)
+    }
+    assert.ok((eye.x-start)*dir>1.45,JSON.stringify({w,old,start,eye}))
+  }
+  setLight(0,0)
+})
+
+test('平水两端的铜边木阶和邻近缓坡各自能走通，过长檐不撞廊柱',()=>{
+  setLight(0,1)
+  for(const old of [false,true])for(const lane of [1.594,2.96]){
+    const {eye,aim,move,controls}=walking('等船的猫'),pose=arrival(0,old)
+    eye.fromArray(pose.eye);aim.fromArray(pose.aim)
+    eye.z=aim.z=lane;controls.update()
+    const dir=old?1:-1
+    for(let i=0;i<106;i++){
+      const before=eye.clone()
+      advanceCats(i*.1,eye)
+      move(1,0,false,.1,0,true)
+      assert.ok((eye.x-before.x)*dir>.12,JSON.stringify({old,lane,i,eye}))
+      assert.ok(eye.y>=before.y-.061&&eye.y<before.y+.2)
+    }
+    assert.ok(eye.y>quayWalk.top)
+  }
+  setLight(0,0)
+})
+
+test('固定机位留在水上，离船后篷下的阴影随船离开',()=>{
+  const w=248,h=156
+  function capture(){
+    let pixels
+    const ctx={
+      createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}),
+      putImageData:img=>{pixels=new Uint32Array(img.data.buffer.slice(0))}
+    }
+    const renderer=softwareRenderer({style:{},getContext:()=>ctx})
+    renderer.setSize(w,h)
+    return (camera,light)=>{renderer.render(camera,light);return pixels}
+  }
+  for(const water of [0,2]){
+    const camera=new PerspectiveCamera(57,w/h,.036,34000)
+    const [x,y,z]=crossing(water,.35)
+    camera.position.set(x+1,y+2.3,z+4.5)
+    camera.lookAt(x,y,z)
+    setLight(water,0);moveFleet(water,0,.35)
+    const locked=capture(),before=locked(camera,0)
+    moveFleet(water,0,.68)
+    const after=locked(camera,0),fresh=capture()(camera,0)
+    assert.ok(before.some((v,i)=>v!==after[i]),'船没有移动')
+    const different=after.reduce((n,v,i)=>n+(v!==fresh[i]),0)
+    assert.equal(different,0,'原机位有残影 '+different)
+  }
+  setLight(0,0);moveFleet(0,0,0)
 })

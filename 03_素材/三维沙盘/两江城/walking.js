@@ -1,14 +1,15 @@
 // 只对从上面接近的镜头托底，保留篷下和廊下的视线。
+import {quayWalk,tread,incline} from './fittings.js'
 import {ground} from './basin.js'
 import {inlets} from './streets.js'
-import {waters,dockEast,dockWest} from './map.js'
+import {waters,dockEast,dockWest,nap} from './map.js'
 import {berths,pierHeight} from './vessels.js'
 const {floor,abs,min,max,hypot}=Math
 const roofs=new Map()
 const key=(x,z)=>[floor(x/16),floor(z/16)].join(',')
 const decks=new Map()
-export function platform(x,y,z,w,d){
-  const rect={x,y,z,w:w/2,d:d/2}
+export function platform(x,y,z,w,d,slope=0){
+  const rect={x,y,z,w:w/2,d:d/2,slope}
   for(let i=floor((x-w/2)/16);i<=floor((x+w/2)/16);i++){
     for(let j=floor((z-d/2)/16);j<=floor((z+d/2)/16);j++){
       const k=i+','+j
@@ -32,7 +33,7 @@ export function support(x,z,eye,water){
   let top=-Infinity
   const add=h=>{if(eye>=h-.015)top=max(top,h+.36)}
   for(const r of decks.get(key(x,z))??[]){
-    if(abs(x-r.x)<=r.w&&abs(z-r.z)<=r.d)top=max(top,r.y+.41)
+    if(abs(x-r.x)<=r.w&&abs(z-r.z)<=r.d)top=max(top,r.y+(z-r.z)*r.slope+.41)
   }
   if(x>0){
     for(const {a,b,dx,dz,length} of roofs.get(key(x,z))??[]){
@@ -49,9 +50,14 @@ export function support(x,z,eye,water){
     const m=(p.end-.36-x)/.226
     if(d>p.half-1.58&&d<p.half-.28&&m>=-.5&&m<62.5)add(ground(1,p.end,p.z)+.15-Math.round(m)*.139)
   }
-  if(water===0&&abs(z-1.6)<.78){
+  if(abs(x-nap[0]+3.4)<.637&&abs(z-nap[1]-2.02)<1.471)add(waters[water].y+.305)
+  if(abs(x+672.36)<1.918&&abs(z-86.093)<.386)add(waters[water].y+.305)
+  if(water===0&&x>-143.2&&x< -140.8&&z> -12.37&&z< -7.77)add(2.936)
+  if(water===0&&x>=dockEast-6.8&&x<=dockEast-4&&z>-.204&&z<=.823)
+    add(2.996-.0204*floor((dockEast-x)/.4))
+  if(water===0&&z>=.82&&z<=3.5){
     const d=x>0?dockEast-x:x-dockWest
-    if(d>=0&&d<12.8)add(d<6.8?2.996-.0204*floor(d/.4):2.656+(pierHeight-2.656)*min(1,(1+floor((d-6.8)/.3))/16))
+    if(d>=0&&d<quayWalk.lower)add(z<2.38?tread(d):incline(d))
   }
   if(water===2&&abs(z+63)<1.5){
     const d=17-abs(x-berths[2].x[x>0?0:1])

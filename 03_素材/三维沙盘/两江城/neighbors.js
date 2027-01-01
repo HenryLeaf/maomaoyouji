@@ -1,3 +1,5 @@
+import {fittings,courtyard} from './fittings.js'
+import {openHouse,stock} from './lodging.js'
 import {cat} from './cats.js'
 import {address} from './joinery.js'
 import {ground,islands} from './basin.js'
@@ -24,9 +26,10 @@ export function pot(x,y,z,n){
     if(n%3)part('crown',u,y+h+.13,v,.061,.058,.071,flowers[n%4])
   }
 }
-export function stall(x,y,z,n){
-  box(x,y+.075,z,1.58,.146,.49,wood)
+export function stall(x,y,z,n,bin=null){
+  if(bin==null||bin===-1)box(x,y+.075,z,1.58,.15,.49,wood)
   for(let j=0;j<3;j++){
+    if(bin!=null&&j!==bin)continue
     const u=x+(j-1)*.48
     if(n%3===0){pot(u,y+.15,z,n+j);continue}
     post(u,y+.15,z,.206,.096,0xad723d)
@@ -183,6 +186,18 @@ export function streetLife(sites){
       platform(s.x,4.11,s.z,7.5,6.22)
       local(s.x,4.11,s.z,s.angle,()=>{
         box(0,-.33,0,7.5,.66,6.22,0xb27b45)
+        // 树院临街的空处接宽石沿，边角下面砌退台，露出的土坡种草。
+        for(const k of [-1,1]){
+          const edge=k*4.146,run=1.39
+          box(edge,-.504,2.409,.801,1.008,run,stone)
+          platform(s.x+edge,4.11,s.z+(s.angle?-1:1)*2.409,.801,run)
+          for(let m=0;m<5;m++){
+            const u=k*(3.83+m*.068),v=1.59-.386*m
+            box(u,-.555-.043*m,v,.201+.134*m,1.083-.084*m,.389,0x996437)
+            for(let b=0;b<4;b++)part('crown',u+.046*sin(b*3),-.069*m+.028,v+.075*b-.114,.132,.146,.114,leaf[(m+b)%4])
+          }
+          if(s.x<-370&&s.x>-390&&k===1)lantern(1.394,.729,3.084,.113)
+        }
         for(const k of [-1,1]){
           post(k*1.67,0,2.41,.072,1.42,dark)
           lantern(k*1.67,1.39,2.41,.173)
@@ -194,8 +209,31 @@ export function streetLife(sites){
         cat(2.61,.142,1.34,-.61,.41,undefined,true)
         // 树院后侧顺坡下江，保留院中望出去的空隙。
         const loop=s.z<834&&s.x>=-386&&s.x<=-375
-        for(let l=0;l<(loop?11:16);l++){
-          const h=loop?-.088*l:-.16*l
+        if(loop){
+          const {drop,span,steps}=courtyard,run=fittings.run
+          const rest=(span-steps*run)/3
+          const slab=(u,h,offset,w,len,c)=>{
+            box(u,h-.085,-3.1-offset,w,.17,len+.002,c)
+            platform(s.x+u,4.11+h,s.z-3.1-offset,w,len+.002)
+          }
+          // 靠院墙搭缓坡，右边两段短梯，中腰可以歇脚。
+          for(let i=0;i<steps;i++){
+            const h=-(i+1)*drop/steps,z=rest*(i<steps/2?1:2)+(i+.5)*run
+            slab(1.37,h,z,1.06,run,i%2?0xbc8654:wood)
+            if(i%4===1)box(1.74,h+.002,-3.1-z,.123,.004,run*.78,0xffd577)
+          }
+          for(let k=0;k<=2;k++){
+            const z=rest/2+k*(span-rest)/2
+            slab(1.37,-k*drop/2,z,1.06,rest,wood)
+            for(const x of [.15,1.85])post(x,-2,-3.1-z,.047,2.31-k*drop/2,dark)
+            if(k!==1)lantern(1.85,.37-k*drop/2,-3.1-z,.093)
+          }
+          for(let i=0;i<100;i++){
+            const t=(i+.5)/100
+            slab(.47,-drop*t,span*t,.74,span/100,i%5===0?0x8e5834:0xab7548)
+          }
+        }else for(let l=0;l<16;l++){
+          const h=-.16*l
           box(1,h-.111,-3.33-l*.46,1.8,.22,.47,wood)
           platform(s.x+(s.angle?-1:1),4.11+h,s.z+(s.angle?1:-1)*(3.33+l*.46),1.8,.47)
         }
@@ -215,14 +253,16 @@ export function streetLife(sites){
       }
       if(j>6&&n%3!==0){
         shade(u,1.209,3.11,3.63,1.28,color)
-        stall(u,0,3.044,n)
+        if(s.x>-310||openHouse(s)){
+          local(u,0,3.044,0,()=>stock(s,bin=>stall(0,0,0,j%2?1:2,bin)))
+        }else stall(u,0,3.044,n)
         if(j%3===0)cat(-u,.002,3.14,.41*n,.392)
       }else{
         box(u,.118,2.923,2,.231,.69,wood)
         if(n%2)cat(u,.235,2.972,.61*n,.39,undefined,true)
         else for(let k=0;k<3;k++)pot(u+.56*(k-1),.238,2.96,n+k)
       }
-      if(j>4){
+      if(j>4&&!openHouse(s)){
         box(0,1.301,2.91,1.52,.045,.05,dark)
         for(let k=-2;k<=2;k++)box(.244*k,1.071,2.91,.226,.447,.03,color,0,.08)
         for(let a=0;a<4;a++)box(0,.103-.038*a,2.61+a*.144,1.21,.053,.15,0xb57c4c)
@@ -291,7 +331,7 @@ export function traders(homes){
         const sail=[cream,0xd09455,0x54918a][n%3]
         const width=4.25+n%3
         for(const k of [-1,1]){
-          box(0,1.91,k*1.46,width,.031,3.06,sail,0,-k*.182)
+          box(0,1.91,k*1.46,width,.022,2.969,sail,0,-k*.182)
           for(const u of [-1,1]){
             post(u*width/2,-.23,k*2.91,.056,2.58,dark)
             beam([u*width/2,2.2,k*2.91],[u*width/2,2.51,k*3.88],.029,dark)

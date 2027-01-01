@@ -2,6 +2,7 @@ import * as T from 'three'
 import {Reflector} from 'three/addons/objects/Reflector.js'
 import {scene,world,river,winter,summer,feast,illumination,lanterns} from './model.js'
 import {waters} from './map.js'
+import {boatNearby} from './fleet.js'
 const sun=new T.DirectionalLight(),skyLight=new T.HemisphereLight()
 const vec=(...n)=>new T.Vector3(...n)
 sun.castShadow=true
@@ -159,17 +160,21 @@ export function setLight(w,l) {
   skyLight.color.set(skyColor);skyLight.groundColor.set(ground);skyLight.intensity=bounce
   dirty=lightChanged=true
 }
-let lastShadow=-1
+let lastShadow=-1,hadBoat=false
 export function frameLight(renderer,cam,target,time,changed) {
   clock.value=time
   altitude.value=Math.max(0,cam.position.y-150)
   scene.fog.near=335+altitude.value
   scene.fog.far=4300+altitude.value
-  if(Math.abs(cam.position.x+611)<105&&Math.abs(cam.position.z-173)<65&&cam.position.y<64&&time-lastShadow>.12){
+  // 离船后相机可能静止。船驶远后的第一帧也要清掉上一张阴影和倒影。
+  const nearBoat=boatNearby(cam.position)
+  const bay=Math.abs(cam.position.x+611)<105&&Math.abs(cam.position.z-173)<65&&cam.position.y<64
+  if(nearBoat||hadBoat||bay&&time-lastShadow>.12){
     lastShadow=time
     dirty=true
     renderer.shadowMap.needsUpdate=true
   }
+  hadBoat=nearBoat
   if(!changed)return
   dirty=true
   const r=Math.min(2400,Math.max(14,target.distanceTo(cam.position)*1.04))

@@ -2,6 +2,8 @@ import {build} from 'esbuild'
 import {readFileSync as read,writeFileSync as write} from 'node:fs'
 import {views,waters} from './map.js'
 
+import {verifyScale} from './verify-scale.mjs'
+console.log('尺度原件',verifyScale())
 const {outputFiles}=await build({entryPoints:['city.js'],bundle:true,write:false,minify:true})
 const script=outputFiles[0].text.replace(/[ \t]+$/gm,'')
 const template=read('index.html','utf8')

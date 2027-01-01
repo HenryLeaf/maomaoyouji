@@ -1,5 +1,5 @@
 // 坐、卧、走、乘船都用同一套关节。动作只改近处的实例，不为每只猫拆出一批网格。
-import {Vector3,Matrix4,Euler,MathUtils} from 'three'
+import {Vector3,Matrix4,Euler,MathUtils,Quaternion} from 'three'
 import {anchor,bind,world} from './model.js'
 
 const {sin,cos,abs,PI}=Math
@@ -10,6 +10,8 @@ const head=new Matrix4(),joint=new Matrix4(),body=new Matrix4()
 const one=new Vector3(1,1,1),delta=new Vector3()
 const forward=new Vector3(),side=new Vector3()
 const updated=new Set()
+const wrist=new Vector3(),shoulder=new Vector3(.134,.504,.182)
+const restPaw=new Vector3(.134,.079,.247),down=new Vector3(0,-1,0),q=new Quaternion(),inverse=new Matrix4()
 const hash=k=>MathUtils.euclideanModulo(Math.sin((k+5)*79.23)*47521.03,1)
 export function span(t,a,b,rise,fall=rise){
   return smoothstep(t,a,a+rise)*(1-smoothstep(t,b-fall,b))
@@ -52,16 +54,18 @@ function pivot(out,base,x,y,z,rx,ry,rz,sy=1,dx=0,dy=0,dz=0){
 function animate(rig,time,eye,night,passers){
   const {slots:s,seed,pace,rest,asleep,walk,chin,snout,frame,external,point}=rig
   const phase=time+seed*23,age=time-rig.touch
-  const wake=span(age,0,3.2,.35,1)
+  const welcome=span(time-(rig.returned??-100),0,3.6,.53,1.23)
+  const wake=Math.max(span(age,0,3.2,.35,1),welcome*.81)
   const calm=rest||asleep,active=night?seed>.63:seed>.24
   const breath=sin(time*(1.26+pace*.92)+seed*50)*(calm?.019:.013)
   const period=active?8+seed*7:16+seed*10
   const beat=phase%period
-  const glance=span(beat,0,period*.55,1.2,1.37)
+  const glance=rig.action?0:span(beat,0,period*.55,1.2,1.37)
   let yaw=glance*(.31+.29*pace)*sin(Math.floor(phase/period)*2.3+pace*9.3)
   let pitch=.07*sin(phase*.83)*glance
   const blink=(time+pace*11)%(3.2+seed*4.6)
   let shut=Math.max(span(blink,0,.31,.088,.175),span(age,.64,1.63,.29,.52))
+  if(welcome)shut=Math.max(shut,span(time-rig.returned,1.04,2.37,.53,.51))
   // 路过的猫进入视野才留意，不追着背后已经走远的猫转一圈。
   forward.setFromMatrixColumn(rig.direction,2).normalize()
   side.setFromMatrixColumn(rig.direction,0).normalize()
@@ -110,20 +114,36 @@ function animate(rig,time,eye,night,passers){
     const flick=(Math.max(0,1-abs(ear-.22)*4)**2+.76*span(age,0,.53,.11,.32))
     pose(s['ear'+k],pivot(joint,head,k*.2,external?.16:chin+.16,external?0:snout,.38*flick,0,-k*.45*flick))
     const lift=k===hand?wash:0
+    if(k===1&&activity.knob){
+      const [foreleg,paw]=s.leg1
+      wrist.copy(activity.knob).applyMatrix4(inverse.copy(rig.direction).invert())
+      wrist.lerp(restPaw,1-activity.grip)
+      delta.subVectors(wrist,restPaw)
+      setPart(paw,joint.multiplyMatrices(frame,shift.makeTranslation(delta.x,delta.y,delta.z)))
+      delta.subVectors(wrist,shoulder)
+      const length=delta.length()
+      q.setFromUnitVectors(down,delta.normalize())
+      rot.makeRotationFromQuaternion(q).scale(one.set(1,length/.506,1))
+      rot.setPosition(shoulder)
+      joint.multiplyMatrices(frame,rot).multiply(shift.makeTranslation(-shoulder.x,-shoulder.y,-shoulder.z))
+      setPart(foreleg,joint)
+      continue
+    }
     if(k===1&&activity.paw){
       // 肩留在身上，爪垫沿桌面推托边，前臂在肩与爪垫间转动。
       const [foreleg,paw]=s.leg1
-      const reach=activity.paw,h=.425-.049*activity.grip
+      const reach=activity.paw,h=.425-.073*activity.grip
       setPart(foreleg,pivot(joint,frame,.134,.504,.182,-Math.atan2(reach,h),0,0,Math.hypot(h,reach)/.425))
-      setPart(paw,pivot(joint,frame,0,0,0,0,0,0,1,0,.049*activity.grip,reach))
+      setPart(paw,pivot(joint,frame,0,0,0,0,0,0,1,0,.073*activity.grip,reach))
       continue
     }
     pose(s['leg'+k],pivot(joint,frame,k*.134,.442,.175,-1.84*lift-.29*rub*lift,0,
       -.23*k*lift,1,0,0,.175*stretch))
   }
   const swish=(.3+.7*span(beat,.2,period*.62,1.2,1.45))*sin(phase*(1.28+pace))
-  const brush=(calm?.048:.117)*swish+.07*wake
-  pose(s.tail,pivot(joint,frame,0,walk?1.16:.16,walk?-.62:-.46,0,brush,0))
+  const paceShift=rig.stride??0
+  const brush=(calm?.048:.117)*swish+.07*wake+(rig.sway??0)*paceShift*.159
+  pose(s.tail,pivot(joint,frame,0,walk?1.16:.16,walk?-.62:-.46,walk?.22*(1-paceShift)+.066*swish:0,brush,0))
 }
 function locate(rig){
   const {parent,point,origin,direction,frame}=rig
@@ -143,10 +163,17 @@ export function liveNearby(time,eye,night,passers){
   updated.clear()
   for(const r of residents){
     r.near=false
-    if(r.parent===world&&(abs(r.origin.x-eye.x)>21||abs(r.origin.z-eye.z)>21))continue
+    if(!r.familiar&&r.parent===world&&(abs(r.origin.x-eye.x)>21||abs(r.origin.z-eye.z)>21))continue
     if(!visible(r.parent))continue
     locate(r)
     const d=r.point.distanceToSquared(eye)
+    if(r.familiar&&!r.asleep){
+      if(d>8*8)r.away=true
+      else if(r.away&&d<2.5*2.5){
+        r.away=false
+        if(time-r.touch>3.2&&time-(r.returned??-100)>14)r.returned=time
+      }
+    }
     if(d>21*21)continue
     r.near=true
     active=true
@@ -169,7 +196,10 @@ export function greet(ray,time){
       best=r;depth=d
     }
   }
-  if(best)best.touch=time
+  if(best){
+    best.touch=time
+    if(!best.asleep&&!best.walk&&!best.external){best.familiar=true;best.away=false}
+  }
   return best
 }
 export const population=()=>residents

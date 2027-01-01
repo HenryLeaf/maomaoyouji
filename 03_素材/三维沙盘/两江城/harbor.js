@@ -135,13 +135,31 @@ export function harbor(){
           }
         })
       }
+      if(a===0){
+        for(let j=0;j<19;j++){
+          const u=start-1.27-.38*j,v=edge+side*(.62+.248*Math.sin(j*.85))
+          for(let b=0;b<4;b++){
+            part('crown',u,.09-1.117*b+.27*Math.sin(j),v-side*.306*b,.666,.984,.77,
+              b%2?0x666153:0x7e735e,j*.47)
+          }
+          if(j%3)part('crown',u,.834,v,.556,.406,.543,leaf[j%6],j)
+          for(let k=-2;k<=2;k++)beam([u,-.348,v+k*.087],[u+.125*Math.cos(3*k),1.181+.464*Math.sin(k+j),v+k*.105],.016,0x928247)
+        }
+      }
       // 浮码头和泊船同升降，固定的栈房入口开在上层的长檐内。
       group(river,()=>{
         for(let x=start;x<end-1;x+=.5){
           box(x+.25,.16,edge-side*.98,.49,.29,1.44,x%1?0xaf6c3b:wood)
           if(x%5===0){
             post(x,-.3,edge-1.57*side,.067,.83,dark)
-            crate(x+.57,.305,edge-side*.6)
+            if(!a&&x===-675){
+              for(let j=0;j<3;j++)post(x+.33,.305+j*.053,edge-side*.613,.233,.043,j===2?0xe7bd62:wood)
+            }else if(!a&&x===-665){
+              crate(x+.57,.305,edge-side*.6,.68)
+              crate(x+1.01,.305,edge-side*.65,.54)
+              post(x+.806,.305,edge-side*1.518,.026,.58,wood)
+              lantern(x+.806,.927,edge-side*1.518,.093)
+            }else if(a||x!==-660)crate(x+.57,.305,edge-side*.6)
           }
         }
         for(let x=start+8;x<end-16;x+=17)cat(x,.305,edge-side*1.04,side*2.7,.38,undefined,x%2===0)

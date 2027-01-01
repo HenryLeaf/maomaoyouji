@@ -1,13 +1,20 @@
 // 兼容模式只为近处建立一小张平行光深度图。沿街移动几米以内可以复用。
 import {Matrix4,Vector3} from 'three'
 import {river,world} from './model.js'
+import {movingFleet} from './fleet.js'
 const {min,max,floor,ceil,abs}=Math
 const size=768,scale=32,half=size/2
 export function localShadows(){
   const map=new Float32Array(size*size),center=new Vector3(Infinity,0,0)
   const light=new Matrix4(),view=new Matrix4(),cast=new Matrix4(),instance=new Matrix4()
   const sun=new Vector3(),right=new Vector3(),up=new Vector3()
+  const shore=new Float32Array(map.length)
   let prev,level
+  function stationary(m){
+    if(!m.visible||movingFleet.has(m))return
+    if(m.isMesh)caster(m)
+    for(const child of m.children)stationary(child)
+  }
   // 每个顶点三个量，横纵位置及沿光线方向的深度。只需要投影，不必取材质。
   let pts=new Float32Array(2400)
   function raster(a,b,c){
@@ -22,10 +29,12 @@ export function localShadows(){
     const ab=(bx-ax)/(by-ay),bc=(cx-bx)/(cy-by),ac=(cx-ax)/(cy-ay)
     const az=pts[a+2],bz=pts[b+2]-az,cz=pts[c+2]-az
     const dx=(bz*(cy-ay)-cz*(by-ay))/area,dy=((bx-ax)*cz-(cx-ax)*bz)/area
+    // 一格阴影贴图在斜面上跨过的深度比平面大。按实际斜率修正，避免薄帆背面自遮挡。
+    const bias=min(.121,.036+abs(dx)+abs(dy))
     for(let y=first;y<end;y++){
       const l=ax+ac*(y-ay),r=y<by?ax+ab*(y-ay):bx+bc*(y-by)
       const x0=max(0,ceil(min(l,r))),x1=min(size,ceil(max(l,r)))
-      let d=az+(x0-ax)*dx+(y-ay)*dy
+      let d=az+(x0-ax)*dx+(y-ay)*dy-bias
       for(let i=y*size+x0;i<y*size+x1;i++,d+=dx)if(d>map[i])map[i]=d
     }
   }
@@ -61,8 +70,11 @@ export function localShadows(){
       light.makeBasis(right,up,sun).transpose().multiply(new Matrix4().makeTranslation(-center.x,-center.y,-center.z))
       light.premultiply(new Matrix4().makeScale(scale,scale,1).setPosition(half,half,0))
       map.fill(-Infinity)
-      world.traverseVisible(caster)
-    }
+      stationary(world)
+      shore.set(map)
+    }else map.set(shore)
+    // 原地望着江时相机不动，旧船影也必须消失。每次从静态深度重画移动组。
+    for(const group of movingFleet)group.traverseVisible(caster)
     // 从已经光栅化的逆深度还原三维坐标，比较周围四点，边缘渐淡。
     const e=view.multiplyMatrices(light,camera.matrixWorld).elements
     const {width:w,height:h,data}=image

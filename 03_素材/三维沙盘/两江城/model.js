@@ -24,7 +24,7 @@ const sash=new T.MeshLambertMaterial({emissive:0xff9d36})
 const paper=new T.MeshLambertMaterial({emissive:0xff842b})
 const timber=new T.MeshLambertMaterial()
 export const lanterns=[]
-const snow=new T.MeshLambertMaterial()
+const snow=new T.MeshLambertMaterial({side:T.DoubleSide})
 function texture(draw,w=256,h=128) {
   const c=document.createElement('canvas')
   c.width=w;c.height=h
@@ -277,7 +277,7 @@ export function finish() {
     items.forEach(([mat,color],i)=>{m.setMatrixAt(i,mat);m.setColorAt(i,color)})
     m.name=type
     m.castShadow=m.receiveShadow=m.material!==glow
-    if(parent.name==='strolling-cat'||parent.parent?.name==='strolling-cat')m.castShadow=false
+    if([parent.name,parent.parent?.name].some(n=>['strolling-cat','neighbour','leaving-tea'].includes(n)))m.castShadow=false
     m.computeBoundingSphere()
     batch.mesh=m
     if(batch.movable)m.boundingSphere.radius+=.48

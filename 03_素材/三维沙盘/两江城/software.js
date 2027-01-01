@@ -8,7 +8,7 @@ import {poolsOfLight} from './atmosphere.js'
 const {abs,min,max,sqrt,ceil,floor,sin}=Math
 const clamp=x=>min(1,max(0,x))
 const tones=[
-  [0x58aacc,0xfff3da,0x3398ad,0x248b89,1,.99,.95,[-.72,.86,.46]],
+  [0x58aacc,0xf4ead5,0x3398ad,0x248b89,1,.99,.95,[-.72,.86,.46]],
   [0x686f98,0xffc790,0x457387,0xe69364,1.13,.82,.62,[-.92,.32,-.36]],
   [0x101934,0x4e6387,0x102d4d,0x246272,.36,.45,.65,[-.64,.55,-.73]]
 ]
@@ -40,9 +40,11 @@ function background(camera,light,image,depth,f){
     const sky=clamp(.55+dy)*.72+far*.46
     for(let i=start;i<end;i++,x+=across*m[0],v+=across*m[2]){
       const broad=waves[(v*5+x*.63)&1023]+waves[(v*3-x*1.52)&1023]
-      const fine=waves[(v*768+x*177)&1023]+waves[(v*595-x*92)&1023]
-      const glint=max(0,fine-1.63)*(.31+heading*.15)*clamp(1-across)
-      const t=clamp(.35+broad*.084+.32*clamp((v-290-x*.23)/420)+fine*.037*clamp(1-across))
+      const rolling=waves[(x*22+v*29)&1023]*137+waves[(v*111-x*81)&1023]*39
+      const warp=waves[(x*48+v*108+rolling)&1023]+waves[(v*193-x*39-rolling)&1023]
+      const fine=waves[(v*748+x*179+198*warp)&1023]+waves[(v*593-x*89+warp*292)&1023]
+      const glint=max(0,fine-1.68)*(.16+heading*.09)*clamp(1-4*across)*(.56+.21*warp)
+      const t=clamp(.35+broad*.084+.32*clamp((v-290-x*.23)/420)+fine*.037*clamp(1-2*across))
       const l=clamp(sky+glint)
       const a=(1-l)*(1-t),b=(1-l)*t
       colors[i]=pack(riverA[0]*a+riverB[0]*b+fog[0]*l,riverA[1]*a+riverB[1]*b+fog[1]*l,riverA[2]*a+riverB[2]*b+fog[2]*l)
@@ -154,7 +156,7 @@ export function softwareRenderer(domElement=document.createElement('canvas')){
     f=h*.5*camera.projectionMatrix.elements[5]
     near=camera.near
     const tone=tones[light],fog=rgb(tone[1])
-    const altitude=camera.position.y,range=550+max(0,altitude-20)*5
+    const altitude=camera.position.y,range=894+max(0,altitude-20)*5
     sun.fromArray(tone[7]).transformDirection(camera.matrixWorldInverse)
     up.set(0,1,0).transformDirection(camera.matrixWorldInverse)
     frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))

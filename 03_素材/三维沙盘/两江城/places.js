@@ -1,3 +1,4 @@
+import {fittings} from './fittings.js'
 // 近景的铺地与通行面用同一组尺寸，坐标和高度都按米。
 import {box,beam,bough,part,post,local,tree,lantern,leaf,blossom,stone,wood,cream,slate,gold,dark,detail} from './model.js'
 import {court,courtLevel,market} from './districts.js'
@@ -63,11 +64,15 @@ export function oldGrove(){
         if(j%2===0)lantern(u+.24,1.28,k*6.97,.144)
       }
     }
-    box(-5.25,.17,-6.51,3.82,.34,1.48,wood)
-    for(let m=0;m<4;m++)box(-5.64,.042+m*.043,-4.99-m*.21,1.31,.084+m*.086,.22,0xd1b993)
-    for(let m=0;m<8;m++)box(-5.25,.351,-5.89-.18*m,3.86,.022,.17,m%3?0xc58449:0x98532e)
-    cat(-4.68,.362,-6.11,-1.1,.43,1,true)
-    for(let j=0;j<3;j++)pot(-6.89,.362,-6.04-j*.41,6+j)
+    const {rise,run}=fittings,h4=4*rise
+    box(-5.25,(h4-.022)/2,-6.51,3.82,h4-.022,1.48,wood)
+    for(let m=0;m<4;m++){
+      const step=(m+1)*rise
+      box(-5.64,step/2,-5.77+(3.5-m)*run,1.31,step,run,0xd1b993)
+    }
+    for(let m=0;m<8;m++)box(-5.25,h4-.011,-5.89-.18*m,3.86,.022,.17,m%3?0xc58449:0x98532e)
+    cat(-4.68,h4,-6.11,-1.1,.43,1,true)
+    for(let j=0;j<3;j++)pot(-6.89,h4,-6.04-j*.41,6+j)
     box(-10.46,.14,3.31,1.38,.28,.79,wood)
     for(let j=0;j<2;j++){
       post(-10.27,.28,3.12+j*.37,.158,.064,0x458888)
@@ -180,16 +185,41 @@ export function backLane(sites){
   for(let j=0;j<6;j++){
     const x=-385.76+j*2.44
     post(x,.67,818.64,.068,2.96,dark)
-    if(j<5)box(x+1.22,3.53,818.64,2.44,.047,.064,dark)
+    if(j===0){
+      box(x+.658,3.53,818.64,1.316,.047,.064,dark)
+      box(x+2.358,3.53,818.64,.164,.047,.064,dark)
+    }else if(j<5)box(x+1.22,3.53,818.64,2.44,.047,.064,dark)
     if(j===0||j===5)continue
     post(x,2.13,820.25,.075,2.62,wood)
     beam([x,4.06,820.25],[x,4.59,819.52],.054,wood)
     if(j%2)lantern(x,4.39,819.48,.157)
   }
+  // 小挑台从栏间探出岸沿，蹲在前端能看到水痕。
+  for(let j=0;j<17;j++)box(-383.964,3.126,818.52-.184*j,1.03,.077,.179,j%3?wood:0xa26038)
+  platform(-383.964,3.16,817.034,1.022,3.197)
+  for(const k of [-1,1]){
+    const u=-383.964+k*.473
+    box(u,3.02,817.031,.085,.133,3.24,dark)
+    for(const v of [815.646,817.028,818.536])post(u,1.142,v,.047,2.368,dark)
+    box(u,3.493,817.042,.052,.054,2.991,wood)
+  }
+  lantern(-384.435,3.686,815.649,.125)
+  // 靠水的旧测水桩；横档染色一面朝廊，退水才露出下半截。
+  for(const a of [-383.51,-376.13]){
+    post(a,-3,812.46,.127,6.59,wood)
+    for(let i=0;i<29;i++)box(a,-2.55+i*.2,812.59,i%5?.106:.221,i%5?.038:.066,.026,i%5?cream:0xe8592c)
+    for(let i=0;i<4;i++)part('rim',a,3.356+.044*i,812.46,.138,.126,.138,0xe1c078,0,PI/2)
+  }
+  for(const a of [-385,-374.3]){
+    post(a+.83,2.41,820.922,.062,1.85,wood)
+    lantern(a+.83,4.339,820.922,.122)
+    beam([a+.83,3.28,820.922],[a+.75,3.31,819.77],.071,dark)
+  }
   box(-379.66,4.72,819.83,8.68,.105,1.98,slate,0,-.096)
   box(-379.66,3.22,819.94,3.78,.12,.63,wood)
   cat(-380.64,3.28,819.81,-2.42,.392,3)
   cat(-379.74,3.28,819.94,2.98,.375,5,true)
+  lantern(-379.33,3.767,820.176,.118)
   for(let j=0;j<4;j++)pot(-378.36+j*.38,3.17,818.84,j+4)
   for(let j=2;j<sites.length;j+=2){
     const a=sites[j],b=sites[j+1]

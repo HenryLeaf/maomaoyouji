@@ -1,3 +1,5 @@
+import {hitRoom} from './lodging.js'
+import {population} from './life.js'
 import {inWater} from './streets.js'
 import {support} from './walking.js'
 import {Matrix4,Vector3} from 'three'
@@ -62,34 +64,58 @@ export const closeView=controls=>controls.getDistance()<=18
 
 export function createMover(camera,controls,world){
   const eye=camera.position,offset=new Vector3(),direction=new Vector3()
-  let blocked,zoom=0,lastDistance=0
-  function moveTo(x,y,z,water,close){
+  let blocked,zoom=0,lastDistance=0,footing=null
+  function moveTo(x,y,z,water,close,walk){
+    if(walk){
+      const deck=support(x,z,eye.y,water)
+      const groundY=floor(x,z,water)
+      if(!Number.isFinite(deck)&&groundY<=waters[water].y+.521)return false
+      const next=Math.max(groundY,deck)
+      // 机位是拍摄高度。先落到这一格的真实支承，随后只许相邻的小落差。
+      const limit=footing?.distanceToSquared(eye)<.00001?.36:2.81
+      if(Math.abs(next-eye.y)>limit)return false
+      y=next
+    }
     if(y<=190)y=Math.max(y,floor(x,z,water))
     if(close)y=Math.max(y,support(x,z,eye.y,water))
-    if(close&&blocked(eye,x,z,y))return false
+    if(close){
+      if(blocked(eye,x,z,y)||hitRoom(eye,x,y,z))return false
+      for(const cat of population()){
+        if(!cat.near)continue
+        const p=cat.point,d=(p.x-x)**2+(p.z-z)**2
+        if(d<.24**2&&y>p.y-.07&&y<p.y+cat.size*(cat.rest?.88:1.48)
+          &&d<(p.x-eye.x)**2+(p.z-eye.z)**2)return false
+      }
+      // 从岸外回头，沿石脚抬起视线，给岸顶和两侧台阶留出视野。
+      if(x>64&&x<67.7&&z<.55&&z>-15)y=Math.max(y,3.43-1.31*Math.max(0,67-x))
+    }
     eye.set(x,y,z)
+    if(walk)(footing??=new Vector3()).copy(eye)
     return true
   }
-  return (forward,right,fast,seconds,water)=>{
+  return (forward,right,fast,seconds,water,walk=false)=>{
     if(!forward&&!right||seconds<=0)return
     const close=closeView(controls)
+    if(!walk)footing=null
+    if(walk&&!close)return
     if(close)blocked??=obstacles(world)
     // 相机局部 -Z 是画面中心的视线，+X 是画面右侧。每帧都跟随转头和俯仰。
     direction.set(right,0,-forward).normalize().applyQuaternion(camera.quaternion)
+    if(walk)direction.setY(0).normalize()
     const distance=controls.getDistance()
     if(Math.abs(distance-lastDistance)>1e-6)zoom=distance
-    const speed=Math.min(560,Math.max(2.4,distance*.42))*(fast?3:1)
+    const speed=walk?1.23:Math.min(560,Math.max(2.4,distance*.42))*(fast?3:1)
     const length=speed*Math.min(.1,seconds)
     const n=close?Math.ceil(length/.15):1
     const {x:dx,y:dy,z:dz}=direction.multiplyScalar(length/n)
     offset.subVectors(controls.target,eye)
     for(let i=0;i<n;i++){
       const y=eye.y+dy
-      if(moveTo(eye.x+dx,y,eye.z+dz,water,close))continue
+      if(moveTo(eye.x+dx,y,eye.z+dz,water,close,walk))continue
       // 斜碰墙面时分轴滑行，同一步的升降只算一次。
-      if(dy)moveTo(eye.x,y,eye.z,water,close)
-      if(dx)moveTo(eye.x+dx,eye.y,eye.z,water,close)
-      if(dz)moveTo(eye.x,eye.y,eye.z+dz,water,close)
+      if(dy)moveTo(eye.x,y,eye.z,water,close,walk)
+      if(dx)moveTo(eye.x+dx,eye.y,eye.z,water,close,walk)
+      if(dz)moveTo(eye.x,eye.y,eye.z+dz,water,close,walk)
     }
     // 从全景下降时收近环绕中心，步速和近裁剪面随之缩小。回升时恢复原缩放。
     const clearance=eye.y-floor(eye.x,eye.z,water)

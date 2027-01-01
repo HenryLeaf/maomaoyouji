@@ -23,6 +23,7 @@ button:active{transform:scale(.96)}
 button:disabled{cursor:default;opacity:.45}
 svg{width:20px;height:20px;stroke-width:1.8;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .icon{width:var(--control);padding:0}
+#exit.arrived{font-size:13px;font-weight:600;color:#164b41;white-space:nowrap}
 header{left:var(--edge);top:27px;display:flex;align-items:center;gap:15px;text-shadow:0 2px 10px #11262390;pointer-events:none}
 header svg{height:60px;width:50px;filter:drop-shadow(0 3px 5px #142c3036)}
 h1{font-size:39px;line-height:1.18;font-weight:700;letter-spacing:.17em}
@@ -129,6 +130,24 @@ input{accent-color:var(--cinnabar);width:180px;cursor:pointer}
  .moving #browse .icon{width:24px}#ride{gap:2px}#dock{gap:4px}}
 @media(max-height:560px) and (max-width:690px){footer .pills button svg{display:none}#browse .icon{width:29px}#ride{padding:0 8px}}
 @media(max-height:360px){#tools{flex-direction:row;top:53px;bottom:auto}#tools .row{flex-direction:row}#tools .row i{width:1px;height:18px}#cats{height:37px}#cats svg{display:none}}
+
+#sound{font-size:13px;height:var(--control);padding:0 14px}
+#sound[aria-pressed=true]{background:#225755;color:#fff7dc}
+#stay{display:flex;gap:6px;padding:0 6px 10px}
+#stay button{border:1px solid #cdc8ae;border-radius:18px;font-size:13px;flex:1;height:32px}
+#stay button:disabled{opacity:.5}
+#stay button[aria-pressed=true]{background:#255456;color:#fff}
+#stay button{white-space:nowrap;padding:0 4px}
+#rest{font-size:12px;line-height:1.18;height:44px;width:var(--control);padding:3px 4px}
+#keys{white-space:nowrap}
+@media(max-width:760px){#sound{padding:0 9px;height:37px}header small{display:none}header svg{display:none!important}}
+@media(max-width:384px){#lights button{width:26px}nav{gap:3px}#sound{padding:0 6px;font-size:12px}h1{font-size:19px}}
+@media(max-height:460px){#tools{top:56px;bottom:auto;flex-direction:row}#tools .row{flex-direction:row}#tools .row i{width:1px;height:18px}#cats,#rest{height:35px}#cats svg{display:none}}
+/* 黄墙屋的摊前有猫。把题签放到门楣上，给门前留出视线。 */
+.doorway article{top:149px;bottom:auto;max-width:min(74vw,455px)}
+@media(max-width:970px),(max-height:599px){.doorway article{top:107px}}
+@media(max-width:760px),(max-height:560px){.doorway article{top:76px}}
+@media(max-height:380px){.doorway article{top:58px}}
 </style>
 </head>
 <body>
@@ -150,11 +169,13 @@ input{accent-color:var(--cinnabar);width:180px;cursor:pointer}
 <button data-icon="dusk" title="夕照"><span>夕照</span></button>
 <button data-icon="moon" title="灯夜"><span>灯夜</span></button>
 </div>
+<button class="paper" id="sound" aria-pressed="false" title="原地听声（M）">听声</button>
 <button class="icon paper" id="pins" data-icon="pin" aria-pressed="true" title="地名标注"></button>
 <button class="icon paper" id="hide" data-icon="focus" title="净览（H），轻点恢复"></button>
 </nav>
 <article aria-live="polite"><small><span id="number"></span><i></i><span id="area"></span></small><h2 id="place"></h2><p id="description"></p></article>
 <div id="tools">
+<button class="paper" id="rest" title="到附近的歇脚处，再按返回（R）">歇脚</button>
 <button class="paper" id="cats" data-icon="cat" title="轮流看猫">看猫</button>
 <button class="icon paper" id="home" title="回到群岛" data-icon="map"></button>
 <div class="row paper"><button class="icon" id="plus" data-icon="plus" title="放大"></button><i></i><button class="icon" id="minus" data-icon="minus" title="缩小"></button></div>
@@ -174,11 +195,17 @@ input{accent-color:var(--cinnabar);width:180px;cursor:pointer}
 <button data-icon="waves">平水</button><button data-icon="paw">冬桥</button><button data-icon="surge">春涨</button>
 </div></footer>
 <aside id="book" hidden><div class="row"><h3>风物录</h3><button id="motion"></button><button class="icon" id="close" title="收起" data-icon="close"></button></div>
+<div id="stay"><button id="settle">住在这里</button><button id="return" disabled>回家</button><button id="face">回头看</button><button id="foot" aria-pressed="false" title="只沿地面和栈板步行（G）">步行</button></div>
 <div id="places"></div>
-<p>轻点近处的猫 · P 暂停或播放日常<br>W S 沿视线前后移动 · A D 横移 · Shift 加速<br>近景移动后拖动转向 · 复位恢复环绕<br>滚轮或双指缩放 · 右键或双指平移<br>左右键换景 · H 净览 · 轻点画面恢复</p></aside>
+<p>M 听声 · R 歇脚或返回 · B 回家 · V 回头看<br>轻点近处的猫 · P 暂停或播放日常<br>G 步行或自由漫游<br>W S 沿视线前后移动 · A D 横移 · Shift 加速<br>近景移动后拖动转向 · 复位恢复环绕<br>滚轮或双指缩放 · 右键或双指平移<br>左右键换景 · H 净览 · 轻点画面恢复</p></aside>
 </div>
 <div id="loading" role="status"><span>正在铺开两江城…</span>
-<noscript><style>#loading span,#ui{display:none}</style>请把两江城.html 保存到本机，用支持 JavaScript 的浏览器打开。</noscript></div>
+<noscript><style>#loading span,#ui{display:none}/* 黄墙屋的摊前有猫。把题签放到门楣上，给门前留出视线。 */
+.doorway article{top:149px;bottom:auto;max-width:min(74vw,455px)}
+@media(max-width:970px),(max-height:599px){.doorway article{top:107px}}
+@media(max-width:760px),(max-height:560px){.doorway article{top:76px}}
+@media(max-height:380px){.doorway article{top:58px}}
+</style>请把两江城.html 保存到本机，用支持 JavaScript 的浏览器打开。</noscript></div>
 <script>/*CITY*/location.replace('./两江城.html'+location.search+location.hash)</script>
 </body>
 </html>
