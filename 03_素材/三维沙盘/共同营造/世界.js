@@ -4,7 +4,7 @@ export const body=source
 export const metrics={
  两江城:1,迟城:1,山下镇:1,
  衔蝉城:body.shoulder/(.37+.179),
- 猫冬城:body.ferry.length/(2*3.42)
+ 猫冬城:3.6/6.84 // 旧城测绘基线，不能随某型船改尺
 }
 export function metres(town,values){
  if(!Object.hasOwn(metrics,town)||!values.every(Number.isFinite))throw Error('无效的沙盘坐标')

@@ -204,9 +204,10 @@ function boat(x,z,yaw,dim,canopy){
   const rim=t=>[l*.5*t,h-d+.081*t**4,w*.5*(1-.655*t**4)]
   for(let j=0;j<36;j++){
    const [a,b,r]=rim(j/18-1),[u,v,q]=rim((j+1)/18-1)
-   box((u+a)/2,(b+v)/2-.092,0,l/36+.001,.036,2*min(r,q)-.04,0x945e37)
+   box((u+a)/2,(b+v)/2-.068,0,l/36+.001,.036,2*min(r,q)-.04,0x945e37)
    for(const s of [-1,1]){
     const p0=[a,b,s*(r-.022)],p1=[u,v,s*(q-.022)]
+    if(canopy&&s<0&&a>=.299&&u<=1.001)continue // 靠岸侧低舷登船口
     beam(p0,p1,.062,0xb67947,.032)
     p0[1]-=h/2;p1[1]-=h/2
     beam(p0,p1,.047,c,h)
@@ -219,6 +220,7 @@ function boat(x,z,yaw,dim,canopy){
   if(canopy){
    box(-.09,h-d-.029,0,.162,.042,w*.95,0x93542e)
    for(const s of [-1,1]){
+    if(s<0)continue // 靠岸侧收桨
     beam([-.63,.23,s*.32],[1.19,.268,s*.398],.019,wood,.019,true)
     box(1.112,.262,s*.397,.306,.026,.077,wood)
    }
@@ -261,12 +263,15 @@ function docks(){
  }
  boat(4.12,pier+1.29,0,size.ferry,true)
  line([[2.702,.48,pier+1.32],[2.70,.45,pier+.601],[2.702,.57,pier+.16],[2.75,.49,pier+.04]],.011,0xd6b685)
- box(4.72,.337,pier+.682,.38,.034,.964,wood,0,.236)
+ // 短接板的两端搭在平埠和舱板上，靠岸端下设垫木
+ const rise=.431-.222,run=.78,tilt=Math.atan2(rise,run)
+ box(4.77,.431+rise*.04/run/2,pier+.385,size.boardWidth,.04*rise/run,.07,wood)
+ box(4.77,.431-rise/2+.02/Math.cos(tilt),pier+.42+run/2,size.boardWidth,.04,Math.hypot(run,rise)+.08,wood,0,tilt)
  for(const [x,d,a,c,p,s] of [[2.87,-.14,1.12,ink,'sit'],[3.31,.18,1.37,honey,'loaf'],
-     [3.63,-.12,.48,ivory,'sit'],[4.32,.119,1.25,silver,'loaf'],[4.72,.152,.83,honey,'sit',.74]]){
-  cat(x,.196+.081*((x-4.12)/1.8)**4,pier+1.29+d,a,c,p,s)
+     [3.63,-.12,.48,ivory,'sit'],[4.32,.119,1.25,silver,'loaf'],[4.72,.235,.83,honey,'sit',.74]]){
+  cat(x,.22+.081*((x-4.12)/1.8)**4,pier+1.29+d,a,c,p,s)
  }
- for(let j=0;j<16;j++)box(5.13+j*.027,.207+j*.0013,pier+1.29,.026,.013,.396,j%4?0xd9b674:0x996947)
+ for(let j=0;j<16;j++)box(5.13+j*.027,.231+j*.0013,pier+1.29,.026,.013,.396,j%4?0xd9b674:0x996947)
  for(const [x,d] of [[10,3.9],[-2.5,4.6],[-27,13],[-4,25],[47,19],[22,12],[-48,7],[-61,9],[66,42]])boat(x,shore(x)+d,x*.175,size.skiff,false)
  cat(5.655,.435,pier-.479,-.53,ivory,'sit')
  cat(3.724,.435,pier-.29,1.34,honey,'loaf')

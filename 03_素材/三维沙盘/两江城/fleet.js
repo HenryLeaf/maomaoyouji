@@ -26,7 +26,7 @@ function hull(kind){
   const p=[],c=[],idx=[],n=16
   for(let j=0;j<=n;j++){
     const t=2*j/n-1,z=t*length/2,w=width/2*(1-.95*t**4)
-    const entry=kind==='ferry'&&Math.abs(t)<.2
+    const entry=kind==='ferry'&&Math.abs(t)<.26
     const rail=entry?top:top+.05+.18*t**6,lip=entry?top:top+.012+.18*t**6
     const section=[[-w*.68,-draft],[-w,rail],[-w*.91,rail],[-w*.91,lip],[-w*.89,top],
       [w*.89,top],[w*.91,lip],[w*.91,rail],[w,rail],[w*.68,-draft]]
@@ -107,8 +107,8 @@ function vessel(parent,x,z,yaw,kind,tint=cream,style=''){
         box(.29*k,.836,0,.623,.034,1.8,tint,0,0,-k*.29)
         box(.58*k,.739,0,.034,.039,1.82,wood)
         // 双桨搁在横凳与尾架上，不横在乘客面前。
-        box(k*.056,.141,-.803,.022,.022,1.06,0xd7a45f)
-        box(k*.056,.141,-1.43,.09,.022,.28,wood)
+        box(k*.056,.141,-.861,.022,.022,1.06,0xd7a45f)
+        box(k*.056,.141,-1.488,.09,.022,.28,wood)
       }
       post(0,0,1.5,.019,.9,dark)
       box(0,.89,1.397,.029,.027,.235,wood)
@@ -135,7 +135,7 @@ function gangways(){
         box(0,-thickness/2,pier.sign*length/2,width,thickness,length,0xce884c)
         for(let j=1;j*tread<length;j++)box(0,.005,pier.sign*j*tread,width,.01,.024,dark)
         for(const k of [-1,1])for(const d of [.04,length-.04]){
-          part('rim',k*(width/2-.033),.007,pier.sign*d,.027,.027,.027,cream,0,PI/2)
+          part('rim',k*(width/2-.005),.007,pier.sign*d,.027,.027,.027,cream,0,PI/2)
         }
       })
     }

@@ -52,3 +52,11 @@ test('门阶从平门槛落向斜巷，过陡的地块标记复核',()=>{
   assert(entrySteps(m,v=>-1/m-v,.6/m,()=>{}).review)
  }
 })
+
+import {readFileSync} from 'node:fs'
+test('越界船长、超排水预算、过窄跳板均阻断建模',()=>{
+ const doc=readFileSync(new URL('../../../01_世界/器物设定/南国底层器物设定_v0.1.md',import.meta.url),'utf8')
+ assert.throws(()=>measure(doc.replace('1.80×0.64×0.28','2.00×0.64×0.28')),/超出/)
+ assert.throws(()=>measure(doc.replace('32 | 16 | 0.58','32 | 1600 | 0.58')),/排水预算/)
+ assert.throws(()=>measure(doc.replace('宽 0.60 m，厚 4 cm','宽 0.45 m，厚 4 cm')),/负篓/)
+})

@@ -11,14 +11,36 @@ export function measure(text=readFileSync(new URL('../../../01_世界/器物设�
  assert(H>0 && Number.isFinite(H),'成年猫肩高')
  const ratio=name=>Number(field(name).match(/^([\d.]+) H/)?.[1])*H
  const boat=name=>{
-  const row=rows.find(a=>a[1]===name&&a[2].includes('×'))
-  assert(row,name)
-  const [length,width,depth]=row[2].split('×').map(parseFloat)
-  return {length,width,depth,draft:parseFloat(row[3])}
+  const find=key=>{
+   const entries=rows.filter(r=>r[1]===key&&r[2].includes('×'))
+   assert.equal(entries.length,1,key)
+   return entries[0]
+  }
+  const model=find(name+'样船'),range=find(name)
+  const dims=model[2].split('×').map(Number)
+  const [length,width,depth]=dims,draft=Number(model[3])
+  assert.equal(dims.length,3)
+  const limits=range[2].split('×')
+  assert.equal(limits.length,3)
+  limits.forEach((v,i)=>{
+   const [lo,hi=lo]=v.trim().replace(/ m$/,'').split('–').map(Number)
+   assert(dims[i]>=lo&&dims[i]<=hi,name+' 超出第 '+(i+1)+' 项尺寸')
+  })
+  const [tare,payload,block]=model.slice(4,7).map(Number)
+  assert(draft>0&&draft<depth&&draft===parseFloat(range[3]),name+' 吃水')
+  assert(tare>0&&payload>0&&block>0&&block<=1&&tare+payload<=1000*length*width*draft*block,name+' 排水预算')
+  return {length,width,depth,draft}
  }
+ const board=text.match(/跳板：长 ([\d.]+)–([\d.]+) m，宽 ([\d.]+) m，厚 ([\d.]+) cm；板面每 ([\d.]+)–([\d.]+) cm/)
+ assert(board,'缺跳板')
+ const [short,long,clear,thick,lo,hi]=board.slice(1).map(Number)
+ const gangway={length:(short+long)/2,width:clear,thickness:thick/100,tread:(lo+hi)/200}
+ assert(short<=long&&lo<=hi&&clear>=.60,'负篓过渡')
  const [w1,w2,h1,h2]=[...field('大门/店门（木格门）').matchAll(/([\d.]+)–([\d.]+) H/g)].flatMap(a=>a.slice(1).map(n=>n*H))
  const spec={shoulder:H,head:ratio('头宽（两颊最宽）'),length:ratio('鼻尖至尾根'),tail:ratio('尾长（尾根至尾尖）'),
-  sange:Number(text.match(/三更：H≈([\d.]+) cm/)?.[1])/100,door:{w1,w2,h1,h2},skiff:boat('小渔舟'),ferry:boat('摆渡船')}
+  sange:Number(text.match(/三更：H≈([\d.]+) cm/)?.[1])/100,door:{w1,w2,h1,h2},gangway,
+  solo:boat('独舟'),skiff:boat('小渔舟'),family:boat('家用小舟'),smallFerry:boat('小渡船'),
+  ferry:boat('大渡船'),passenger:boat('长途客船'),cargo:boat('货船')}
  const check=o=>Object.values(o).forEach(v=>typeof v==='object'?check(v):assert(Number.isFinite(v)&&v>0,'尺度缺项'))
  check(spec)
  assert(w1<w2&&h1<h2&&spec.ferry.draft<spec.ferry.depth)

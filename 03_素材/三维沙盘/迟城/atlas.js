@@ -5,7 +5,7 @@ export const H=measures.shoulder, eye=.32, floor=1.48
 export const size={
   door:[1.55*H,2.12*H],window:[1.1*H,.98*H],sill:.5*H,
   board:[1.6*H,.5*H,.8*H],step:[.4*H,.135*H],cup:.4*H,
-  ferry:Object.values(measures.ferry), skiff:Object.values(measures.skiff),kitten:.7
+  boardWidth:measures.gangway.width,ferry:Object.values(measures.ferry), skiff:Object.values(measures.skiff),kitten:.7
 }
 export const {PI,sin,cos,abs,hypot,min,max,exp,sqrt}=Math
 export const smooth=t=>(t=min(1,max(0,t)),t*t*(3-2*t))

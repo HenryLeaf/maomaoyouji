@@ -46,7 +46,7 @@ export function verifyScale(doc=readFileSync(new URL('../../../01_世界/器物�
     const series=Array.from(spec(key).matchAll(/([\d.]+–[\d.]+) H/g),m=>m[1])
     check(key,series,values)
   }
-  for(const [key,kind] of [['小渔舟','skiff'],['摆渡船','ferry'],['客船/宿船','passenger'],['货船','cargo']]){
+  for(const [key,kind] of [['小渔舟','skiff'],['大渡船','ferry'],['长途客船','passenger'],['货船','cargo']]){
     const ship=vessels[kind]
     check(key,spec(key).split('×').map(s=>s.split(' ')[0]),[ship.length,ship.width,ship.depth],1)
     check(key,[spec(key,3).split(' ')[0]],[ship.draft],1)

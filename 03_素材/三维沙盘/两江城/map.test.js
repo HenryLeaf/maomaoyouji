@@ -106,7 +106,7 @@ finish()
 
 const close=(a,b,tol=.0001)=>assert.ok(Math.abs(a-b)<tol,a+' 与 '+b+' 不符')
 test('四类船的实物长宽与吃水符合器物表，实例与父节点都没有拉伸',()=>{
-  const specs={skiff:[2,.62,.08],ferry:[3.6,1.15,.18],passenger:[6.4,1.8,.25],cargo:[8,2.1,.35]}
+  const specs={skiff:[1.8,.64,.08],ferry:[3.6,1.25,.18],passenger:[6.4,1.8,.25],cargo:[8,2.1,.35]}
   setLight(0,0)
   moveFleet(0,0,.5)
   scene.updateMatrixWorld(true)
@@ -166,7 +166,7 @@ test('两岸跳板落在埠头与渡船平口上，船走前收好，冬桥时�
       const board=ramp.getObjectByName('box'),m=new Matrix4()
       board.getMatrixAt(0,m)
       const size=new Vector3().setFromMatrixScale(m)
-      close(size.x,.45);close(size.y,.04);close(size.z,1.8)
+      close(size.x,.60);close(size.y,.04);close(size.z,1.8)
       for(const k of [-.49,.49]){
         const point=d=>new Vector3(k*size.x,-size.y,sign*d).applyMatrix4(ramp.matrixWorld)
         const base=point(0),end=point(size.z)
