@@ -23,10 +23,10 @@ export function createFlight(camera,orbit,floor,bounds=()=>[445,330,655]){
   const stride=Math.min(seconds,.1)*speed
   const steps=Math.ceil(stride/.45)
   vec.setLength(stride/steps)
-  const [west,bank,sky]=bounds()
+  const [west,bank,sky,east=445]=bounds()
   for(let i=0;i<steps;i++){
    eye.add(vec)
-   eye.x=Math.max(-west,Math.min(445,eye.x))
+   eye.x=Math.max(-west,Math.min(east,eye.x))
    eye.z=Math.max(-bank,Math.min(bank,eye.z))
    eye.y=Math.max(floor(eye.x,eye.z)+.47,Math.min(sky,eye.y))
   }

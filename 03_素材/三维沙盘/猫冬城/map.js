@@ -4,6 +4,9 @@ import {river,routes,sites,planX as x,planZ as z,scale} from './atlas.js'
 import {alleys} from './lots.js'
 import {afloat} from './river.js'
 export const tours=[
+ ['江的另一岸',[47,48]],
+ ['翻山看湖',[49,50,51]],
+ ['上游初雪',[52,53,54]],
  ['越过松背',[35,36,37,38,39]],
  ['上街和南坡',[40,41,42,43]],
  ['从北埠回来',[44,45,46]],
@@ -35,9 +38,23 @@ export function streetPlan(bend,views,go){
  const flip=el('scalePlan')
  const visit=n=>{panel.close();go(n-1)}
  let craft,focus
- function draw(wide){
+ let shore
+ function drawWater(X,Z){
+  if(!shore){
+   const c=document.createElement('canvas')
+   c.width=1080;c.height=1110
+   const g=c.getContext('2d')
+   g.fillStyle='#80aeb4'
+   for(let i=0;i<c.width;i++)for(let j=0;j<c.height;j++){
+    if(bend.basin.shore(i*2-1370,j*2-1200)<0)g.fillRect(i,j,1,1)
+   }
+   shore=c.toDataURL()
+  }
+  svg(paper,'image',{href:shore,x:X(-1370),y:Z(-1200),width:X(790)-X(-1370),height:Z(1020)-Z(-1200)})
+ }
+ function draw(wide,region=false){
   const height=wide?900:680
-  const X=wide?u=>808+u*.748:x,Z=wide?v=>450+v*.748:z
+  const X=region?u=>720+u*.39:wide?u=>808+u*.748:x,Z=region?v=>492+v*.39:wide?v=>450+v*.748:z
   const locator=el('locator')
   for(const layer of [paper,locator]){
    layer.replaceChildren()
@@ -45,27 +62,29 @@ export function streetPlan(bend,views,go){
   }
   el('drawing').querySelectorAll('.spot').forEach(n=>n.remove())
   paper.setAttribute('aria-label',wide?'江弯老城以西，越过松背到上街和西坡市':'老城街巷，南面有船棚，北面有盏子铺')
-  flip.textContent=wide?'看老城':'看全城'
-  flip.onclick=()=>draw(!wide)
+  flip.textContent=region?'看全城':wide?'看老城':'看城外'
+  flip.onclick=()=>draw(!wide||region,!wide)
   const pointer=svg(locator,'g',{fill:'#b13a18',stroke:'#fff6d1','stroke-width':3})
   svg(pointer,'path',{d:compass,transform:'scale(1.57)'})
   const path=(d,w,c)=>svg(paper,'path',{d,stroke:c,'stroke-width':w,fill:'none'})
   if(wide){
-   const {roads,blocks,spine,docks}=bend.westTown
+   const {roads,blocks,docks}=bend.westTown
    const line=p=>'M'+p.map(([u,v])=>[X(u).toFixed(1),Z(v).toFixed(1)].join(',')).join('L')
-   const bank=line(spine.filter((_,i)=>i%4===0))
-   path(bank,40,'#628f95');path(bank,37,'#8cb7bb')
+   drawWater(X,Z)
+   const half=region?.195:.374
    const boxes=(list,color)=>{
     let d=''
     for(const h of list){
-     const a=Math.cos(h.a)*h.w*.374,b=-Math.sin(h.a)*h.w*.374
-     const c=Math.sin(h.a)*h.d*.374,e=Math.cos(h.a)*h.d*.374
+     const a=Math.cos(h.a)*h.w*half,b=-Math.sin(h.a)*h.w*half
+     const c=Math.sin(h.a)*h.d*half,e=Math.cos(h.a)*h.d*half
      const v=p=>p.map(q=>q.toFixed(1)).join(',')
      d+='M'+v([X(h.x)-a-c,Z(h.z)-b-e])+'l'+v([2*a,2*b])+' '+v([2*c,2*e])+' '+v([-2*a,-2*b])+'Z'
     }
     svg(paper,'path',{d,fill:color})
    }
    for(const {w,points} of roads)path(line(points),w*.76,w>=3?'#b58e65':'#d2b894')
+   for(const {points,w} of bend.westTown.far.roads)path(line(points),w,'#b58e65')
+   boxes(bend.westTown.far.blocks,'#965d3d')
    boxes(bend.blocks,'#764832')
    boxes(blocks.filter(h=>h.levels===1),'#c5a382')
    boxes(blocks.filter(h=>h.levels>1),'#98705b')
@@ -75,7 +94,11 @@ export function streetPlan(bend,views,go){
    svg(paper,'text',{x:819,y:749,fill:'#486d78','font-size':31,'letter-spacing':10},'寒爪江')
    craft=svg(paper,'g',{fill:'#9b381e',stroke:'#fff4ce','stroke-width':3})
    svg(craft,'circle',{r:11})
-   for(const [a,b,t,u,v,n] of [
+   for(const [a,b,t,u,v,n] of region?[
+    [65,-834,'山后湖水',555,111,49],[218,-664,'木屋',959,200,50],
+    [-112,-214,'对岸',861,366,48],[-460,10,'猫冬城',374,438,35],
+    [-1050,876,'寒江上游',508,799,52]
+   ]:[
      [-36,0,'江弯老城',951,450,2],[-419,35,'松背',693,584,37],
      [-486,-30,'上街',652,301,40],[-875,-62,'西坡市',142,402,46],
      [-634,-289,'北埠',255,153,44],[-716,226,'南坡',199,624,38],
@@ -88,8 +111,7 @@ export function streetPlan(bend,views,go){
     el('drawing').append(btn)
    }
   }else{
-   path(river,102,'#b8b09d');path(river,96,'#acc8ca')
-   path(river,82,'#649599');path(river,78,'#80aeb4')
+   drawWater(X,Z)
    path(river,1.4,'#d9ece3').setAttribute('stroke-dasharray','9 8')
    for(const a of alleys)path(a,2,'#beac97')
    for(const a of routes){path(a,6,'#bca58b');path(a,3,'#f9ebcd')}
@@ -141,7 +163,7 @@ export function streetPlan(bend,views,go){
  panel.addEventListener('keydown',e=>e.stopPropagation())
  return (index,eye,aim,season,station)=>{
   focus={eye,aim,season,station}
-  draw(index>=34||eye.x< -330)
+  draw(index>=34||eye.x< -330||Math.abs(eye.z)>580,index>=48||Math.abs(eye.z)>580)
   for(const [b,n] of buttons)b.classList.toggle('on',index+1===n)
   panel.showModal();panel.scrollTop=0
  }

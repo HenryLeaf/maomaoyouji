@@ -1022,7 +1022,7 @@ scene.add(study,valley)
 const mainViews=riverViews(bend.sites,bend.ground,bend.blocks,bend.room,bend.westTown.docks)
 let views=mainViews,overview=true,seasonIndex=0,dragging=false
 const baseHeight=(x,z)=>overview?max(0,bend.ground(x,z)):ground(x,z)
-const flight=createFlight(cam,orbit,baseHeight,()=>overview?[1080,689,1910]:[445,330,655])
+const flight=createFlight(cam,orbit,baseHeight,()=>overview?[1260,1190,1910,650]:[445,330,655])
 const movement=bindFlight(flight,render,light)
 let station=0,index=0,mode=0,spring=false,request=0
 // The low sun reaches the upper streets first. Wind scours the open ground;
@@ -1139,7 +1139,7 @@ function expose(){
  const dim=grading.uniforms.size.value
  renderer.getDrawingBufferSize(dim)
  plate.setSize(dim.x,dim.y)
- reflection.refresh(renderer,scene,cam,bend.water,overview&&(spring||seasonIndex===3||index===2||index===3))
+ reflection.refresh(renderer,scene,cam,bend.water,overview&&(spring||seasonIndex>=3||index===2||index===3))
  renderer.setRenderTarget(plate)
  renderer.render(scene,cam)
  renderer.setRenderTarget(null)
@@ -1175,7 +1175,7 @@ function light(){
  lightPaper.color.set(night?0xffdfb7:gold?0xebcfa7:0xb4926e)
  lampLight.color.set(night?0xffeece:gold?0xffdbb2:0x984026)
  for(const [l,i] of lights)l.intensity=i*(night?1.41:1)
- dir[0].set(-.63,overview?[.416,1.08,1.8,.764][seasonIndex]:.416,1).normalize()
+ dir[0].set(-.63,overview?[.416,1.08,1.8,.764,.58][seasonIndex]:.416,1).normalize()
  dir[1].set(-1,dusk?.064:.197,dusk?.495:.298).normalize()
  if(dusk){
   sky.color.set(0xa6bffa);sky.groundColor.set(0x909cd1);sky.intensity=.82
@@ -1193,7 +1193,7 @@ function light(){
    const {x,z,yaw}=bend.stops[station]
    m.position.set(x,0,z);m.rotation.y=yaw
   }
-  m.visible=s==='both'||s==='market'&&seasonIndex===0||s==='sail'&&spring||s===(spring?'thaw':'snow')||s==='bloom'&&seasonIndex===2
+  m.visible=s==='first'&&seasonIndex===4||s==='both'||s==='market'&&seasonIndex===0||s==='sail'&&spring||s===(spring?'thaw':'snow')||s==='bloom'&&seasonIndex===2
   m.userData.active=m.visible
  }
  plumes.visible=!spring
@@ -1206,15 +1206,16 @@ function light(){
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-r*.0000018
  sun.shadow.normalBias=r*.00115;renderer.shadowMap.needsUpdate=true
  for(const [i,b] of [...$('seasons').children].entries()){
-  b.hidden=!overview&&i>=2
+  b.hidden=(!overview&&i>=2)||(i===4&&index<51)
   b.setAttribute('aria-pressed',i===seasonIndex)
  }
- $('cloud').hidden=!overview||![0,2,3,13,23,24,36,37,38,45].includes(index)
+ $('cloud').hidden=!overview||![0,2,3,13,23,24,36,37,38,45,48,49,50].includes(index)
  $('study').textContent=overview?'旧城近景':'返回江弯'
- $('menu').textContent=overview?'风物录 · 四十六景':'近景 · 十八景'
+ $('menu').textContent=overview?'风物录 · 五十四景':'近景 · 十八景'
  $('region').textContent=overview?'猫猫游记　／　江弯试景':'猫猫游记　／　原街区习作'
  $('all').textContent=overview?'全城':'街区'
- $('desc').textContent=overview&&seasonIndex===3&&index===31?'从岸上挑一块冰，看看它能走多远。':
+ $('desc').textContent=overview&&index>=51&&seasonIndex!==4?(spring?'江上空着。':'江面浮着冰。'):
+  overview&&seasonIndex===3&&index===31?'从岸上挑一块冰，看看它能走多远。':
   overview&&seasonIndex===3&&isBoatView(index)?'浮冰还在，船留在棚里。':
   overview&&seasonIndex===3&&index===33?'岸冰还没散。':
   overview&&seasonIndex===3&&index===16?'摊子已经撤了。':spring&&views[index][6]||views[index][2]

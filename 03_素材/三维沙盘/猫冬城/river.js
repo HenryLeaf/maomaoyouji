@@ -6,13 +6,15 @@ export const crossings=[
  {name:'东头',t:1360,eye:[127,53.6,43],aim:[210,23.4,14]},
  {name:'北岸',t:2235,eye:[-126.24,4.962,-54.29],aim:[-129.1,-.23,-91]}
 ]
-export const seasons=['长冬','春深','盛夏','开江']
+export const seasons=['长冬','春深','盛夏','开江','初雪']
 export const lights=['晴昼','斜阳','月夜','余晖']
 export const afloat=s=>s===1||s===2
 export const isBoatView=i=>i>=28&&i<=30
 // Preserve an open-water season across the three stations. Enter the
 // shelter before spring launch to see both kittens on the same boat.
 export function arrivalSeason(i,current,suggested){
+ if(suggested===4)return 4
+ if(current===4)current=0
  if(i===26||i===27)return afloat(current)?0:current
  if((isBoatView(i)||i===32||i===33)&&afloat(current))return current
  return suggested??current

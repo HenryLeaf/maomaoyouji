@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {terraces} from './terraces.js'
-import {seedFrom,layout,markets,rise,open} from './wards.js'
+import {seedFrom,markets,rise,open} from './wards.js'
 const {sin,cos,abs}=Math
 const oak=0x935437,old=0x483032,stone=0x706466
 const fur=[0x4f3632,0xeee2d8,0xd8884b,0x747681,0x372931]
@@ -38,19 +38,20 @@ function streetTexture(town,winter){
  return tex
 }
 
-export function capital(kit,spine,distance,skiff){
+export function capital(kit,spine,distance,skiff,town,far){
+ town.far=far
  const {ground,box,local,post,put,roof,only,beam,cat,lamp,bowl,ring,pine,chimneys}=kit
- const town=layout(ground,distance,spine)
+
  const map=[streetTexture(town,true),streetTexture(town,false)]
  town.districtMap={value:map[0]}
  town.season=thawed=>town.districtMap.value=map[Number(thawed)]
- town.adjust=terraces(kit,town.blocks,chimneys)
+ town.adjust=terraces(kit,[...town.blocks,...far.blocks],chimneys)
  town.spine=spine
  const r=seedFrom(92)
  for(let i=0;i<32400;i++){
   const x=-1190+r()*906,z=(r()-.5)*1550
   const band=sin(.033*x-.02*z)+.6*cos(.094*z+.023*x)+.44*sin(.071*x+.02*z)
-  if(band<-.11||open(x,z)||distance(x,z)<31||town.near(x,z,1.64)||town.way(x,z,2.24))continue
+  if(kit.basin.shore(x,z)<4||band<-.11||open(x,z)||distance(x,z)<31||town.near(x,z,1.64)||town.way(x,z,2.24))continue
   if(x> -525&&abs(z-22)<38&&x< -334)continue
   pine(x,z,4+r()*9+band*2,false,ground)
  }

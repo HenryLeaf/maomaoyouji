@@ -1,3 +1,6 @@
+import {waterField} from './waters.js'
+import {benches,opposite,outside} from './shores.js'
+import {layout} from './wards.js'
 import {capital} from './capital.js'
 import {upland,markets,slips} from './wards.js'
 import {passage,iceField} from './river.js'
@@ -63,6 +66,7 @@ function valley(){
   }
   return Math.sqrt(best)
  }
+ const basin=waterField(spine)
  function contour(x,z){
   const d=distance(x,z)+.55*sin(x*.34+z*.2)+.33*cos(z*.5-x*.26)
   const ridge=26*hill(z+9-8*sin(.023*x),78)*smooth(-347,-184,x)*(1-smooth(132,274,x))
@@ -86,7 +90,7 @@ function valley(){
   [420,309,3,3],[890,347,6,5],[743,502,11,6.5],[219,296,5,3.9]]
   .map(([u,v,w,l])=>[X(u),Z(v),w,l,contour(X(u),Z(v))])
  function ground(x,z){
-  let h=contour(x,z)
+  let h=basin.height(x,z,contour(x,z),distance(x,z))
   if(x< -295){
    for(const [a,b,w,l,y] of tables){
     const r=max(abs(x-a)-w,abs(z-b)-l)
@@ -99,7 +103,7 @@ function valley(){
   }
   return h
  }
- return {ground,spine,distance}
+ return {ground,spine,distance,basin}
 }
 // Deterministic ridge relief in world coordinates, continuous across the north seam.
 function noise(x,z){
@@ -120,41 +124,36 @@ function relief(x,z){
  }
  return sum
 }
-function stream(scene,spine,thaw,time,breakup,afterglow,boat,reflect){
- const positions=[],indices=[],tex=[]
- for(let i=0;i<spine.length;i++){
-  const [x,z,nx,nz,t]=spine[i]
-  for(let j=-1;j<=1;j+=2){
-   positions.push(x+nx*34*j,0,z+nz*34*j)
-   tex.push(t,j*34)
-  }
-  const a=i*2
-  if(i)indices.push(a-2,a-1,a,a,a-1,a+1)
- }
- const g=new T.BufferGeometry()
- g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
- g.setAttribute('uv',new T.Float32BufferAttribute(tex,2))
- g.setIndex(indices)
+function stream(scene,thaw,time,breakup,afterglow,boat,reflect){
+ // One level water surface. The terrain cuts out the full channel,
+ // lake, island and connecting reach without seams or overlapping strips.
+ const g=new T.PlaneGeometry(3450,2990).rotateX(-Math.PI/2).translate(-220,0,0)
  const mat=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{thaw,time,breakup,afterglow,boat,...reflect},vertexShader:`
- varying vec2 along;varying vec3 p;
- void main(){p=position;along=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying vec2 along;varying vec3 p;uniform float thaw,time,breakup,afterglow;
+ varying vec3 p;
+ void main(){p=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
+ fragmentShader:`varying vec3 p;uniform float thaw,time,breakup,afterglow;
  uniform vec3 boat;
  uniform sampler2D image;
  uniform float wet;
  uniform mat4 mirror;
  ${iceField}
  void main(){
-  float x=along.x,v=along.y;
+  float x=p.x+.24*p.z,v=p.z-.24*p.x;
+  float lake=1.-smoothstep(-665.,-500.,p.z);
+  float leadZ=108.+.216*(p.x+150.)+.0018*pow(abs(p.x+150.),2.);
+  float axis=p.z-leadZ;
   float h=sin(x*.22+v*2.7+2.*cos(x*.37-v*.25))+.6*cos(x*.75-v*2.4)+.3*sin(v*6.+sin(x*1.7));
-  float edge=abs(v+sin(x*.26)*.48+cos(x*.083)*1.24)+h*.28;
+  float edge=abs(axis+sin(x*.26)*.48+cos(x*.083)*1.24)+h*.28;
   float lead=(1.-smoothstep(54.,118.,abs(p.x+144.)))*smoothstep(84.,109.,p.z);
-  float ice=thaw>.5?0.:smoothstep(-.14,.14,edge+1.-lead*8.4);
+  float ice=thaw>.5||breakup<-.5?0.:smoothstep(-.14,.14,edge+1.-lead*8.4);
   float haze=1.-exp(-.0000025*dot(cameraPosition-p,cameraPosition-p));
   float rim=pow(1.-abs(normalize(cameraPosition-p).y),3.);
-  vec3 blue=mix(vec3(.072,.295,.335),vec3(.18,.535,.55),smoothstep(0.,15.,abs(v)));
+  vec3 blue=mix(vec3(.072,.295,.335),vec3(.18,.535,.55),smoothstep(0.,31.,abs(axis)));
+  float shelfBlue=.5+.22*sin(.025*p.x+.016*p.z)+.26*cos(.018*p.z);
+  blue=mix(blue,mix(vec3(.024,.22,.473),vec3(.062,.656,.709),shelfBlue),.98*lake);
   blue+=rim*vec3(.35,.34,.36)+.018*h+.27*smoothstep(1.6,1.87,h);
   vec3 sheet=mix(vec3(.27,.55,.67),vec3(.76,.89,.93),smoothstep(0.,7.,edge+1.-lead*8.4));
+  sheet+=.033*sin(.049*p.z+.021*x)+.034*cos(.075*p.z-.029*x);
   sheet+=.011*h+.031*sin(x*.052+sin(v*.6+cos(x*.42)))+.04*rim;
   vec2 sunPath=normalize(vec2(-1.,.298));
   vec2 here=(p.xz-cameraPosition.xz);
@@ -172,8 +171,8 @@ function stream(scene,spine,thaw,time,breakup,afterglow,boat,reflect){
   if(breakup>.5){
    vec2 pan=iceAt(vec2(.215*x+.23*sin(v*.68),.294*v+.25*sin(x*.87)) +vec2(.12,.15)*h*.27);
    float gap=.051+.164*pan.y+.079*sin(.11*x)+h*.034;
-   float shelf=smoothstep(12.,15.,edge+1.7*sin(x*.16)+h*.43);
-   float solid=smoothstep(.46,.65,pan.y+.3*cos(x*.071+v*.34)+.04*h+.025*edge);
+   float shelf=max(lake,smoothstep(.43,.86,sin(x*.043+v*.032)+h*.14));
+   float solid=smoothstep(.46,.65,pan.y+.3*cos(x*.071+v*.34)+.04*h+.25*shelf);
    ice=max(shelf,solid*smoothstep(gap,gap+.053,pan.x));
    sheet=mix(vec3(.37,.61,.71),vec3(.84,.91,.965),smoothstep(gap,gap+.18,pan.x)+.075*h+.13*(pan.y-.6));
    sheet=mix(sheet,vec3(.78,.86,.93),shelf);
@@ -199,7 +198,14 @@ function stream(scene,spine,thaw,time,breakup,afterglow,boat,reflect){
 
 export function buildBend(kit){
  const {scene,box,put,post,beam,local,only,roof,cat,bowl,lamp,grid,daylight,thaw,time,pine,ridges}=kit
- const {ground,spine,distance}=valley()
+ const {ground:raw,spine,distance,basin}=valley()
+ const town=layout(raw,distance,spine),far=opposite(raw,basin.shore)
+ const graded=benches([...town.blocks,...far.blocks],raw)
+ function ground(x,z){
+  const e=Math.max(Math.abs(x-218)-6,Math.abs(z+664)-6)
+  const t=smooth(0,13,e)
+  return graded(x,z)*t+4.6*(1-t)
+ }
  let seed=3145
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const pick=values=>values[Math.floor(random()*values.length)]
@@ -228,16 +234,20 @@ export function buildBend(kit){
  const groundMat=new T.MeshLambertMaterial({side:T.DoubleSide})
  // Retain the original grid under the east bend. On the western
  // slopes keep the interval small enough to carry a downhill sill.
- const map=grid(900,820,(a,b)=>{
+ const cols=980,rows=1120
+ const map=grid(cols,rows,(a,b)=>{
   const stretch=t=>t*(236+78*t*t+377*t**10)
   function axis(t,n,k){
    const v=abs(t),edge=.78
    if(v<=edge)return stretch(t)*k
    const cells=(v-edge)*n
-   return Math.sign(t)*(stretch(edge)*k+cells*1.94+Math.max(0,cells-(n===233?335:189))**2*.15)
+   return Math.sign(t)*(stretch(edge)*k+cells*1.94+Math.max(0,cells-(n===233?418:189))**2*.15)
   }
-  const x=a*900>805?stretch(min(1,(a*900-623)/233))+max(0,a*900-846)**2*.42:axis((a*900-623)/233,233,1)
-  const z=axis((b*820-410)/175,175,.82)
+  const col=a*cols,row=b*rows-212
+  const x=col>805?stretch(182/233)+(col-805)*2.94+max(0,col-952)**2*.96:
+   axis((col-623)/233,233,1)-max(0,60-col)**2*.18
+  const z=abs(row-410)>318?Math.sign(row-410)*(axis(318/175,175,.82)+
+   (abs(row-410)-318)*2.42+max(0,44-row,row-878)**2*.47):axis((row-410)/175,175,.82)
   return [x,bed(x,z)-.012,z]
  },groundMat)
  const xyz=map.geometry.attributes.position,uv=[]
@@ -247,15 +257,15 @@ export function buildBend(kit){
  // eye at the sill need not render the whole western floodplain.
  const faces=map.geometry.index.array
  scene.remove(map)
- for(let j=0;j<820;j+=68)for(let i=0;i<900;i+=68){
+ for(let j=0;j<rows;j+=68)for(let i=0;i<cols;i+=68){
   const tile=new T.BufferGeometry(),ids=[],bounds=new T.Box3(),v=new T.Vector3()
   for(const [key,value] of Object.entries(map.geometry.attributes))tile.setAttribute(key,value)
-  for(let y=j;y<min(j+68,820);y++){
-   const first=(y*900+i)*6
-   ids.push(...faces.subarray(first,first+6*min(68,900-i)))
+  for(let y=j;y<min(j+68,rows);y++){
+   const first=(y*cols+i)*6
+   ids.push(...faces.subarray(first,first+6*min(68,cols-i)))
   }
-  for(let y=j;y<=min(j+68,820);y++)for(let x=i;x<=min(i+68,900);x++)
-   bounds.expandByPoint(v.fromBufferAttribute(xyz,y*901+x))
+  for(let y=j;y<=min(j+68,rows);y++)for(let x=i;x<=min(i+68,cols);x++)
+   bounds.expandByPoint(v.fromBufferAttribute(xyz,y*(cols+1)+x))
   tile.boundingSphere=bounds.getBoundingSphere(new T.Sphere())
   tile.setIndex(ids)
   const patch=new T.Mesh(tile,groundMat)
@@ -299,6 +309,10 @@ export function buildBend(kit){
    g.save();g.translate(x,z);g.rotate(-a)
    g.fillStyle='#10243944';g.fillRect(-w*.58,-d*.65,w*1.16,d*1.3);g.restore()
   }
+  for(const {points,w} of far.roads){
+   g.beginPath();for(const p of points)g.lineTo(...p)
+   g.strokeStyle=winter?'#b5c9da':'#cba574';g.lineWidth=w;g.stroke()
+  }
   g.scale(scale,scale);g.translate(-600,-340)
   g.lineCap='round';g.lineJoin='round'
   for(const [i,p] of streets.entries()){
@@ -323,7 +337,7 @@ export function buildBend(kit){
   return tex
  }
  const breakup={value:0},boat={value:new T.Vector3()}
- const water=stream(scene,spine,thaw,time,breakup,kit.afterglow,boat,kit.reflection.u)
+ const water=stream(scene,thaw,time,breakup,kit.afterglow,boat,kit.reflection.u)
  // White Ridge lies west by south. Keep the opposite, northern skyline low.
  for(let k=0;k<3;k++){
   const hills=grid([310,512,984][k],[28,42,80][k],(u,t)=>{
@@ -336,11 +350,25 @@ export function buildBend(kit){
    const h=[25,69,103][k]*south+[5,31,147][k]*massif
    const fold=relief(x*.012,z*.012)
    const span=smooth(-.12,.57,-sin(a)),gain=1+span*[2.91,2.56,1.37][k]
-   const channel=k===2?1:.06+.94*smooth(19,96,distance(x*gain,z*gain))
+   const channel=(1-smooth(220,360,-z*gain)*smooth(-710,-425,x*gain)) *
+    (1-smooth(455,623,z*gain)*smooth(618,812,-x*gain))*smooth(-2,40,basin.shore(x*gain,z*gain+(k===2?span*74:0)))*
+    (k===2?1:.06+.94*smooth(19,96,distance(x*gain,z*gain)))
    const y=h*gain*peak**1.28*(1+.49*fold)*channel
    return [x*gain,-6+y,k===2?z*gain+span*74:z*gain]
   },ridges)
   hills.receiveShadow=false
+ }
+ // Looking north across the lake, overlapping rock faces remain visible
+ // beyond the reach of the close forest, even in the long light of summer.
+ for(let k=0;k<3;k++){
+  grid(470,63,(u,v)=>{
+   const x=u*2900-1300, z=-1010-355*k-605*v+47*sin(.011*x+k)
+   const height=84+76*k+93*hill(x+318-112*k,193)+69*hill(x-407,100)
+   const along=abs(v-.51-.104*sin(.012*x+k))
+   const ridge=1-smooth(0,.49,along)
+   const ledge=relief(x*.01+k*12,z*.014)
+   return [x,-10+ridge*height*(.78+.27*ledge+.135*sin(x*.036+k))*smooth(35,143,basin.shore(x,z)+max(0,-z-1120)),z]
+  },ridges)
  }
  const chimneys=[]
  function window(x,y,z,w=1.12,h=1){
@@ -368,7 +396,7 @@ export function buildBend(kit){
  reserve(8,8,6,0,-1);reserve(9,14,12);reserve(10,7,6)
  const free=(x,z,r)=>parcels.every(h=>!inside(h,x,z,r))
  const approaches=[],glints=[]
- const neighbourhood={...kit,ground,distance,random,pick,sites3,homes,chimneys,glints,stack,window,approaches}
+ const neighbourhood={...kit,ground,basin,distance,random,pick,sites3,homes,chimneys,glints,stack,window,approaches}
  const {lodge,blocks}=settle(neighbourhood,{lanes,nearbyRoad,parcels,sample,open})
  for(let i=0;i<5350;i++){
   const x=random()*760-380,z=random()*600-300
@@ -378,7 +406,7 @@ export function buildBend(kit){
 
   if(sin(x*.14+z*.046)+cos(z*.124)-.32*sin(x*.066-z*.11)<-.43)continue
   const treeHeight=3.9+random()*9
-  if(x> -284)pine(x,z,treeHeight,false,ground)
+  if(x> -284&&basin.shore(x,z)>4&&z> -164&&z<213)pine(x,z,treeHeight,false,ground)
  }
  // Local coordinates around each landmark, +Z south.
  function site(i,fn,a=0){
@@ -411,7 +439,7 @@ export function buildBend(kit){
  const west=sites3[1]
  for(const [dx,dz,h] of [[-4,6.45,11],[-6,-5,11],[-13,8,13],[-11,-6,9],[-19,-4,7.6],[-17,5,11.8]]){
   const x=west[1]+dx,z=west[3]+dz
-  if(!nearRoad(x,z,2.1)&&!homes.some(([a,b])=>hypot(a-x,b-z)<4.9))pine(x,z,h,true,ground)
+  if(basin.shore(x,z)>4&&!nearRoad(x,z,2.1)&&!homes.some(([a,b])=>hypot(a-x,b-z)<4.9))pine(x,z,h,true,ground)
  }
  const room=westRoom(neighbourhood)
  // Well at the fork. Leave the actual path clear past its curb.
@@ -639,7 +667,7 @@ export function buildBend(kit){
   if(sin(t*.034)+.67*cos(t*.066)<-.46)continue
   const [cx,cz]=sample(boatpath,t),[bx,bz]=sample(boatpath,t+1)
   const inv=1/hypot(bx-cx,bz-cz)
-  for(const side of [-1,1]){
+  for(const side of [1]){
    const nx=side*(bz-cz)*inv,nz=side*(cx-bx)*inv
    const x=cx+nx*(26+sin(t*.53)*1.2),z=cz+nz*(26+sin(t*.53)*1.2)
    const h=ground(x,z)
@@ -731,7 +759,8 @@ export function buildBend(kit){
   const x=136+random()*125,z=-81+random()*197
   if(distance(x,z)<30||!free(x,z,1.98)||nearRoad(x,z,1.52)||x>246)continue
   if(sin(x*.116)+cos(z*.077)<.49)continue
-  pine(x,z,3+random()*6,false,ground)
+  const tree=3+random()*6
+  if(basin.shore(x,z)>4)pine(x,z,tree,false,ground)
  }
  // Two small, high-resolution prints on the actual slope, without floating decals.
  const paws=document.createElement('canvas')
@@ -775,7 +804,8 @@ export function buildBend(kit){
  const prints=new T.CanvasTexture(paws)
  prints.anisotropy=4
  const winter=streetMap(true),green=streetMap(false)
- const westTown=capital(neighbourhood,spine,distance,skiff)
+ outside(neighbourhood,far,skiff)
+ const westTown=capital(neighbourhood,spine,distance,skiff,town,far)
  groundMat.map=winter
  groundMat.onBeforeCompile=shader=>{
   daylight(shader)
@@ -790,7 +820,9 @@ export function buildBend(kit){
     float join=smoothstep(280.,296.,-place.x);
     vec4 oldTown=texture2D(map,clamp(vMapUv,.001,.999));
     vec4 upland=texture2D(westPlate,clamp(westUV,.001,.999));
-    diffuseColor*=mix(oldTown,upland,join);
+    vec4 paper=mix(oldTown,upland,join);
+    float fringe=smoothstep(0.,1.,max(abs(place.z)-mix(292.,500.,join),place.x-286.)*.036);
+    diffuseColor*=mix(paper,vec4(mix(vec3(.738,.831,.931),vec3(.188,.258,.087),melt),1.),fringe);
    `).replace('#include <opaque_fragment>',`
    vec2 patchUV=.5+vec2(place.x,-place.z)/600.;
    vec2 reach=texture2D(nearby,patchUV).rg;
@@ -818,9 +850,9 @@ export function buildBend(kit){
    #include <opaque_fragment>`)
  }
 
- return {water,ground:bed,westTown,sites:sites3,chimneys,blocks,room,stops,season(s,afloat,stop){
+ return {water,basin,ground:bed,westTown,sites:sites3,chimneys,blocks,room,stops,season(s,afloat,stop){
   westTown.season(afloat)
-  breakup.value=Number(s===3)
+  breakup.value=s===4?-1:Number(s===3)
   const {x,z,yaw}=stops[stop]
   boat.value.set(x,z,yaw)
   for(const bank of snowLane)bank.visible=!afloat
