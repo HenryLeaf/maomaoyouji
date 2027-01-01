@@ -109,11 +109,16 @@ bindFlight(pilot,draw,draw)
 const h=homes.find(h=>h.id==='1/1')??homes[0]
 function go(n){
  site=n;pilot.walk(false)
- const z=h.z,k=h.k,X=road(k,z),A=bridge.left
+ const z=h.z,k=h.k,A=bridge.left
+ const cat=perch(h,sky,rain,season===3)
+ const y=surface(cat.x,cat.z)
+ // The shelf and the sunny step can be almost a metre apart.
+ const away=cat.z+k*h.side*1.18
+ const near=[road(k,away)-k*.31,y+.47,away]
  const [eye,target]=[
   [[A-.03,1.11,.12],[bridge.right,.85,-.8]],
   [[24,25,31],[0,.3,0]],
-  [[road(k,z+1.27*h.side),.94,z+1.27*h.side],[h.front,h.floor+.21,z+.39*h.side]],
+  [near,[cat.x,y+.16,cat.z]],
   [[road(-1,-10),.88,-10],[road(-1,-5),.94,-5]]
  ][n-1]
  camera.position.fromArray(eye);orbit.target.fromArray(target);orbit.update();draw()
