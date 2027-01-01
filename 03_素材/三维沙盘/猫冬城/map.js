@@ -4,6 +4,9 @@ import {river,routes,sites,planX as x,planZ as z,scale} from './atlas.js'
 import {alleys} from './lots.js'
 import {afloat} from './river.js'
 export const tours=[
+ ['越过松背',[35,36,37,38,39]],
+ ['上街和南坡',[40,41,42,43]],
+ ['从北埠回来',[44,45,46]],
  ['借窗望山',[25,26,3,4,24]],
  ['船棚里外',[5,27,28,32,33,34]],
  ['随红篷绕城',[29,30,31]],
@@ -29,33 +32,97 @@ function svg(parent,tag,props,text){
 }
 export function streetPlan(bend,views,go){
  const el=id=>document.getElementById(id),paper=el('chart'),panel=el('plan')
+ const flip=el('scalePlan')
  const visit=n=>{panel.close();go(n-1)}
- const path=(d,w,c)=>svg(paper,'path',{d,stroke:c,'stroke-width':w,fill:'none'})
- path(river,102,'#b8b09d');path(river,96,'#acc8ca')
- path(river,82,'#649599');path(river,78,'#80aeb4')
- path(river,1.4,'#d9ece3').setAttribute('stroke-dasharray','9 8')
- for(const a of alleys)path(a,2,'#beac97')
- for(const a of routes){path(a,6,'#bca58b');path(a,3,'#f9ebcd')}
- for(const h of bend.blocks){
-  const c=x(h.x),d=z(h.z),w=h.w/scale,l=h.d/scale
-  svg(paper,'rect',{x:c-w/2,y:d-l/2,width:w,height:l,fill:h.n>1?'#845a42':'#ae8669',
-   transform:'rotate('+(-h.a*180/Math.PI)+' '+c+' '+d+')'})
- }
- svg(paper,'text',{x:36,y:84,fill:'#314a5c','font-size':26},'北')
- svg(paper,'path',{d:compass,fill:'#314a5c',transform:'translate(49,115) scale(1.6)'})
- svg(paper,'text',{x:778,y:623,fill:'#fdf2d7','font-size':28,'letter-spacing':12},'寒爪江')
- const craft=svg(paper,'g',{fill:'#9b381e',stroke:'#fff4ce','stroke-width':3})
- svg(craft,'path',{d:'M0 -24 Q21 0 0 24 Q-21 0 0 -24Z'})
- const pointer=svg(el('locator'),'g',{fill:'#b13a18',stroke:'#fff6d1','stroke-width':3})
- svg(pointer,'path',{d:compass,transform:'scale(1.57)'})
- for(const [site,label,n,dx,dz] of marks){
-  const [,u,v]=sites[site],px=u+dx,pz=v+dz
-  path('M'+u+' '+v+' L'+px+' '+pz,2,'#624a3c')
-  svg(paper,'circle',{cx:u,cy:v,r:5,fill:'#573823'})
-  const b=document.createElement('button')
-  b.type='button';b.className='spot';b.textContent=label
-  b.style.left=px/12+'%';b.style.top=pz/6.8+'%';b.onclick=()=>visit(n)
-  el('drawing').append(b)
+ let craft,focus
+ function draw(wide){
+  const height=wide?900:680
+  const X=wide?u=>808+u*.748:x,Z=wide?v=>450+v*.748:z
+  const locator=el('locator')
+  for(const layer of [paper,locator]){
+   layer.replaceChildren()
+   layer.setAttribute('viewBox','0 0 1200 '+height)
+  }
+  el('drawing').querySelectorAll('.spot').forEach(n=>n.remove())
+  paper.setAttribute('aria-label',wide?'江弯老城以西，越过松背到上街和西坡市':'老城街巷，南面有船棚，北面有盏子铺')
+  flip.textContent=wide?'看老城':'看全城'
+  flip.onclick=()=>draw(!wide)
+  const pointer=svg(locator,'g',{fill:'#b13a18',stroke:'#fff6d1','stroke-width':3})
+  svg(pointer,'path',{d:compass,transform:'scale(1.57)'})
+  const path=(d,w,c)=>svg(paper,'path',{d,stroke:c,'stroke-width':w,fill:'none'})
+  if(wide){
+   const {roads,blocks,spine,docks}=bend.westTown
+   const line=p=>'M'+p.map(([u,v])=>[X(u).toFixed(1),Z(v).toFixed(1)].join(',')).join('L')
+   const bank=line(spine.filter((_,i)=>i%4===0))
+   path(bank,40,'#628f95');path(bank,37,'#8cb7bb')
+   const boxes=(list,color)=>{
+    let d=''
+    for(const h of list){
+     const a=Math.cos(h.a)*h.w*.374,b=-Math.sin(h.a)*h.w*.374
+     const c=Math.sin(h.a)*h.d*.374,e=Math.cos(h.a)*h.d*.374
+     const v=p=>p.map(q=>q.toFixed(1)).join(',')
+     d+='M'+v([X(h.x)-a-c,Z(h.z)-b-e])+'l'+v([2*a,2*b])+' '+v([2*c,2*e])+' '+v([-2*a,-2*b])+'Z'
+    }
+    svg(paper,'path',{d,fill:color})
+   }
+   for(const {w,points} of roads)path(line(points),w*.76,w>=3?'#b58e65':'#d2b894')
+   boxes(bend.blocks,'#764832')
+   boxes(blocks.filter(h=>h.levels===1),'#c5a382')
+   boxes(blocks.filter(h=>h.levels>1),'#98705b')
+   boxes(docks,'#874127')
+   svg(paper,'text',{x:1110,y:62,fill:'#314a5c','font-size':27},'北')
+   svg(paper,'path',{d:compass,fill:'#314a5c',transform:'translate(1123,96) scale(1.6)'})
+   svg(paper,'text',{x:819,y:749,fill:'#486d78','font-size':31,'letter-spacing':10},'寒爪江')
+   craft=svg(paper,'g',{fill:'#9b381e',stroke:'#fff4ce','stroke-width':3})
+   svg(craft,'circle',{r:11})
+   for(const [a,b,t,u,v,n] of [
+     [-36,0,'江弯老城',951,450,2],[-419,35,'松背',693,584,37],
+     [-486,-30,'上街',652,301,40],[-875,-62,'西坡市',142,402,46],
+     [-634,-289,'北埠',255,153,44],[-716,226,'南坡',199,624,38],
+     [docks[1].x,docks[1].z,'河头船棚',498,798,43]]){
+    path('M'+X(a)+' '+Z(b)+'L'+u+' '+v,2.6,'#624a3c')
+    svg(paper,'circle',{cx:X(a),cy:Z(b),r:6,fill:'#6b321d'})
+    const btn=document.createElement('button')
+    btn.type='button';btn.className='spot';btn.textContent=t
+    btn.style.left=u/12+'%';btn.style.top=v/9+'%';btn.onclick=()=>visit(n)
+    el('drawing').append(btn)
+   }
+  }else{
+   path(river,102,'#b8b09d');path(river,96,'#acc8ca')
+   path(river,82,'#649599');path(river,78,'#80aeb4')
+   path(river,1.4,'#d9ece3').setAttribute('stroke-dasharray','9 8')
+   for(const a of alleys)path(a,2,'#beac97')
+   for(const a of routes){path(a,6,'#bca58b');path(a,3,'#f9ebcd')}
+   for(const h of bend.blocks){
+    const c=x(h.x),d=z(h.z),w=h.w/scale,l=h.d/scale
+    svg(paper,'rect',{x:c-w/2,y:d-l/2,width:w,height:l,fill:h.n>1?'#845a42':'#ae8669',
+     transform:'rotate('+(-h.a*180/Math.PI)+' '+c+' '+d+')'})
+   }
+   svg(paper,'text',{x:36,y:84,fill:'#314a5c','font-size':26},'北')
+   svg(paper,'path',{d:compass,fill:'#314a5c',transform:'translate(49,115) scale(1.6)'})
+   svg(paper,'text',{x:778,y:623,fill:'#fdf2d7','font-size':28,'letter-spacing':12},'寒爪江')
+   craft=svg(paper,'g',{fill:'#9b381e',stroke:'#fff4ce','stroke-width':3})
+   svg(craft,'path',{d:'M0 -24 Q21 0 0 24 Q-21 0 0 -24Z'})
+   for(const [site,label,n,dx,dz] of marks){
+    const [,u,v]=sites[site],px=u+dx,pz=v+dz
+    path('M'+u+' '+v+' L'+px+' '+pz,2,'#624a3c')
+    svg(paper,'circle',{cx:u,cy:v,r:5,fill:'#573823'})
+    const b=document.createElement('button')
+    b.type='button';b.className='spot';b.textContent=label
+    b.style.left=px/12+'%';b.style.top=pz/6.8+'%';b.onclick=()=>visit(n)
+    el('drawing').append(b)
+   }
+  }
+  const {eye,aim,season,station}=focus
+  const a=Math.atan2(aim.x-eye.x,eye.z-aim.z)*180/Math.PI
+  const u=X(eye.x),v=Z(eye.z)
+  const on=u>0&&u<1200&&v>0&&v<height
+  pointer.setAttribute('visibility',on?'visible':'hidden')
+  pointer.setAttribute('transform','translate('+u+' '+v+') rotate('+a+')')
+  const b=bend.stops[station]
+  craft.setAttribute('visibility',afloat(season)?'visible':'hidden')
+  craft.setAttribute('transform','translate('+X(b.x)+' '+Z(b.z)+') rotate('+(-b.yaw*180/Math.PI)+')')
+  el('you').textContent=(on?'朱箭为眼位':'眼位在图外')+(afloat(season)?'　红篷在江上':'')+'　·　上北下南'
  }
  const rows=el('trips'),buttons=[]
  for(const [title,list] of tours){
@@ -73,15 +140,8 @@ export function streetPlan(bend,views,go){
  panel.addEventListener('click',e=>{if(e.target===panel)panel.close()})
  panel.addEventListener('keydown',e=>e.stopPropagation())
  return (index,eye,aim,season,station)=>{
-  const a=Math.atan2(aim.x-eye.x,eye.z-aim.z)*180/Math.PI
-  const u=x(eye.x),v=z(eye.z)
-  const on=u>0&&u<1200&&v>0&&v<680
-  pointer.setAttribute('visibility',on?'visible':'hidden')
-  pointer.setAttribute('transform','translate('+u+' '+v+') rotate('+a+')')
-  const b=bend.stops[station]
-  craft.setAttribute('visibility',afloat(season)?'visible':'hidden')
-  craft.setAttribute('transform','translate('+x(b.x)+' '+z(b.z)+') rotate('+(-b.yaw*180/Math.PI)+')')
-  el('you').textContent=(on?'朱箭为眼位':'眼位在图外')+(afloat(season)?'　红篷在江上':'')+'　·　上北下南'
+  focus={eye,aim,season,station}
+  draw(index>=34||eye.x< -330)
   for(const [b,n] of buttons)b.classList.toggle('on',index+1===n)
   panel.showModal();panel.scrollTop=0
  }

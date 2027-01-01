@@ -3,7 +3,7 @@ import {Vector3} from 'three'
 // The camera and its orbit pivot translate together. Pitch belongs to W/S;
 // Q/E always move along world up, even while looking almost straight down.
 export const flightKeys=['KeyW','KeyS','KeyA','KeyD','KeyE','KeyQ']
-export function createFlight(camera,orbit,floor){
+export function createFlight(camera,orbit,floor,bounds=()=>[445,330,655]){
  const vec=new Vector3(),offset=new Vector3(),eye=camera.position
  let reach=0,previous=0
  function reset(){reach=previous=0}
@@ -23,11 +23,12 @@ export function createFlight(camera,orbit,floor){
   const stride=Math.min(seconds,.1)*speed
   const steps=Math.ceil(stride/.45)
   vec.setLength(stride/steps)
+  const [west,bank,sky]=bounds()
   for(let i=0;i<steps;i++){
    eye.add(vec)
-   eye.x=Math.max(-445,Math.min(445,eye.x))
-   eye.z=Math.max(-330,Math.min(330,eye.z))
-   eye.y=Math.max(floor(eye.x,eye.z)+.47,Math.min(655,eye.y))
+   eye.x=Math.max(-west,Math.min(445,eye.x))
+   eye.z=Math.max(-bank,Math.min(bank,eye.z))
+   eye.y=Math.max(floor(eye.x,eye.z)+.47,Math.min(sky,eye.y))
   }
   // A large aerial orbit must not send the next mouse drag through town.
   const height=eye.y-floor(eye.x,eye.z)

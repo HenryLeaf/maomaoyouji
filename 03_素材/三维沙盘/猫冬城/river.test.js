@@ -7,7 +7,7 @@ import {sites,worldX,worldZ,planX,planZ} from './atlas.js'
 
 const main=riverViews(sites.map(([label,x,z])=>[label,x,0,z]))
 test('Each view has one place in the walking guide and a valid suggested sky',()=>{
- assert.equal(main.length,34)
+ assert.equal(main.length,46)
  const numbers=tours.flatMap(([,list])=>list)
  assert.deepEqual(numbers.sort((a,b)=>a-b),main.map((_,i)=>i+1))
  for(const v of main){

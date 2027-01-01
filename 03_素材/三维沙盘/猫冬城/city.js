@@ -13,14 +13,14 @@ let seed=19
 function rnd(){seed=seed*16807%2147483647;return seed/2147483647}
 const range=(a,b)=>a+(b-a)*rnd(),pick=a=>a[Math.floor(a.length*rnd())]
 const smooth=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
-const scene=new T.Scene(),cam=new T.PerspectiveCamera(52,1,.034,1600)
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(52,1,.034,4600)
 const renderer=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true})
 document.body.prepend(renderer.domElement)
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 renderer.shadowMap.autoUpdate=false
 const orbit=new OrbitControls(cam,renderer.domElement)
-orbit.minDistance=.35; orbit.maxDistance=870;orbit.maxPolarAngle=PI*.84
+orbit.minDistance=.35; orbit.maxDistance=2400;orbit.maxPolarAngle=PI*.84
 const sun=new T.DirectionalLight(),sky=new T.HemisphereLight()
 sun.castShadow=true;sun.shadow.mapSize.setScalar(1536)
 sun.shadow.radius=2.1
@@ -92,7 +92,9 @@ function finish(){
   const m=new T.InstancedMesh(shape[type],({coat:furMat,sitting:furMat,hull:hullMat,coil:banded,sweep:banded,bough:needled,glow:lampLight,paper:lightPaper,shade})[type]||windows[type]||material,data.length)
   data.forEach(([mat,c],i)=>{m.setMatrixAt(i,mat);m.setColorAt(i,c)})
   m.castShadow=m.receiveShadow=m.material===material||m.material===furMat||m.material===hullMat||m.material===banded||type==="bough"
-  m.computeBoundingSphere();m.userData.season=s;m.userData.detail=short==="1";parts.push(m);scene.add(m)
+  m.computeBoundingSphere();m.userData.season=s;m.userData.detail=short==="1"
+  m.userData.small=['lip','ball','coat','fir','sweep','coil','sitting','shade','lump'].includes(type)
+  parts.push(m);scene.add(m)
  }
  batch.clear()
 }
@@ -327,7 +329,8 @@ const ridges=new T.ShaderMaterial({
  void main(){
   vec3 n=normalize(cross(dFdx(point),dFdy(point)));
   if(n.y<0.)n=-n;
-  float d=length(cameraPosition-point),y=point.y;
+  float gain=1.+1.37*smoothstep(860.,1350.,-point.x);
+  float d=length(cameraPosition-point)/gain,y=point.y/gain;
   float snow=smoothstep(.31,.73,n.y+.07*sin(point.x*.53)+.04*cos(point.z*.49))*smoothstep(9.+thaw*86.,50.+thaw*50.,y);
   float frost=smoothstep(15.,145.,y);
   vec3 sunDir=keyLight;
@@ -351,7 +354,11 @@ const ridges=new T.ShaderMaterial({
    c=mix(blue,gold,cut*edge*(.51+.49*snow));
   }else c=mix(c,lit,diffuse*shaft);
   float base=smoothstep(-2.,40.,y);
-  c=mix(mix(vec3(.648,.735,.857),vec3(.278,.324,.3),thaw),c,base);
+  if(thaw>.5){
+   vec3 field=vec3(.465,.517,.331)*(.85+.19*n.y+.085*sin(point.z*.062+sin(point.x*.076)));
+   c=mix(field,c,smoothstep(23.,84.,y));
+  }
+  c=mix(mix(vec3(.648,.735,.857),vec3(.412,.497,.315),thaw),c,base);
   float haze=(1.-exp(-.00124*d))*(1.-.59*hill);
   float cloud=sin(point.x*.012+sin(point.z*.037))+cos(point.z*.029);
   haze+=.35*smoothstep(460.,790.,d)*exp(-pow(abs(y-72.-cloud*7.)/16.,2.));
@@ -360,7 +367,7 @@ const ridges=new T.ShaderMaterial({
   vec3 air=clockLight<.5?vec3(.86,.90,.98):vec3(.99,.70,.565);
   if(afterglow>.5)air=mix(vec3(.37,.44,.643),vec3(.963,.639,.525),smoothstep(32.,135.,y));
   if(clockLight>1.5){c=c*vec3(.36,.45,.64);air=vec3(.18,.288,.49);}
-  vec3 peak=passCloud(mix(c,air,haze),cameraPosition,point,clockLight,afterglow);
+  vec3 peak=passCloud(mix(c,air,haze),cameraPosition/2.37,point/2.37,clockLight,afterglow);
   gl_FragColor=vec4(pow(max(peak,vec3(.001)),vec3(2.2)),1.);
   #include <colorspace_fragment>
  }`
@@ -987,7 +994,7 @@ const skyShader=new T.ShaderMaterial({
  #include <colorspace_fragment>
  }`
 })
-const dome=new T.Mesh(new T.SphereGeometry(1290,40,20),skyShader)
+const dome=new T.Mesh(new T.SphereGeometry(3900,40,20),skyShader)
 dome.frustumCulled=false;dome.renderOrder=4;scene.add(dome)
 const winterSky=[new V(-.63,.416,1),new V(-1,.197,.298),new V(-.12,.278,.96)].map(v=>v.normalize())
 // The former street studies and the surveyed valley share one renderer and
@@ -1012,10 +1019,10 @@ for(const pos of bend.chimneys){
 scene.add(plumes)
 valley.add(...scene.children.filter(o=>!shared.includes(o)))
 scene.add(study,valley)
-const mainViews=riverViews(bend.sites,bend.ground,bend.blocks,bend.room)
+const mainViews=riverViews(bend.sites,bend.ground,bend.blocks,bend.room,bend.westTown.docks)
 let views=mainViews,overview=true,seasonIndex=0,dragging=false
 const baseHeight=(x,z)=>overview?max(0,bend.ground(x,z)):ground(x,z)
-const flight=createFlight(cam,orbit,baseHeight)
+const flight=createFlight(cam,orbit,baseHeight,()=>overview?[1080,689,1910]:[445,330,655])
 const movement=bindFlight(flight,render,light)
 let station=0,index=0,mode=0,spring=false,request=0
 // The low sun reaches the upper streets first. Wind scours the open ground;
@@ -1041,6 +1048,10 @@ function daylight(shader){
   float wind=sin(place.z*4.+place.y*9.+sin(place.x*1.8))*sin(place.z*1.57+place.x*.216);
   float snow=smoothstep(.40,.74,diffuseColor.b)*smoothstep(.34,.68,diffuseColor.r);
   float distanceFade=smoothstep(6.,68.,length(cameraPosition-place));
+  float distanceSoft=smoothstep(160.,900.,length(cameraPosition-place));
+  float scattered=sin(u*.016+.91*sin(.061*v.y)+1.62*sin(.025*v.x))+.65*cos(v.y*.027-1.13*sin(.041*v.x));
+  float amount=mix(.18,.044,smoothstep(250.,920.,cameraPosition.y));
+  breaks=mix(breaks,.58+amount*scattered,distanceSoft);
   float openSky=mix(1.,.36+.64*breaks,distanceFade*(1.-step(1.5,tide)));
   vec3 tint=vec3(.82,.907,1.);
   outgoingLight=reflectedLight.directDiffuse*openSky+reflectedLight.indirectDiffuse*mix(tint,vec3(1.),.7*breaks);
@@ -1079,7 +1090,7 @@ const grading=new T.ShaderMaterial({
  uniforms:{photo:{value:plate.texture},depths:{value:plate.depthTexture},size:{value:new T.Vector2()},time:climate},
  vertexShader:`varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}`,
  fragmentShader:`varying vec2 st;uniform sampler2D photo,depths;uniform vec2 size;uniform float time;
- float z(vec2 p){return .034/max(.00002125,1.-texture2D(depths,p).x*.99997875);}
+ float z(vec2 p){return .034/max(.0000073913,1.-texture2D(depths,p).x*.9999926087);}
  float grain(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711,.005837))));}
  void main(){
   float noise=grain(gl_FragCoord.xy),angle=noise*6.28318,depth=z(st);
@@ -1113,6 +1124,11 @@ function pixelRatio(moving){
  return min(devicePixelRatio,moving?1:1.65,limit/max(innerWidth,innerHeight))
 }
 function expose(){
+ if(overview)bend.westTown.adjust(cam.position)
+ for(const m of parts){
+  const u=m.userData
+  if(u.detail||u.small)m.visible=u.active&&m.boundingSphere.distanceToPoint(cam.position)<(u.detail?53:198)
+ }
  const moving=dragging||movement.active(),ratio=pixelRatio(moving)
  if(renderer.getPixelRatio()!==ratio)renderer.setPixelRatio(ratio)
  if(moving){
@@ -1167,7 +1183,7 @@ function light(){
   lampLight.color.set(0xffe6c1)
  }
  skyShader.uniforms.mode.value=hour;skyShader.uniforms.direction.value.copy(dir[hour])
- scene.fog=new T.FogExp2(dusk?0x8390b4:[0xa9c4ef,0xc1989f,0x364e78][hour],(night?.0038:.0031)*(overview?(index===1?.22:.54):1))
+ scene.fog=new T.FogExp2(dusk?0x8390b4:[0xa9c4ef,0xc1989f,0x364e78][hour],(night?.0038:.0031)*(overview?(index===34?.074:index===1?.22:index>=35?.37:.54):1))
  for(const bank of banks)bank.visible=!spring
  vapour.visible=!spring
  for(const puff of vapour.children)puff.material.uniforms.ink.value.set(night?0x5d71a3:gold?0xffddcd:0xe9edff)
@@ -1178,24 +1194,24 @@ function light(){
    m.position.set(x,0,z);m.rotation.y=yaw
   }
   m.visible=s==='both'||s==='market'&&seasonIndex===0||s==='sail'&&spring||s===(spring?'thaw':'snow')||s==='bloom'&&seasonIndex===2
-  if(m.userData.detail)m.visible&&=m.boundingSphere.distanceToPoint(cam.position)<53
+  m.userData.active=m.visible
  }
  plumes.visible=!spring
  bend.season(seasonIndex,spring,station)
  groundMat.map=spring?bareTracks:footprints
  groundMat.color.set(spring?0x9e9d5d:0xeaf3ff)
- const v=orbit.target,d=cam.position.distanceTo(v),r=d>125?290:d>65?124:d>15?64:d>8?39:d>5?21:11
- sun.target.position.copy(v);sun.position.copy(v).addScaledVector(dir[hour],350)
- Object.assign(sun.shadow.camera,{left:-r,right:r,bottom:-r,top:r,near:1,far:765})
+ const v=orbit.target,d=cam.position.distanceTo(v),r=d>660?694:d>125?290:d>65?124:d>15?64:d>8?39:d>5?21:11
+ sun.target.position.copy(v);sun.position.copy(v).addScaledVector(dir[hour],r>300?1080:350)
+ Object.assign(sun.shadow.camera,{left:-r,right:r,bottom:-r,top:r,near:1,far:r>300?2180:765})
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-r*.0000018
  sun.shadow.normalBias=r*.00115;renderer.shadowMap.needsUpdate=true
  for(const [i,b] of [...$('seasons').children].entries()){
   b.hidden=!overview&&i>=2
   b.setAttribute('aria-pressed',i===seasonIndex)
  }
- $('cloud').hidden=!overview||![0,2,3,13,23,24].includes(index)
+ $('cloud').hidden=!overview||![0,2,3,13,23,24,36,37,38,45].includes(index)
  $('study').textContent=overview?'旧城近景':'返回江弯'
- $('menu').textContent=overview?'风物录 · 三十四景':'近景 · 十八景'
+ $('menu').textContent=overview?'风物录 · 四十六景':'近景 · 十八景'
  $('region').textContent=overview?'猫猫游记　／　江弯试景':'猫猫游记　／　原街区习作'
  $('all').textContent=overview?'全城':'街区'
  $('desc').textContent=overview&&seasonIndex===3&&index===31?'从岸上挑一块冰，看看它能走多远。':
@@ -1258,7 +1274,14 @@ function frameView(){
   orbit.target.y+=.91*narrow
   orbit.target.z+=6*narrow
  }
- if(overview&&index===1){
+ if(overview&&index===34){
+  cam.position.y+=490*narrow;cam.position.z-=278*narrow
+  cam.position.x-=20*narrow
+ }else if(overview&&index===36){
+  // At phone width the tail disappears beyond the right edge of the frame.
+  orbit.target.z-=9.8*narrow
+  cam.position.x+=.56*narrow
+ }else if(overview&&index===1){
   cam.position.y+=128*narrow
   cam.position.z-=182*narrow
  }else if(overview&&index===2){
@@ -1314,7 +1337,7 @@ function showMap(isMap){
   const b=document.createElement('button');b.textContent=String(i+1).padStart(2,'0')+'　'+name
   b.onclick=()=>look(i);$('list').append(b)
  })
- look(0)
+ look(isMap?36:0)
 }
 document.querySelectorAll('#light button').forEach((b,i)=>b.onclick=()=>{mode=i;light()})
 document.querySelectorAll('#seasons button').forEach((b,i)=>b.onclick=()=>{seasonIndex=i;light()})
@@ -1332,7 +1355,7 @@ $('openPlan').onclick=()=>{
 }
 $('study').onclick=()=>showMap(!overview)
 $('reset').onclick=()=>look(index,false)
-$('all').onclick=()=>look(1)
+$('all').onclick=()=>look(overview?34:1)
 $('menu').onclick=()=>{
  $('list').hidden=!$('list').hidden
  if(!$('list').hidden)$('list').children[index]?.scrollIntoView({block:'nearest'})

@@ -91,17 +91,18 @@ footer,#clear{bottom:24px}nav{right:26px}#clear{right:26px}
 #cloud:not([hidden]){display:flex;align-items:center;gap:10px;width:fit-content;pointer-events:auto;font-size:12px;letter-spacing:.13em;color:#ffe5b6;margin-top:5px}
 #wind{cursor:ew-resize;width:110px;height:24px;margin:0;accent-color:#e8b671}
 @media(max-height:420px){article:has(#cloud:not([hidden])) p{display:none}}
+@media(max-width:450px){.rim h2{font-size:14px;letter-spacing:0}#plan .rim button{padding:7px 5px;font-size:12px}}
 </style>
 <div id="loading" role="status"><span>猫冬城</span><small>正在铺开寒爪江两岸的街巷…</small><noscript>请在支持 WebGL 2 的浏览器中启用 JavaScript。</noscript></div>
 <header><small id="region">猫猫游记　／　北疆</small><h1>猫冬城</h1></header>
 <nav><span id="light"><button>晴昼</button><button>斜阳</button><button>月夜</button><button>余晖</button></span><span id="seasons"><button>长冬</button><button>春深</button><button>盛夏</button><button>开江</button></span></nav>
 <article><small id="where"></small><h2 id="title"></h2><p id="desc"></p><label id="cloud" hidden>云过白岭<input id="wind" type="range" min="0" max="100" value="0" aria-label="山腰的云从北向南移"></label></article>
-<footer><button id="all">全城</button><button id="back" aria-label="上一景">‹</button><button id="menu">风物录 · 三十四景</button><button id="next" aria-label="下一景">›</button><button id="reset">复位</button></footer>
+<footer><button id="all">全城</button><button id="back" aria-label="上一景">‹</button><button id="menu">风物录 · 四十六景</button><button id="next" aria-label="下一景">›</button><button id="reset">复位</button></footer>
 <div id="guide">W A S D　随视线移动　 ·　 Q 下降　E 上升　 ·　 Shift　加速</div>
 <div id="extra"><button id="openPlan" aria-haspopup="dialog">街巷图</button><button id="study">旧城近景</button><button id="clear" title="轻触画面恢复">净览</button></div><aside id="list" hidden></aside>
 <dialog id="plan" aria-labelledby="mapTitle">
  <div class="sheet">
-  <div class="rim"><h2 id="mapTitle">猫冬城 · 街巷图</h2><button id="closePlan" autofocus>收起　×</button></div>
+  <div class="rim"><h2 id="mapTitle">猫冬城 · 街巷图</h2><button id="scalePlan">看全城</button><button id="closePlan" autofocus>收起　×</button></div>
   <div id="drawing"><svg id="chart" viewBox="0 0 1200 680" role="img" aria-label="寒爪江绕过城东，城西为松林，南坡有冬市与船棚，北坡有盏子铺"></svg><svg id="locator" aria-hidden="true" viewBox="0 0 1200 680"></svg></div>
   <div id="you"></div><div id="trips"></div>
  </div>

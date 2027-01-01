@@ -42,3 +42,17 @@ test('steep descent slows near ground and preserves aim',()=>{
  assert(cam.getWorldDirection(new Vector3()).distanceTo(f)<1e-8)
  assert(step('KeyA').length()<.16)
 })
+
+test('The western markets and the province overview are inside the expanded flight box',()=>{
+ const cam=new PerspectiveCamera(),target=new Vector3(-937,110,528)
+ cam.position.set(-937,110,522)
+ cam.lookAt(target)
+ const flight=createFlight(cam,{target,update(){}},()=>0,()=>[1080,689,1910])
+ flight.move(new Set(['KeyW']),.1)
+ assert.equal(cam.position.x,-937)
+ assert(cam.position.z>522)
+ cam.position.set(-342,1280,372)
+ flight.reset()
+ flight.move(new Set(['KeyE']),.1)
+ assert(cam.position.y>1280)
+})

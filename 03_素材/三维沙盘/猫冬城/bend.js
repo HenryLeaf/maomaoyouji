@@ -1,3 +1,5 @@
+import {capital} from './capital.js'
+import {upland,markets,slips} from './wards.js'
 import {passage,iceField} from './river.js'
 import {westRoom} from './west.js'
 import {lot,inside,intersects,alleys} from './lots.js'
@@ -29,6 +31,22 @@ function valley(){
   const l=hypot(a-x,b-z)
   if(!l)continue
   spine.push([x,z,(b-z)/l,(x-a)/l,i*scale])
+ }
+ // Keep every old sample in place. Carry both ends into the foothills.
+ for(const end of [0,1]){
+  const [a,b,nx,nz,s]=end?spine.at(-1):spine[0]
+  for(let i=1;i<=296;i++){
+   const t=(end?1:-1)*i*1.93
+   const side=end?1:-1
+   const w=side*.00335*t
+   const dx=-nz*cos(w)-nx*sin(w),dz=nx*cos(w)-nz*sin(w)
+   const k=side/.00335
+   const p=[a+k*(-nz*sin(w)+nx*(cos(w)-1)),b+k*(nx*sin(w)+nz*(cos(w)-1)),dz,-dx,s+t]
+   if(end)spine.push(p)
+   else spine.unshift(p)
+  }
+ }
+ for(const [x,z] of spine){
   const u=Math.floor(x/32),v=Math.floor(z/32)
   for(let j=-2;j<=2;j++)for(let k=-2;k<=2;k++){
    const key=(u+j)*1024+v+k
@@ -54,14 +72,27 @@ function valley(){
     -4.1*hill(x+17,37)*hill(z+31,38)+5*hill(x-139,40)*hill(z+24,52)
   const shoulder=8.7*hill(x+34,19)*hill(z-56,22)+4.6*hill(x-166,34)*hill(z+1,41)
   const land=3.1+ridge+folds+shoulder+11*hill(x+211,64)*hill(z+19,55)+1.42*wave+outer*(12+7*wave+5*sin(x*.03))
-  return -3+5*smooth(17,31,d)+(land-2)*smooth(26,85,d)
+  return upland(x,z,-3+5*smooth(17,31,d)+(land-2)*smooth(26,85,d),d)
  }
  // Bench widths are in house units, not SVG units.
+ const tables=[
+  ...markets.map(([x,z])=>[x,z,21,15,contour(x,z)]),
+  ...slips(spine).flatMap(h=>[-1,0,1].map(j=>{
+   const x=h.x+j*h.c*10,z=h.z-j*h.s*10
+   return [x,z,6.5,6.5,2.3]
+  }))
+ ]
  const levels=[[422,468,15,5],[619,246,6,5.6],[380,259,3,2.6],[599,303,9,7],
   [420,309,3,3],[890,347,6,5],[743,502,11,6.5],[219,296,5,3.9]]
   .map(([u,v,w,l])=>[X(u),Z(v),w,l,contour(X(u),Z(v))])
  function ground(x,z){
   let h=contour(x,z)
+  if(x< -295){
+   for(const [a,b,w,l,y] of tables){
+    const r=max(abs(x-a)-w,abs(z-b)-l)
+    if(r<12)h+=(y-h)*(1-smooth(0,12,r))*smooth(24,29,distance(x,z))
+   }
+  }
   for(const [a,b,w,l,y] of levels){
    const u=abs(x-a),v=abs(z-b)
    if(u<w+5&&v<l+4)h+=(y-h)*(1-smooth(w,w+5,u))*(1-smooth(l,l+4,v))*smooth(24,30,distance(x,z))
@@ -195,14 +226,41 @@ export function buildBend(kit){
   return T.MathUtils.lerp(h,min(h,deck-.29),weight)
  }
  const groundMat=new T.MeshLambertMaterial({side:T.DoubleSide})
- const map=grid(466,350,(a,b)=>{
+ // Retain the original grid under the east bend. On the western
+ // slopes keep the interval small enough to carry a downhill sill.
+ const map=grid(900,820,(a,b)=>{
   const stretch=t=>t*(236+78*t*t+377*t**10)
-  const x=stretch(2*a-1),z=stretch(2*b-1)*.82
+  function axis(t,n,k){
+   const v=abs(t),edge=.78
+   if(v<=edge)return stretch(t)*k
+   const cells=(v-edge)*n
+   return Math.sign(t)*(stretch(edge)*k+cells*1.94+Math.max(0,cells-(n===233?335:189))**2*.15)
+  }
+  const x=a*900>805?stretch(min(1,(a*900-623)/233))+max(0,a*900-846)**2*.42:axis((a*900-623)/233,233,1)
+  const z=axis((b*820-410)/175,175,.82)
   return [x,bed(x,z)-.012,z]
  },groundMat)
  const xyz=map.geometry.attributes.position,uv=[]
  for(let i=0;i<xyz.count;i++)uv.push(.5+xyz.getX(i)/600,.5-xyz.getZ(i)/600)
  map.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ // A continuous field of normals, but separate draw ranges, so an
+ // eye at the sill need not render the whole western floodplain.
+ const faces=map.geometry.index.array
+ scene.remove(map)
+ for(let j=0;j<820;j+=68)for(let i=0;i<900;i+=68){
+  const tile=new T.BufferGeometry(),ids=[],bounds=new T.Box3(),v=new T.Vector3()
+  for(const [key,value] of Object.entries(map.geometry.attributes))tile.setAttribute(key,value)
+  for(let y=j;y<min(j+68,820);y++){
+   const first=(y*900+i)*6
+   ids.push(...faces.subarray(first,first+6*min(68,900-i)))
+  }
+  for(let y=j;y<=min(j+68,820);y++)for(let x=i;x<=min(i+68,900);x++)
+   bounds.expandByPoint(v.fromBufferAttribute(xyz,y*901+x))
+  tile.boundingSphere=bounds.getBoundingSphere(new T.Sphere())
+  tile.setIndex(ids)
+  const patch=new T.Mesh(tile,groundMat)
+  patch.receiveShadow=true;scene.add(patch)
+ }
  const streets=[...routes,...alleys]
  const lanes=streets.flatMap(s=>s.split(/ (?=M)/)).map(path)
  const roadPoints=lanes.flatMap(l=>{
@@ -277,8 +335,10 @@ export function buildBend(kit){
    const massif=hill(delta,.187)+.5*hill(delta+.32,.16)+.26*hill(delta-.26,.16)
    const h=[25,69,103][k]*south+[5,31,147][k]*massif
    const fold=relief(x*.012,z*.012)
-   const channel=k===2?1:.08+.92*smooth(19,96,distance(x,z))
-   return [x,-6+h*peak**1.28*(1+.49*fold)*channel,z]
+   const span=smooth(-.12,.57,-sin(a)),gain=1+span*[2.91,2.56,1.37][k]
+   const channel=k===2?1:.06+.94*smooth(19,96,distance(x*gain,z*gain))
+   const y=h*gain*peak**1.28*(1+.49*fold)*channel
+   return [x*gain,-6+y,k===2?z*gain+span*74:z*gain]
   },ridges)
   hills.receiveShadow=false
  }
@@ -317,7 +377,8 @@ export function buildBend(kit){
   if(x< -36&&x> -195&&abs(z-62+.293*(x+36))<13)continue
 
   if(sin(x*.14+z*.046)+cos(z*.124)-.32*sin(x*.066-z*.11)<-.43)continue
-  pine(x,z,3.9+random()*9,false,ground)
+  const treeHeight=3.9+random()*9
+  if(x> -284)pine(x,z,treeHeight,false,ground)
  }
  // Local coordinates around each landmark, +Z south.
  function site(i,fn,a=0){
@@ -714,15 +775,23 @@ export function buildBend(kit){
  const prints=new T.CanvasTexture(paws)
  prints.anisotropy=4
  const winter=streetMap(true),green=streetMap(false)
+ const westTown=capital(neighbourhood,spine,distance,skiff)
  groundMat.map=winter
  groundMat.onBeforeCompile=shader=>{
   daylight(shader)
+  shader.uniforms.westPlate=westTown.districtMap
   shader.uniforms.nearby={value:pools}
   shader.uniforms.imprint={value:prints}
   shader.uniforms.melt=thaw
   shader.uniforms.here={value:[3,4].map(i=>new T.Vector2(sites3[i][1],sites3[i][3]))}
-  shader.fragmentShader='uniform sampler2D nearby,imprint;uniform vec2 here[2];uniform float melt;\n'+
-   shader.fragmentShader.replace('#include <opaque_fragment>',`
+  shader.fragmentShader='uniform sampler2D nearby,imprint,westPlate;uniform vec2 here[2];uniform float melt;\n'+
+   shader.fragmentShader.replace('#include <map_fragment>',`
+    vec2 westUV=vec2(place.x+1120.,512.-place.z)/1024.;
+    float join=smoothstep(280.,296.,-place.x);
+    vec4 oldTown=texture2D(map,clamp(vMapUv,.001,.999));
+    vec4 upland=texture2D(westPlate,clamp(westUV,.001,.999));
+    diffuseColor*=mix(oldTown,upland,join);
+   `).replace('#include <opaque_fragment>',`
    vec2 patchUV=.5+vec2(place.x,-place.z)/600.;
    vec2 reach=texture2D(nearby,patchUV).rg;
    outgoingLight+=vec3(.55,.224,.057)*(reach.r+(1.-step(1.5,tide))*reach.g)*max(0.,tide-.69)*(.35+.65*snow);
@@ -749,7 +818,8 @@ export function buildBend(kit){
    #include <opaque_fragment>`)
  }
 
- return {water,ground:bed,sites:sites3,chimneys,blocks,room,stops,season(s,afloat,stop){
+ return {water,ground:bed,westTown,sites:sites3,chimneys,blocks,room,stops,season(s,afloat,stop){
+  westTown.season(afloat)
   breakup.value=Number(s===3)
   const {x,z,yaw}=stops[stop]
   boat.value.set(x,z,yaw)
