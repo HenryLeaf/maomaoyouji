@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>山口往两江城 · 运冰水路推演</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#203e39;background:#f5f2e8;font:16px/1.75 "Noto Sans CJK SC","PingFang SC",sans-serif}
+main{max-width:1100px;margin:auto;padding:30px 4vw}
+h1,h2,.place{font-family:"Noto Serif CJK SC","Songti SC",serif}
+h1{font-size:clamp(26px,4vw,40px);margin:.15em 0 .4em}
+h2{font-size:22px;margin:.4em 0}
+p{margin:0 0 1em}
+.kicker{color:#904422;font-size:14px;letter-spacing:.16em}
+.grid{display:grid;grid-template-columns:1.45fr 1fr;gap:4%;align-items:start}
+figure{margin:0;background:#faf8ef;border:1px solid #d0d1c1}
+svg{display:block;width:100%;height:auto}
+svg text{font-size:17px;fill:#203e39;paint-order:stroke;stroke:#faf8ef;stroke-width:5px;stroke-linejoin:round}
+.place{font-size:21px;font-weight:bold}
+.water{fill:#22617b}.guess{fill:#984220}
+.river,.trial,.walk,.hills,.flow{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.river{stroke:#71aab7;stroke-width:7}.flow{stroke:#22617b;stroke-width:2;marker-end:url(#flow)}
+.hills{stroke:#abb7a2;stroke-width:3}
+.trial{stroke:#087363;stroke-width:5;stroke-dasharray:10 7}
+.walk{stroke:#a44d26;stroke-width:4;stroke-dasharray:1 8}
+.dot{fill:#faf8ef;stroke:#203e39;stroke-width:3}
+.stop{fill:#faf8ef;stroke:#a44d26;stroke-width:3}
+figure:not([data-way="before"]) .before,figure:not([data-way="after"]) .after,figure:not([data-way="land"]) .land,figure[data-way="land"] .branch{display:none}
+figcaption{border-top:1px solid #d0d1c1;padding:10px 16px;font-size:14px;color:#48635a}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}
+button{font:inherit;font-size:15px;border-radius:5px;border:1px solid #90a89d;background:transparent;color:inherit;cursor:pointer;padding:6px 11px}
+button[aria-pressed="true"]{background:#205d51;color:white}
+aside{border-top:1px solid #c4cbba;padding-top:12px}
+label{display:flex;justify-content:space-between;gap:10px}
+input{width:100%;accent-color:#205d51;margin:8px 0 17px}
+output{display:block;margin:0 0 10px;color:#914624;font-size:18px;font-weight:bold}
+small{display:block;font-size:14px;color:#48635a}
+@media(max-width:780px){.grid{grid-template-columns:100%;gap:18px}main{padding:16px 4vw}nav{position:sticky;top:0;z-index:1;background:#f5f2e8;padding:8px 0;margin-bottom:8px}button{padding:5px 8px;font-size:14px}}
+</style>
+<main>
+<div class="kicker">灵光闪闪　／　运冰试想</div>
+<h1>湖冰怎样过长雪山脉？</h1>
+<nav aria-label="切换路线">
+<button data-way="land" aria-pressed="false">山口换运</button>
+<button data-way="before" aria-pressed="true">绕山到上游</button>
+<button data-way="after" aria-pressed="false">绕山到下游</button>
+</nav>
+<div class="grid">
+<figure data-way="before">
+<svg viewBox="0 0 560 628" role="img" aria-labelledby="title desc">
+<title id="title">猫冬州至两江城水陆关系试图</title>
+<desc id="desc">湖西水道暂接北流的寒爪江。试让江水在北边转向东，穿过长雪山脉东段的河谷。旅猫走西侧山口。长须江从左往右，清水江由花狸渡流向两江城。箭头均指水流。</desc>
+<defs>
+<marker id="flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#22617b" d="M0 0L10 5 0 10 3 5Z"/></marker>
+</defs>
+<path fill="#e8eadd" d="M0 186L43 182 83 164 129 195 151 149 194 182 250 212 326 185 376 151 399 176 446 162 451 204 439 253 384 229 328 240 269 226 218 250 144 221 52 252 0 221Z"/>
+<path fill="#e8eadd" d="M487 159L527 178 560 148V236L514 253 491 214Z"/>
+<path class="hills" d="M0 209L37 195 76 205 111 177 129 200 151 154 183 192 215 205M261 208L304 191 328 205 378 168 414 196 443 187M497 196L532 204 560 180"/>
+<path class="river" d="M335 196C293 154 338 150 369 132S381 102 326 106Q282 108 290 67M136 182Q155 83 288 90"/>
+<path class="flow" d="M297 106L289 89"/>
+<text x="158" y="78" class="water">白岭河</text><text x="198" y="124" class="water">寒爪江</text>
+<text x="41" y="56" class="place">北 ↑</text>
+<text x="53" y="223" class="place">长 雪 山 脉</text>
+<text x="79" y="147">大白山</text>
+<circle cx="369" cy="132" r="6" class="dot"/><text x="382" y="145" class="place">猫冬城</text>
+<path d="M347 79Q351 64 376 72T411 81Q398 95 369 88T347 79" fill="#71aab7"/>
+<path d="M381 92l7 -6 7 6v7h-14z" fill="#9b5131"/>
+<text x="352" y="60">湖与木屋</text>
+<path class="trial" style="stroke-width:3" d="M347 80Q326 89 288 83"/>
+<path class="flow" d="M337 83L313 85"/>
+<path class="walk" d="M363 130 Q254 106 237 213 L254 243"/>
+<text x="176" y="181" class="place">山口</text><circle class="dot" cx="237" cy="213" r="5"/>
+<text x="30" y="297">离离原方向</text>
+<g class="branch">
+<path class="trial" d="M290 67 C291 11 439 10 472 52 S449 148 471 201 Q496 263 444 301"/>
+<path class="flow" d="M357 26L377 25M468 171L470 196"/>
+<text x="166" y="36" class="guess">出图后试转向</text>
+<text x="375" y="237" class="guess">东侧河谷</text>
+<text x="354" y="268" class="guess">险滩须另核</text>
+</g>
+<path class="river" style="stroke-width:11" d="M0 394C79 411 95 386 154 417Q210 450 260 450C353 451 367 503 441 484Q485 470 560 509"/>
+<path class="flow" d="M78 399l25 2M455 481l29 -1"/>
+<path class="river" d="M116 628Q164 576 172 549T214 489Q252 473 260 450"/>
+<path class="flow" d="M188 511l18 -17"/>
+<text x="25" y="435" class="water">长须江</text>
+<text x="232" y="535" class="water">清水江</text>
+<circle cx="144" cy="595" r="5" class="dot"/><text x="58" y="592" class="place">花狸渡</text>
+<circle cx="260" cy="450" r="7" class="dot"/><text x="277" y="438" class="place">两江城</text>
+<text x="293" y="488">合水口</text>
+<g class="land">
+<path class="walk" d="M254 243Q281 278 249 306"/>
+<path class="trial" d="M208 253Q228 275 249 306Q268 362 221 380T184 433"/>
+<circle class="stop" cx="249" cy="306" r="6"/>
+<text x="270" y="313" class="guess">试在南坡换船</text><text x="80" y="375" class="guess">候选支流</text>
+</g>
+<g class="before">
+<path class="trial" d="M444 301C375 361 299 315 254 363S222 407 192 435"/>
+<path class="flow" d="M384 333L359 336"/>
+<circle class="stop" cx="254" cy="363" r="5"/><text x="272" y="380" class="guess">石矶镇靠河？</text>
+<circle class="stop" cx="192" cy="435" r="5"/><text x="52" y="477" class="guess">上游汇入</text>
+<path class="flow" d="M215 441l25 6"/>
+</g>
+<g class="after">
+<path class="trial" d="M444 301C409 337 454 386 419 411S397 454 388 485"/>
+<circle class="stop" cx="388" cy="485" r="5"/><text x="366" y="534" class="guess">下游汇入</text>
+<path class="flow" d="M307 455l30 11"/>
+</g>
+</svg>
+<figcaption>蓝色实线为已知江河，箭头指水流。赭色点线为山口陆路的试排，绿色虚线为待核水路。仅示方位与先后，图上距离不折算猫程。</figcaption>
+</figure>
+<section>
+<div aria-live="polite">
+<h2 id="heading">卖往南方的冰，先顺江往北</h2>
+<p id="detail">试让寒爪江出图后转东，沿长雪山脉东段的河谷南下。若山南地势向西南渐低，能在合水口上游入长须江，便可以一路顺水到两江城。途中有无险滩，仍待核实。</p>
+</div>
+<p>西边山口给旅猫进城。湖西水道见沙盘，流向和能否走船待核。三条走法都从同一片湖取冰，到两江城以后，去花狸渡还得逆清水江。</p>
+<aside>
+<h2>出窖的冰能剩多少？</h2>
+<p>试装 32 块，每块长 20、宽 10、高 10 厘米，合计约 58.7 千克。试试多等两天还能剩多少。</p>
+<label for="days">出窖到交货，含等船 <b id="duration">5 天</b></label>
+<input type="range" id="days" min="1" max="20" value="5">
+<label for="rate">假设每天平均化掉 <b id="unit">3 千克</b></label>
+<input type="range" id="rate" min="0" max="10" step="0.5" value="3">
+<output id="total" for="days rate"></output>
+<small>试按每立方米冰重 917 千克估算。滑杆数值都是假设。换一条路，天数与日损耗都要另查。冬藏损耗另计。</small>
+</aside>
+</section>
+</div>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const routes={
+  before:[el('heading').textContent,el('detail').textContent],
+  land:['开渡以后，从老城翻山','若寒爪江远处水急谷深，先让湖冰过江到老城，沿山口路翻到南坡，再找能装船的水。支流只是假设。要核一道江、两趟装卸和一段山路会让冰化掉多少。'],
+  after:['从东边出山，再逆江回城','若东侧河谷只通往合水口下游，末段须逆水折返。若比上游方案少绕山、少卸船，仍有可能更快。']
+};
+for(const button of document.querySelectorAll('button'))button.onclick=()=>{
+  const way=button.dataset.way;
+  document.querySelector('figure').dataset.way=way;
+  for(const b of document.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===button));
+  [el('heading').textContent,el('detail').textContent]=routes[way];
+};
+function weigh(){
+  const days=Number(el('days').value),rate=Number(el('rate').value),start=32*0.2*0.1*0.1*917;
+  el('duration').textContent=days+' 天';
+  el('unit').textContent=rate+' 千克';
+  el('total').textContent='到埠还剩 '+Math.max(0,start-days*rate).toFixed(1)+' 千克。要留一半，平均每天最多化 '+(start/2/days).toFixed(2)+' 千克。';
+}
+for(const input of document.querySelectorAll('input'))input.oninput=weigh;
+weigh();
+</script>
+</html>
