@@ -1,5 +1,5 @@
-import {ground,bank,creek,random,contour} from './land.js'
-import {T,scene,abs,plate,block,tree,homes,cat,wood,box,oval,cup,lamp,PI,sin,cos,max,min,r,season} from './craft.js'
+import {lookout,ground,bank,creek,random,contour,lowRoad} from './land.js'
+import {T,scene,shelters,abs,plate,block,tree,homes,cat,wood,box,oval,cup,lamp,PI,sin,cos,max,min,r,season} from './craft.js'
 const stone=0xa09b87
 export function paths(){
  // The hollows below the north slope shelter bamboo on both sides of a footpath.
@@ -35,19 +35,55 @@ export function paths(){
    plate(x,ground(x,u)+.043,u,.924,.471,(i+j)%3?0xaaa38e:0x959480,.18)
   }
  }
- for(let j=0;j<36;j++){
-  for(let i=-187;i<110;i++){
-   const z=contour(i,j)
-   if(abs(i-creek(-z))<3||abs(i)<17&&z>-50||abs(i)<1.3||ground(i,z)<.5)continue
-   const slope=(ground(i+.51,z)-ground(i-.51,z))
-   if(abs(slope)<.55)box(i,ground(i,z)-.035,z,1.08,.174,.83,0x9f9982,0,.15,Math.atan(slope))
+ for(const mid of [-73,57])for(let row=1;row<=3;row++){
+  for(let x=mid-17;x<=mid+17;x+=.5){
+   const z=lowRoad(x,row)
+   box(x,ground(x,z)+.006,z,.55,.1,.62,stone)
   }
+ }
+ for(let j=0;j<37;j++){
+  for(let i=-193;i<118;i++){
+   const z=contour(i,j)
+   if(abs(i-creek(-z))<3&&z> -82||abs(i)<17&&z>-50||abs(i)<1.3||ground(i,z)<.5)continue
+   const slope=(ground(i+.51,z)-ground(i-.51,z))
+   if(abs(slope)<.75)box(i,ground(i,z)-.035,z,1.08,.174,.83,0x9f9982,0,.15,Math.atan(slope))
+  }
+ }
+ // 没有人家的望江石，朝南一端留给同来的猫。
+ const high=ground(-92,-56)+.77
+ plate(-92,high,-56,2.12,1.25,0x777770,.34)
+ for(const [x,z,w,h,d] of [[-92,-56,2.89,2.36,2.1],[-91.14,-55.52,1.32,2.41,1.23],[-92.92,-55.64,1.46,2.2,1.85]])
+  oval(x,high-h*.54,z,w,h,d,0x696c67,.18)
+ const watching=cat(-92.43,high,-55.69,'honey','loaf',.24,1,-.17)
+ const sleeping=cat(-91.63,high,-56.05,'patches','sleep',.35,.81)
+ // 同一块山岩西侧有一截岩檐。换天为勘景切片，不在镜头内搬动猫。
+ const lip=-93.67
+ plate(lip,high,-56,1.24,1.21,0x716f62,1.97)
+ oval(lip-.64,high-.34,-56.08,1.17,2.36,1.78,0x606867)
+ oval(lip-.15,high+.84,-56.09,2.12,.48,2.02,0x686e70)
+ shelters.push([lip,-56,.63,.65,high+.61])
+ block(lip-.61,-56.08,.43,1.18)
+ const pair=[cat(lip+.31,high,-55.91,'honey','loaf',.24,1,-.17),
+  cat(lip-.012,high,-56.19,'patches','sleep',.35,.81)]
+ season.push(s=>{
+  watching.visible=sleeping.visible=s!==4&&s!==5
+  for(const c of pair)c.visible=!watching.visible
+ })
+ for(let i=1;i<=7;i++){
+  const x=-92,z=-56.55-.16*i
+  plate(x,max(high-.092*i,ground(x,z)+.045),z,.68,.163,stone,.51)
+ }
+ // 山肩旧树丛分隔各段屋脊。
+ for(let i=0;i<74;i++){
+  const x=-179+i*1.29,z=bank(x)-76+9*sin(i*.22)+4*sin(i*.53)
+  if(lookout(x,z)||homes.some(h=>abs(x-h.x)<h.w*.5+1.16&&abs(z-h.z)<h.depth*.5+1.52))continue
+  tree(x,ground(x,z)-.15,z,4.2+2.8*sin(i*2.3)**2)
  }
  // Groves are sparse at the water, thick in the gaps left by gullies.
  for(let i=0;i<5500;i++){
   const x=r()*310-196,z=bank(x)-r()*128,y=ground(x,z)
-  if(abs(x)<16||abs(x+40)<1.8||abs(x-65)<1.8||abs(x-creek(-z))<1.7||y<.95)continue
-  if(homes.some(h=>h.half&&abs(x-h.x)<h.half[0]+.42&&abs(z-h.z)<h.half[1]+.42))continue
+  if(lookout(x,z)||abs(x)<16||abs(x+40)<1.8||abs(x-65)<1.8||abs(x-creek(-z))<1.7||y<.95)continue
+  if(homes.some(h=>h.half&&abs(x-h.x)<h.half[0]+.42&&abs(z-h.z)<h.half[1]+1.9))continue
   if(i%5===1)tree(x,y-.12,z,2+r()*3.1)
   else oval(x,y+.26,z,1.2+r(),1+r(),1.1+r(),i%3?0x638449:0x889942)
  }

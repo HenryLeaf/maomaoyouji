@@ -86,3 +86,39 @@ test('坡屋按旋转后的外廓留缝，完整保留七间住窗',()=>{
   }
  }
 })
+
+import {decks} from './craft.js'
+import {free,plan} from './land.js'
+test('五轮选择、留白、窗外遮挡与逐户短径',()=>{
+ const shells=homes.filter(h=>h.half)
+ assert.deepEqual(new Set(shells.map(h=>h.phase)),new Set([0,1,2,3,4]))
+ assert(shells.some(h=>h.tried>1&&h.sight==='可见'))
+ assert(shells.some(h=>h.first==='可见'&&h.sight==='屋顶'))
+ assert(shells.some(h=>h.row<0)&&plan.rejected['汲水径']>0)
+ for(const a of shells){
+  assert(!free(a.x,a.z))
+  assert(a.rise<=2.06)
+  trace(surface,canWalk,a.x,a.threshold,a.x,a.street)
+  trace(surface,canWalk,a.x,a.street,a.x,a.threshold)
+ }
+ for(const [x,z] of decks.filter((_,i)=>i%79===0)){
+  let y=ground(x,z)
+  for(const [a,b,w,d,h] of decks)if(Math.abs(x-a)<=w+.002&&Math.abs(z-b)<=d+.002)y=Math.max(y,h)
+  assert.equal(surface(x,z),y)
+ }
+})
+
+import {creek,south} from './land.js'
+test('从两端跨过竹溪和汲水径，晴雨切换时石头上只有一对猫',()=>{
+ const x=creek(26)
+ for(const [a,b,c,d] of [[x-3.6,-26,x+3.6,-26],...[-73,57].map(u=>[u,south(u)+.2,u,south(u)+20])]){
+  trace(surface,canWalk,a,b,c,d)
+  trace(surface,canWalk,c,d,a,b)
+ }
+ for(const i of [1,4,5,8]){
+  for(const f of season)f(i,0)
+  const pair=cats.filter(c=>c.root.visible&&Math.abs(c.root.position.x+92.8)<1.4&&Math.abs(c.root.position.z+56)<.8)
+  assert.equal(pair.length,2)
+  for(const c of pair)assert.equal(c.root.position.x< -93,weather[i].rain>0)
+ }
+})

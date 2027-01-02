@@ -18,8 +18,32 @@ export function houses(){
   homes.push({...a,y})
   block(x,z,2*a.half[0],2*a.half[1])
   footings(w,d,1,(u,v)=>land(u,v)-y,B,0x857d6e)
-  if(y-lo>.86)B(0,(lo-y)*.5-.084,0,w-.16,y-lo+.1,d-.21,0x615e56)
-  const H=n*(1.05+.14*r()),roof=pick([0x293941,0x30383d,0x354550,0x263d43,0x465055,0x494342])
+  // 踏面从墙脚连到横巷。低侧柱间仍能看见下面的山石。
+  const door=body.door, edge=z-a.sign*d/(2*C)
+  const distance=abs(a.street-a.threshold), steps=Math.ceil(distance/.15)
+  const end=ground(x,a.street)+.06
+  const outer=edge+a.sign*.035
+  const run=abs(outer-a.threshold)
+  plate(x,y,(outer+a.threshold)/2,door.w2+.14,run+.008,wood,.09)
+  for(let j=0;j<steps;j++){
+   const t=(j+.5)/steps,b=a.threshold+(a.street-a.threshold)*t
+   const top=max(ground(x,b)+.04,y+(end-y)*t)
+   plate(x,top,b,door.w2+.105,distance/steps+.002,stone,max(.13,top-ground(x,b)+.055))
+  }
+  B(0,door.h2/2,-d/2-.016,door.w2,door.h2,.04,0x2e201b)
+  B(0,door.h2+.052,-d/2-.076,door.w2+.18,.075,.21,wood)
+  // 靠竹林的院子有疏竹帘，靠溪的廊子下留出听水的地方。
+  if(a.kind==='竹院'||a.kind==='石院'){
+   const col=a.kind==='竹院'?0x8e8557:0x73736c
+   for(const s of [-1,1])B(s*(w/2-.15),.21,d/2+.14,.19,.42,.31,col)
+   if(a.kind==='竹院')for(let j=0;j<6;j++)B(w*.31,.9-j*.046,d/2+.095,w*.23,.026,.03,col)
+  }
+  if(a.kind==='溪廊'||a.kind==='添廊楼'||a.kind==='浅湾木屋'){
+   B(0,.042,d/2+.19,w,.083,.39,wood)
+   for(const s of [-1,1])B(s*(w/2-.1),.52,d/2+.32,.08,1.04,.08,wood)
+   B(0,1.02,d/2+.21,w+.18,.07,.53,slate,.19)
+  }
+  const H=n*1.12,roof=pick([0x293941,0x30383d,0x354550,0x263d43,0x465055,0x494342])
   B(0,H*.5,0,w,H,d,pick([0x82563d,0x976948,0x564136,0xb48659,0x695046,0xcbb895]))
   const high=abs(x)<42&&z>-46
   for(let i=0;i<n;i++){
@@ -27,14 +51,18 @@ export function houses(){
    B(0,q+.48,d*.5+.014,w-.27,.57,.04,0x261f1d)
    B(0,q+.17,d*.5+.065,w-.2,.061,.19,slate)
    B(0,q+.91,d*.5+.04,w,.076,.16,wood)
-   if(i>0&&(a.x< -42||i===2)){
+   if(a.kind==='独窗宅'){
+    B(0,.154,d*.5+.11,w*.82,.087,.35,wood)
+    B(0,.91,d*.5+.11,w*.85,.064,.38,slate,.13)
+   }
+   if(i>0&&(a.x< -42||i===2||a.kind==='叠窗楼')){
     B(0,q+.065,d/2+.15,w+.18,.087,.47,wood)
     B(0,q+.28,d/2+.34,w+.12,.045,.045,0x583a2a)
     for(const s of [-1,1])B(s*(w/2-.11),q+.17,d/2+.34,.049,.25,.05,wood)
    }
    for(let j=-1;j<=1;j++){
     const u=j*(w-.3)/3
-    if(r()<.64)B(u,q+.5,d*.5+.046,(w-.44)*(.1+r()*.19),.51,.04,pick([0xbc9864,0x6f4e37,0xcda56d,0x435656]))
+    if(a.kind!=='独窗宅'&&r()<.64)B(u,q+.5,d*.5+.046,(w-.44)*(.1+r()*.19),.51,.04,pick([0xbc9864,0x6f4e37,0xcda56d,0x435656]))
     if(r()<.24){
      const width=(w-.44)*(.09+.114*r()),v=d/2+.078
      glint.rotation.y=yaw

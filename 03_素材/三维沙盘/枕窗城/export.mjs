@@ -5,7 +5,7 @@ import {houses,quay} from './houses.js'
 import {hills} from './hills.js'
 import {life} from './water.js'
 import {paths} from './paths.js'
-import {ground,bank,south,snow,creek} from './land.js'
+import {plan,ground,bank,south,snow,creek} from './land.js'
 import {homes,cats,body,season,shelters,decks,walls,scene,T,moving} from './craft.js'
 import boats from './资产/舟行.json' with {type:'json'}
 import rooms from './资产/住窗.json' with {type:'json'}
@@ -20,6 +20,7 @@ function out(name,rows){
 }
 houses();hills();quay();life();paths()
 out('尺度',body)
+out('安家',plan)
 out('舟行',boats.map(b=>({...b,...body[b.type]})))
 out('天候',weather)
 out('机位',itinerary.map(([name,area,note,eye,target,fov])=>({name,area,note,eye,target,fov})))

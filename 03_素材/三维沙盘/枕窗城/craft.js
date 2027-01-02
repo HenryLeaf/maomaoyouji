@@ -35,18 +35,35 @@ export function flush(){
  }
  groups.clear()
 }
+// 每次贴地只查脚下格，保留原始数组供导出和全量对照。
+function spatial(items,pad){
+ const bins=new Map(),key=(x,z)=>Math.floor(x/3)+','+Math.floor(z/3)
+ const at=(x,z)=>bins.get(key(x,z))||[]
+ function add(entry){
+  items.push(entry)
+  const [x,z,w,d]=entry
+  for(let i=Math.floor((x-w-pad)/3);i<=Math.floor((x+w+pad)/3);i++)
+   for(let j=Math.floor((z-d-pad)/3);j<=Math.floor((z+d+pad)/3);j++){
+    const k=i+','+j
+    if(!bins.has(k))bins.set(k,[])
+    bins.get(k).push(entry)
+   }
+ }
+ return {at,add}
+}
+const floors=spatial(decks,.002),barriers=spatial(walls,.057)
 export function plate(x,y,z,w,d,col,h=.09,walk=true){
  box(x,y-h/2,z,w,h,d,col)
- if(walk)decks.push([x,z,w/2,d/2,y])
+ if(walk)floors.add([x,z,w/2,d/2,y])
 }
-export function block(x,z,w,d){walls.push([x,z,w/2,d/2])}
+export function block(x,z,w,d){barriers.add([x,z,w/2,d/2])}
 export function surface(x,z){
  let y=ground(x,z)
- for(const [a,b,w,d,h] of decks)if(abs(x-a)<=w+.002&&abs(z-b)<=d+.002)y=max(y,h)
+ for(const [a,b,w,d,h] of floors.at(x,z))if(abs(x-a)<=w+.002&&abs(z-b)<=d+.002)y=max(y,h)
  return y
 }
 export function canWalk(f,x,z,a,b){
- return f(a,b)>.02&&abs(f(x,z)-f(a,b))<.17&&!walls.some(([u,v,w,d])=>abs(a-u)<w+.057&&abs(b-v)<d+.057)
+ return f(a,b)>.02&&abs(f(x,z)-f(a,b))<.17&&!barriers.at(a,b).some(([u,v,w,d])=>abs(a-u)<w+.057&&abs(b-v)<d+.057)
 }
 export function mesh(points,colors,indices,parent=scene){
  const g=new T.BufferGeometry()

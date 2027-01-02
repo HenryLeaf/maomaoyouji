@@ -42,5 +42,5 @@ def main():
             with tmp.open('x') as f:f.write(html)
             tmp.replace(path)
         print(name,'检查通过',path.stat().st_size,'字节',flush=True)
-    if not args.towns:command(root,['node','--test','共同营造/自检.test.mjs','共同营造/河岸.test.mjs','共同营造/引擎.test.mjs'])
+    if not args.towns:command(root,['node','--test','共同营造/自检.test.mjs','共同营造/河岸.test.mjs','共同营造/引擎.test.mjs','共同营造/择址.test.mjs'])
 if __name__=='__main__':main()

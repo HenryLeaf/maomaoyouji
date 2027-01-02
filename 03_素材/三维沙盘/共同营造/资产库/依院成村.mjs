@@ -76,3 +76,56 @@ export function grow(yards,height,shore,rnd,exit){
  }
  return {homes,lanes,clearings}
 }
+
+// 按当地的安家次序试址。先来者留下屋基、门径和遮挡，地方函数自定取舍。
+export function settleInOrder({requests,existing=[],permit,compare}){
+ const settled=[],occupied=[...existing],rejected={}
+ for(const request of [...requests].sort((a,b)=>a.phase-b.phase)){
+  let winner,score=-Infinity,tried=0
+  for(const plot of request.options){
+   const why=permit(plot,occupied,request)
+   if(why){rejected[why]=(rejected[why]||0)+1;continue}
+   const choice=compare(plot,occupied,request)
+   if(!Number.isFinite(choice.value))throw Error('缺少可比较的宅地依据')
+   tried++
+   if(choice.value>score){score=choice.value;winner={...plot,...choice.facts}}
+  }
+  if(winner){
+   const home={...winner,phase:request.phase,preference:request.preference,tried}
+   occupied.push(home);settled.push(home)
+  }
+ }
+ return {settled,rejected}
+}
+
+// 取旋转后屋底的格点，不让失效采样漏过硬限制。
+export function bed(h,height,allowed){
+ let low=Infinity,high=-Infinity
+ for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+  const [x,z]=place(h,h.w*i/4,h.depth*j/4),y=height(x,z)
+  if(!Number.isFinite(y)||!allowed(x,z,y))return null
+  low=min(low,y);high=max(high,y)
+ }
+ return {low,high,rise:high-low}
+}
+
+// 沿视线按实距采地面。屋顶用保守外廓与线段求交，窄屋也不会被步距跳过。
+export function outlook([x,y,z],[u,v,w],height,roofs,step,skip){
+ const dx=u-x,dz=w-z,dy=v-y,n=Math.ceil(hypot(dx,dz)/step)
+ if(!(step>0&&Number.isFinite(n)))throw Error('视线采样无效')
+ for(let i=1;i<n;i++){
+  const t=i/n
+  if(!(height(x+dx*t,z+dz*t)<y+t*dy))return '地形'
+ }
+ for(const h of roofs){
+  if(h===skip)continue
+  let lo=0,hi=1
+  for(const [a,b,r] of [[h.x-x,dx,h.half[0]],[h.z-z,dz,h.half[1]]]){
+   if(!b){if(abs(a)>r)hi=-1;continue}
+   const m=a/b,k=r/abs(b)
+   lo=max(lo,m-k);hi=min(hi,m+k)
+  }
+  if(lo<=hi&&y+dy*(dy>0?lo:hi)<=h.top)return '屋顶'
+ }
+ return '可见'
+}
