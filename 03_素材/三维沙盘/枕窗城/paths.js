@@ -2,9 +2,24 @@ import {ground,bank,creek,random,contour} from './land.js'
 import {T,scene,abs,plate,block,tree,homes,cat,wood,box,oval,cup,lamp,PI,sin,cos,max,min,r,season} from './craft.js'
 const stone=0xa09b87
 export function paths(){
+ // The hollows below the north slope shelter bamboo on both sides of a footpath.
+ for(let j=0;j<310;j++){
+  const d=145+j*.18,x=-65-12*sin(d*.05),z=bank(x)-d
+  const y=ground(x,z)
+  plate(x,y+.046,z,.84,.31,j%5?0x8a8776:stone,.18)
+  if(j%6===0){
+   const u=x+(j%12?1:-1)*(1.17+.72*(1+sin(j*6.7))),v=bank(u)-d
+   for(let i=0;i<3;i++){
+    const a=u+.28*sin(i*4+j),b=v+.28*cos(i*4+j),h=3.4+1.25*sin(i+j*.47),l=ground(a,b)
+    box(a,l+h/2,b,.056,h,.056,0x748153)
+    oval(a,l+h,b,.78,1.5,.93,i%2?0x37583e:0x557443,0,0,.29)
+   }
+  }
+ }
+
  // Stone lanes follow the shoulder. The three uphill stairs are left free of houses.
  for(const u of [0,-40,65]){
-  for(let i=0;i<705;i++){
+  for(let i=0;i<1050;i++){
    const d=i*.189+1.6,z=bank(u)-d,x=u+sin(d*.101)*.88
    if(!u&&d<16.49)continue
    const y=ground(x,z)
@@ -20,7 +35,7 @@ export function paths(){
    plate(x,ground(x,u)+.043,u,.924,.471,(i+j)%3?0xaaa38e:0x959480,.18)
   }
  }
- for(let j=0;j<21;j++){
+ for(let j=0;j<36;j++){
   for(let i=-187;i<110;i++){
    const z=contour(i,j)
    if(abs(i-creek(-z))<3||abs(i)<17&&z>-50||abs(i)<1.3||ground(i,z)<.5)continue

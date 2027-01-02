@@ -1,21 +1,21 @@
 import {ground,raw,bank,creek,delta,ridge,snow,south} from './land.js'
 import {T,box,oval,field,tree,mesh,abs,r,cos,sin,PI,min,max,pick,plate,block,homes} from './craft.js'
 export function hills(){
- const color=(x,y,z)=>y<.2?0xa69774:y<.68||delta(x,z)>0?0xd6bb82:y<1.22&&z<10?0x9d956e:y>27?0x668751:0x74914b
+ const color=(x,y,z)=>y<.2?0xa69774:y<.68||delta(x,z)>0?0xd6bb82:y<1.22&&z<10?0x9d956e:y>27?0x516848:0x506545
  // Fine near the houses, coarse in the hills beyond. Identical boundary samples.
  const xs=[-650,-206,-32,32,206,650],zs=[-588,-158,-54,8,148,588],nx=[89,175,160,175,89],nz=[80,105,155,120,70]
  for(let a=0;a<nx.length;a++)for(let b=0;b<nz.length;b++)
   field(xs[a],xs[a+1],zs[b],zs[b+1],nx[a],nz[b],ground,color)
  // Broken layers of ridges, most of the old mountain outside the picture.
  for(let j=0;j<4;j++)for(let i=0;i<39;i++){
-  const x=-620+32*i,z=-273-82*j+r()*31,h=(44+45*r()+j*31)*(1+.44*cos(x*.032+j))
+  const x=-620+32*i,z=-350-75*j+r()*22,h=(44+45*r()+j*31)*(1+.44*cos(x*.032+j))
   oval(x,h*.17,z,94+r()*90,h*1.64,94, [0x376953,0x35605a,0x355574,0x44628a][j],r(),.16)
  }
  for(let i=0;i<3100;i++){
   const x=r()*640-320,z=r()*375-222,y=ground(x,z)
   if(y<1||abs(x)<11&&z<0||abs(x-creek(-z))<3||z>0&&z<85||abs(x)<16&&z>88&&z<122)continue
-  if(x>-199&&x<110&&z>-144&&z<15){
-   if(abs(x)<19||abs(x+40)<3||abs(x-65)<3||homes.some(h=>abs(h.x-x)<h.w/2+1.3&&abs(h.z-z)<h.depth/2+1.4))continue
+  if(x>-199&&x<110&&z>-223&&z<15){
+   if(abs(x)<19||z< -145&&abs(x+65+12*sin((bank(x)-z)*.05))<2||abs(x+40)<3||abs(x-65)<3||homes.some(h=>abs(h.x-x)<h.w/2+1.3&&abs(h.z-z)<h.depth/2+1.4))continue
   }
   if(i%3===0)tree(x,y-.15,z,2+r()*5,i%41===0)
   else oval(x,y+.9,z,3+r()*3,3+r()*5,3+r()*3,pick([0x33674c,0x426c49,0x73924b,0x245950]))
