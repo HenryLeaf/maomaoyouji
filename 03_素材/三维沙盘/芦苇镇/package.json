@@ -1,0 +1,15 @@
+{
+  "name": "new-town",
+  "version": "1.0.0",
+  "description": "芦苇镇 · 芳草洲",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test flight.test.js"
+  },
+  "type": "module",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.180.0"
+  },
+  "private": true
+}

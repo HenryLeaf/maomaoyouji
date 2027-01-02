@@ -28,25 +28,7 @@ export function passage(sample,i){
 
 // A broken cover of irregular ice pans. Distance to the next closest site
 // gives a thin dark seam. Shoreward ice is still fast in places.
-export const iceField=`
-vec2 iceAt(vec2 p){
- vec2 base=floor(p),f=fract(p);
- float first=9.,second=9.,seed=0.;
- for(int j=-1;j<=1;j++)for(int k=-1;k<=1;k++){
-  vec2 a=vec2(float(j),float(k));
-  vec2 q=base+a;
-  vec2 h=fract(sin(vec2(dot(q,vec2(13.7,78.91)),dot(q,vec2(36.2,18.3))))*4583.);
-  vec2 d=f-a-.13-.74*h;
-  float r=dot(d,d);
-  if(r<first){second=first;first=r;seed=h.y;}
-  else second=min(second,r);
- }
- return vec2(sqrt(second)-sqrt(first),seed);
-}`
-
-// Keep the cap rail, inner boards and outer planking on the same sheer
-// curve. This also supplies a continuous silhouette when looking out from
-// inside the boat, where the gaps between separate boxes used to show.
+export * from '../共同营造/资产库/冰面.mjs'
 export function hull(){
  const p=[],colors=[],indices=[]
  const m=36,beam=body.ferry.width/(2*metrics.猫冬城)-.026
@@ -80,39 +62,5 @@ export function hull(){
 // Reproject the real opposite bank onto y=0. A separate camera uses an
 // oblique clip plane at water level. Only a settled view near the bank pays
 // for the low resolution second pass. It never changes the main shadow map.
-export function mirrorRiver(){
- const reflected=new T.PerspectiveCamera(),rt=new T.WebGLRenderTarget(512,288)
- const plane=new T.Plane(),normal=new T.Vector3(0,1,0)
- const u={image:{value:rt.texture},mirror:{value:new T.Matrix4()},wet:{value:0}}
- const forward=new T.Vector3(),up=new T.Vector3(),viewPlane=new T.Vector4()
- function refresh(renderer,scene,camera,water,enabled){
-  u.wet.value=0
-  if(!enabled||camera.position.y<.2||camera.position.y>53)return
-  camera.updateMatrixWorld()
-  if(!new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)).intersectsObject(water))return
-  reflected.position.copy(camera.position);reflected.position.y*=-1
-  camera.getWorldDirection(forward);forward.y*=-1
-  up.set(0,1,0).applyQuaternion(camera.quaternion);up.y*=-1
-  reflected.up.copy(up);reflected.lookAt(forward.add(reflected.position));reflected.updateMatrixWorld()
-  const projection=reflected.projectionMatrix.copy(camera.projectionMatrix)
-  u.mirror.value.multiplyMatrices(projection,reflected.matrixWorldInverse)
-  plane.set(normal,0).applyMatrix4(reflected.matrixWorldInverse)
-  viewPlane.set(...plane.normal.toArray(),plane.constant)
-  const corner=new T.Vector4(Math.sign(viewPlane.x),Math.sign(viewPlane.y),1,1).applyMatrix4(camera.projectionMatrixInverse)
-  const dot=viewPlane.dot(corner)
-  if(dot<.0001)return
-  viewPlane.multiplyScalar(2/dot)
-  const row=projection.elements
-  row[2]=viewPlane.x;row[6]=viewPlane.y;row[10]=1+viewPlane.z;row[14]=viewPlane.w
-  reflected.projectionMatrixInverse.copy(projection).invert()
-  const target=renderer.getRenderTarget(),pending=renderer.shadowMap.needsUpdate
-  water.visible=false;renderer.shadowMap.needsUpdate=false
-  try{
-   renderer.setRenderTarget(rt);renderer.render(scene,reflected)
-   u.wet.value=1
-  }finally{
-   renderer.setRenderTarget(target);water.visible=true;renderer.shadowMap.needsUpdate=pending
-  }
- }
- return {u,refresh}
-}
+import {makeRiver} from '../共同营造/资产库/水面镜像.mjs'
+export const {mirrorRiver}=makeRiver(T)

@@ -19,6 +19,10 @@ with sync_playwright() as pw:
     for key in args.only or sorted(targets):
         if key not in targets:parser.error('未知地点 '+key)
         html=targets[key]
+        if not html.exists():
+            if args.only:parser.error(key+" 仅有源码，无成品可试走")
+            print(key,"仅有源码，未试走")
+            continue
         name=html.parent.name
         errors=[]
         page=browser.new_page(viewport={'width':800,'height':540})
@@ -34,7 +38,9 @@ with sync_playwright() as pw:
             # Exclude buttons. A change to the label alone must fail.
             area=dict(x=25,y=95,width=750,height=350)
             before=page.screenshot(clip=area)
-            page.locator('body > button').filter(has_text='换天').click()
+            if page.locator('#places').count():
+                page.locator('#places').get_by_role('button',name='听雨').click()
+            else:page.locator('body > button').filter(has_text='换天').click()
             page.wait_for_timeout(750)
             assert before!=page.screenshot(clip=area),'天气仅改变了标签'
             page.screenshot(path=dest/(name+'-雨.jpg'))

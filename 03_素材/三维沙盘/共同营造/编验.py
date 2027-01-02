@@ -4,7 +4,7 @@ from subprocess import run,PIPE,STDOUT
 import argparse,sys
 root=Path(__file__).resolve().parents[1]
 def command(where,args):
-    result=run(args,cwd=where,stdout=PIPE,stderr=STDOUT,text=True)
+    result=run(args,cwd=where,stdout=PIPE,stderr=STDOUT,text=True,errors="replace")
     if result.returncode:
         print(result.stdout[-3000:])
         raise SystemExit(result.returncode)
@@ -22,13 +22,17 @@ def main():
         folder=towns[name]
         hill=name=='山下镇'
         base=folder.parent if hill else folder
+        if not hill:command(root,['node','--experimental-vm-modules','共同营造/资产.mjs','源码',name])
         if args.install:command(base,['npm','ci','--no-audit','--no-fund'])
         if hill and (args.build or not (folder/'grid.bin').exists()):
             for script in ['map.py','plate.py']:command(folder,[sys.executable,script])
         tests=sorted(f.name for f in folder.glob('*.test.js'))
         if tests:command(folder,['node','--test',*tests])
         if (folder/'check.mjs').exists():command(folder,['node','check.mjs'])
-        if args.build:command(folder,['node','build.mjs'])
+        if not args.build:
+            print(name,'源码检查通过',flush=True)
+            continue
+        command(folder,['node','build.mjs'])
         path=next(base.parent.parent.glob('*沙盘.html')) if hill else folder/(name+'.html')
         built=(folder/'map.html') if hill and args.build else path
         html=built.read_text()
@@ -38,5 +42,5 @@ def main():
             with tmp.open('x') as f:f.write(html)
             tmp.replace(path)
         print(name,'检查通过',path.stat().st_size,'字节',flush=True)
-    if not args.towns:command(root,['node','--test','共同营造/自检.test.mjs','共同营造/河岸.test.mjs'])
+    if not args.towns:command(root,['node','--test','共同营造/自检.test.mjs','共同营造/河岸.test.mjs','共同营造/引擎.test.mjs'])
 if __name__=='__main__':main()

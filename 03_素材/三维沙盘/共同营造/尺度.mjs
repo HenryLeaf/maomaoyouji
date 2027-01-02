@@ -10,6 +10,7 @@ export function measure(text=readFileSync(new URL('../../../01_世界/器物设�
  const H=Number(text.match(/本文按 \*\*H＝([\d.]+) cm/)?.[1])/100
  assert(H>0 && Number.isFinite(H),'成年猫肩高')
  const ratio=name=>Number(field(name).match(/^([\d.]+) H/)?.[1])*H
+ const hydrostatics={}
  const boat=name=>{
   const find=key=>{
    const entries=rows.filter(r=>r[1]===key&&r[2].includes('×'))
@@ -29,6 +30,7 @@ export function measure(text=readFileSync(new URL('../../../01_世界/器物设�
   const [tare,payload,block]=model.slice(4,7).map(Number)
   assert(draft>0&&draft<depth&&draft===parseFloat(range[3]),name+' 吃水')
   assert(tare>0&&payload>0&&block>0&&block<=1&&tare+payload<=1000*length*width*draft*block,name+' 排水预算')
+  hydrostatics[name]={tare,payload,block}
   return {length,width,depth,draft}
  }
  const board=text.match(/跳板：长 ([\d.]+)–([\d.]+) m，宽 ([\d.]+) m，厚 ([\d.]+) cm；板面每 ([\d.]+)–([\d.]+) cm/)
@@ -37,7 +39,7 @@ export function measure(text=readFileSync(new URL('../../../01_世界/器物设�
  const gangway={length:(short+long)/2,width:clear,thickness:thick/100,tread:(lo+hi)/200}
  assert(short<=long&&lo<=hi&&clear>=.60,'负篓过渡')
  const [w1,w2,h1,h2]=[...field('大门/店门（木格门）').matchAll(/([\d.]+)–([\d.]+) H/g)].flatMap(a=>a.slice(1).map(n=>n*H))
- const spec={shoulder:H,head:ratio('头宽（两颊最宽）'),length:ratio('鼻尖至尾根'),tail:ratio('尾长（尾根至尾尖）'),
+ const spec={hydrostatics,shoulder:H,head:ratio('头宽（两颊最宽）'),length:ratio('鼻尖至尾根'),tail:ratio('尾长（尾根至尾尖）'),
   sange:Number(text.match(/三更：H≈([\d.]+) cm/)?.[1])/100,door:{w1,w2,h1,h2},gangway,
   solo:boat('独舟'),skiff:boat('小渔舟'),family:boat('家用小舟'),smallFerry:boat('小渡船'),
   ferry:boat('大渡船'),passenger:boat('长途客船'),cargo:boat('货船')}

@@ -1,3 +1,4 @@
+import {facade} from './资产库/门窗.mjs'
 // Local axes u along the ridge, v towards the river. One batch per material and primitive.
 import {body} from './世界.js'
 import {sample} from './河岸.js'
@@ -20,18 +21,7 @@ export function street(T,scene,p){
   for(const part of h.parts)put(...part)
   put(0,H/2,0,w,H,d,s.wall)
   const f=d/2,door=body.door
-  put(0,door.h2/2,f+.01,door.w2,door.h2,.044,dark)
-  for(const sign of [-1,1]){
-   put(sign*(w/2-.045),H/2,f,.1,H,.11,wood)
-   put(sign*(door.w2+.044)/2,door.h2/2,f+.024,.044,door.h2,.065,wood)
-   const u=sign*w*.307
-   put(u,.71,f+.026,.67,.49,.06,dark)
-   put(u,.71,f+.059,.57,.4,.02,h.lit?0xf8dc9c:0x96a09a,0,h.lit?'glass':'box')
-   put(u,.71,f+.08,.032,.43,.04,wood)
-   put(u,.415,f+.12,.77,.085,.32,wood)
-   put(u,.72,-f-.015,.58,.4,.04,wood)
-   put(0,H*.86,sign*f,w+.1,.083,.095,wood)
-  }
+  facade(put,h,H,f,door,wood,dark)
   // A dry raised seat beside the entry, resting on two stones.
   const seat=h.side*w*.307
   for(const side of [-1,1]){
@@ -69,6 +59,7 @@ export function street(T,scene,p){
    }
   }
  }
+ if(b){
  for(const k of [-1,1]){
   for(let j=-99;j<=99;j++){
    const z=j*.3,x=road(k,z),dx=road(k,z+.15)-road(k,z-.15)
@@ -95,6 +86,7 @@ export function street(T,scene,p){
  }
  const count=Math.ceil(span/.19)
  for(let j=0;j<count;j++)box(j%4?0xab8056:0x99714e,b.left+(j+.5)*span/count,b.y-.035,0,span/count-.004,.07,b.width)
+ }
  for(const {x,y,z,size:t,reed,conifer} of p.trees){
   if(reed){add('reed',0x9e9e51,x,y+.18,z,.18,.74*t,.18);continue}
   box(wood,x,y+.51*t-.16,z,.16,1.45*t,.16)
