@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {random,height,river,shore} from './map.js'
+import {random} from './map.js'
+import {lake,mill} from './waterways.js'
 import {PI,sin,cos,abs,max,min} from './craft.js'
 
 // A seamless, sunlit bank of cumulus. Draw its billows only once.
@@ -95,7 +96,7 @@ export function weather(scene,camera,renderer){
     outgoingLight+=shine*(.65*horizon+.9*smoothstep(2.57,2.99,a));
     #include <opaque_fragment>`)
  }
- const water=new T.Mesh(new T.PlaneGeometry(650,650).rotateX(-PI/2),sea)
+ const water=new T.Mesh(new T.PlaneGeometry(12400,12400).rotateX(-PI/2),sea)
  water.receiveShadow=true
  if(!soft)scene.add(water,sky)
  // Broad moving shade on the dry banks. Fixed sun direction still governs cast shadows.
@@ -146,7 +147,8 @@ export function weather(scene,camera,renderer){
  }
  function update(t){
   params.time.value=t;night.position.copy(camera.position)
-  scene.fog.density=.0063/(1+max(0,camera.position.y-12)*.012)
+  sky.scale.setScalar(Math.min(13,Math.max(1,camera.position.y/160)));night.scale.copy(sky.scale)
+  scene.fog.density=.0063/(1+max(0,camera.position.y-12)*.022)
   sky.position.copy(camera.position)
   if(soft){
    sun.position.copy(dir)
@@ -154,6 +156,9 @@ export function weather(scene,camera,renderer){
    scene.userData.skyMap.phase=t*.00056
    return
   }
+  const overhead=camera.position.y>148
+  sun.castShadow=!overhead
+  if(overhead){sun.target.position.set(0,0,0);sun.position.copy(dir);last.x=Infinity;return}
   const reach=min(135,max(14,camera.position.y*1.75))
   const at=camera.getWorldDirection(new T.Vector3()).multiplyScalar(min(reach*.55,32)).add(camera.position)
   at.y=0
@@ -166,51 +171,9 @@ export function weather(scene,camera,renderer){
  return {clock,update,shadows}
 }
 
-export function plains(scene,soft){
- const r=random(212)
- function patch(x,z,w,d,n,m){
-  const mesh=new T.PlaneGeometry(w,d,n,m).rotateX(-PI/2),pos=mesh.attributes.position,colors=[]
-  for(let i=0;i<pos.count;i++){
-   const X=pos.getX(i)+x,Z=pos.getZ(i)+z,Y=height(X,Z)
-   pos.setXYZ(i,X,Y,Z)
-   const field=sin(.18*X+.3*cos(.33*Z))+.56*sin(.3*Z)
-   const sand=Y<.33||X<-71&&X>-111&&abs(Z+23)<7
-   const c=new T.Color(sand?0xedd293:field>.9?0xb9cb62:field<-.85?0x66a354:0x89b956)
-   if(Y<0)c.set(0x83bea1)
-   if(abs(X)>112||abs(Z)>100)c.set(0x629762)
-   c.multiplyScalar(.89+r()*.13)
-   colors.push(c.r,c.g,c.b)
-  }
-  mesh.setAttribute('color',new T.Float32BufferAttribute(colors,3));mesh.computeVertexNormals()
-  const land=new T.Mesh(mesh,new T.MeshLambertMaterial({vertexColors:true,flatShading:true}))
-  land.receiveShadow=true;scene.add(land)
- }
- // Split the river banks into tiles for frustum culling.
- for(let i=-5;i<5;i++)for(let j=-5;j<5;j++){
-  const X=i*26+13,Z=j*21+10.5
-  patch(X,Z,26,21,40,32)
- }
- for(const k of [-1,1]){
-  patch(k*215,0,170,210,20,70)
-  patch(0,k*202.5,600,195,72,15)
- }
- // Distant low ridges leave most of the sky open.
- for(let j=0;j<3;j++){
-  const strip=[]
-  for(let i=0;i<=320;i++){
-   const a=PI*2*i/320,d=158+47*j,h=(9+j*9+5*sin(a*13+j)+4*cos(a*7)+2*r())*(1-.92*max(0,-cos(a-.5))**6)
-   for(const y of [-4,h])strip.push(sin(a)*d,y,cos(a)*d)
-  }
-  const g=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(strip,3)),idx=[]
-  for(let k=0;k<640;k+=2)idx.push(k,k+1,k+2,k+1,k+3,k+2)
-  g.setIndex(idx);g.computeVertexNormals()
-  scene.add(new T.Mesh(g,new T.MeshLambertMaterial({color:0x548787,side:T.DoubleSide})))
- }
-}
-
 // 只令身旁最近的几扇亮窗漏光。窗口和框沿同处一面墙，灯不跟随相机。
 export function spill(scene,homes){
- const points=[new T.Vector3(18.22,1.53,29.12),new T.Vector3(16.56,1.11,30.03),new T.Vector3(24,1.48,-39.97)]
+ const points=[new T.Vector3(lake[0]+18.22,1.53,lake[1]+29.12),new T.Vector3(lake[0]+16.56,1.11,lake[1]+30.03),new T.Vector3(mill[0]+24,1.48,-39.97)]
  for(const {x,z,yaw,d,studio,w} of homes){
   if(studio)continue
   for(const side of [-1,1])for(const a of [-1,1]){

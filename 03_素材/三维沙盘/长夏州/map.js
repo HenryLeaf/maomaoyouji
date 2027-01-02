@@ -1,10 +1,9 @@
-// 本地米制，东 +x，南 +z。各地之间的旅程在此折叠。
+// 三个老街心的木作放样与室内局部坐标，非全图。实际地形与通行见 waterways.js。
 import {windowRun} from '../共同营造/借步.js'
 export const sill=windowRun({rise:.349,run:.68,depth:.69,inset:.145})
 const {abs,min,max,sin,cos,PI,hypot}=Math
 export const bank=.55, spans=[18,34,50,66]
 export const river=x=>-24+5*sin(x/27)
-export const hiddenRiver=z=>102+4*sin(z*.13)+2*cos(z*.22)
 export const creek=z=>54+7*sin((z-18)*PI/16)**2
 export const ponds=[[32,40,12.4,30],[7,50,9,22],[31,80,16,7],[82,65,10,20],[76,11,7,8]]
 const oval=(x,z,a,b,w,d)=>(hypot((x-a)/w,(z-b)/d)-1)*min(w,d)
@@ -12,11 +11,9 @@ export function shore(x,z){
  const main=abs(z-river(x))-14
  const arm=max(abs(x-creek(z))-2.45,-z-19)
  const inlet=hypot(x+32,max(0,z-9.2,-z-22))-2.8
- const branch=max(abs(x+91-4*sin((z+23)/12))-5,z+22)
- let d=min(main,arm,inlet,branch,max(abs(x-hiddenRiver(z))-3.9,-z-24))
+ let d=min(main,arm,inlet)
  for(const p of ponds)d=min(d,oval(x,z,...p))
- // 低沙洲南北都能过船
- return max(d,-oval(x,z,-91,-23,19,6.6))
+ return d
 }
 export function height(x,z){
  const d=shore(x,z)

@@ -3,7 +3,7 @@ import {reachPaw,interval as ease,hold,crossed} from '../共同营造/借步.js'
 import {creek} from './map.js'
 
 // 每只猫保存自己的支点。所有位移都从休息姿态算，掉帧、换景后不会越挪越远。
-export function household(scene,animals,hear){
+export function household(scene,animals,hear,room=scene,pond=scene){
  const actors={}
  for(const a of animals){
   const key=a.root.userData.life
@@ -19,13 +19,13 @@ export function household(scene,animals,hear){
   const m=new T.Mesh(geo,new T.MeshLambertMaterial({color}))
   m.position.set(x,y,z);m.scale.set(w,h,d);m.receiveShadow=true;parent.add(m);return m
  }
- const seed=piece(scene,0,0,0,.011,.009,.012,0xffeab7)
+ const seed=piece(pond,0,0,0,.011,.009,.012,0xffeab7)
  seed.name='莲子'
- const paper=new T.Group();paper.name='在画的云';scene.add(paper)
+ const paper=new T.Group();paper.name='在画的云';room.add(paper)
  const sheet=new T.BoxGeometry()
  piece(paper,24.054,1.04,-39.11,.26,.005,.161,0xfffee4,sheet)
- piece(scene,24.054,1.038,-39.11,.26,.005,.161,0xfff6d9,sheet)
- const pile=piece(scene,23.727,1.039,-39.11,.26,.01,.161,0xffefd2,sheet)
+ piece(room,24.054,1.038,-39.11,.26,.005,.161,0xfff6d9,sheet)
+ const pile=piece(room,23.727,1.039,-39.11,.26,.01,.161,0xffefd2,sheet)
  const marks=[]
  for(let i=0;i<24;i++){
   const a=i/23
@@ -34,10 +34,10 @@ export function household(scene,animals,hear){
  // 叠到左边的画一直留在那儿。下张纸覆盖它，原画才看不见。
  const previousPage=paper.clone()
  previousPage.name='留下的云'
- previousPage.position.set(-.327,.006,0);scene.add(previousPage)
+ previousPage.position.set(-.327,.006,0);room.add(previousPage)
  const archiveAt=12
  // 爪端压一小块炭。笔迹只会越来越长，没有倒着擦掉的云。
- const stick=piece(scene,24,1.048,-39.119,.008,.007,.013,0x343237)
+ const stick=piece(room,24,1.048,-39.119,.008,.007,.013,0x343237)
  const dish=new T.Group();scene.add(dish)
  piece(dish,0,.025,0,.075,.05,.075,0x4a8085,new T.CylinderGeometry(1,.62,1,16))
  piece(dish,0,.051,0,.066,.002,.066,0xffeaca)
@@ -52,7 +52,10 @@ export function household(scene,animals,hear){
  function update(t,camera){
   const {x,z}=camera.position
   function foley(name,period,at,point){
-   if(crossed(last,t,period,at))hear(name,point,camera)
+   if(crossed(last,t,period,at)){
+    const parent=point===artist.root.position?room:point===ginger.root.position||point===bowl.root.position?scene:pond
+    hear(name,point.clone().add(parent.position),camera)
+   }
   }
   for(let i=0;i<animals.length;i++){
    const a=animals[i]
@@ -70,7 +73,7 @@ export function household(scene,animals,hear){
     a.wrists[0].rotation.y=stretch*.54
    }
    a.body.scale.y=1+(.017+.006*(i%3))*Math.sin(q*2.56)
-   a.head.rotation.y=a.look+(a.asleep?.013:.108)*Math.sin(q)+(a.asleep?0:(i%2?-.43:.42)*listen)
+   a.head.rotation.y=a.look+(a.root.userData.glance||0)+(a.asleep?.013:.108)*Math.sin(q)+(a.asleep?0:(i%2?-.43:.42)*listen)
    a.head.rotation.x=a.tilt+(a.asleep?.027:.145)*listen
    a.head.position.y=a.rest.y+.004*Math.sin(q*2.56)
    a.tail.rotation.y=(a.asleep?.026:.08+.22*listen)*Math.sin(q*1.4)
@@ -103,7 +106,7 @@ export function household(scene,animals,hear){
    paw(white,0,-.01*nest,0,.024*nest)
    foley('grass',13,1.9,ginger.root.position)
   }
-  if(Math.abs(x-45)<14&&Math.abs(z-36)<14){
+  if(Math.abs(x-pond.position.x-45)<14&&Math.abs(z-pond.position.z-36)<14){
    const p=t%10.7,reach=hold(p,.4,1.25,1.8,2.3),reply=hold(p,1.87,2.9,5.4,6.7)
    const sniff=hold(p,3,4,6.1,7.5)
    tap.head.rotation.y=-.6*reach-.92*sniff
@@ -116,7 +119,7 @@ export function household(scene,animals,hear){
    foley('wood',10.7,1.2,tap.root.position)
    foley('rustle',10.7,2.9,hidden.root.position)
   }
-  if(Math.abs(x-18)<14&&Math.abs(z-30)<14){
+  if(Math.abs(x-pond.position.x-18)<14&&Math.abs(z-pond.position.z-30)<14){
    const p=t%18,lean=hold(p,3,5,9,10.8)
    blue.head.rotation.y=-.18-.79*lean+1.25*hold(p,11,12,14,16)
    blue.head.rotation.x=.32*lean

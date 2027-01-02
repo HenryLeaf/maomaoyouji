@@ -7,8 +7,16 @@ import {travel} from '../共同营造/旅途.js'
 import {rendererFor} from '../共同营造/兼容.js'
 import {createFlight,bindFlight} from './flight.js'
 import {workshop} from './craft.js'
-import {surface,height,passable} from './map.js'
-import {plains,weather,spill} from './weather.js'
+import {passable} from './map.js'
+import {dragSign,lookDelta} from '../共同营造/视向.mjs'
+import {plan,buildStreets} from './banks.js'
+import {terrain} from './terrain.js'
+import {passage} from './passage.js'
+import {gangway,quayMemory} from './landing.js'
+import {streetLife} from './courtyards.js'
+import {floodplain} from './nature.js'
+import {lake,mill,origin,zoneAt,districts,centres,terrace,buildCrossings,footing,bounds,floorAt} from './waterways.js'
+import {weather,spill} from './weather.js'
 import {villages} from './villages.js'
 import {summer} from './grove.js'
 import {boats} from './boats.js'
@@ -18,35 +26,52 @@ import {closeSounds} from '../共同营造/近响.js'
 import {summerSound} from './sound.js'
 import {stops} from './stops.js'
 import css from './style.css'
-const town='长夏州'
+const town='花狸渡'
 metrics[town]=1
-const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.026,650)
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.026,9500)
 const renderer=rendererFor(T,{antialias:true}),canvas=renderer.domElement,soft=renderer.soft
 document.body.append(canvas)
 const orbit=new OrbitControls(camera,canvas)
-orbit.maxPolarAngle=Math.PI*.55;orbit.maxDistance=240;orbit.minDistance=.16
+orbit.rotateSpeed=dragSign;orbit.maxPolarAngle=Math.PI*.55;orbit.maxDistance=240;orbit.minDistance=.16
 const close=closeSounds(),sound=summerSound(),skyLight=weather(scene,camera,renderer)
-plains(scene,soft)
+const survey=plan(),surface=footing(survey),banks=terrain(scene)
+const clusters=new Map()
+for(const zone of districts){
+ const group=new T.Group();group.position.set(zone[0],0,zone[1])
+ scene.add(group);clusters.set(zone,group)
+}
 const w=workshop(scene),{catModel,touchCat}=residents(T,mergeGeometries)
 const animals=[],p3=new T.Vector3(),ray=new T.Raycaster()
 let reaction=null,reactionAt=0
 const quietMotion=matchMedia('(prefers-reduced-motion: reduce)').matches
-function cat(x,y,z,coat,pose,size=1,yaw=0,parent=scene){
+function cat(x,y,z,coat,pose,size=1,yaw=0,parent=clusters.get(origin(x,z))){
  const o=catModel(parent,animals,{coat,pose,x,y,z,size,yaw,full:.92+.15*(animals.length%7)/6,articulated:pose==="loaf"||pose==="sleep",seed:animals.length})
  o.traverse(m=>{if(m.isMesh)m.castShadow=false})
  return o
 }
-const homes=villages(w,cat)
-summer(w,cat)
-neighbours(w,homes,cat)
-corners(w)
-const lamps=spill(scene,homes)
-w.batch()
+const core=centres(w),market=new T.Group(),stock=workshop(market)
+scene.add(market)
+const homes=villages(core,cat)
+summer(core,cat,stock,terrace(w,lake))
+neighbours(core,homes,cat)
+corners(core)
+const lamps=spill(scene,homes.map(o=>{
+ const [a,b]=origin(o.x,o.z)
+ return {...o,x:o.x+a,z:o.z+b}
+}))
+const roofs=buildStreets(scene,survey,w)
+floodplain(w,survey)
+buildCrossings(w)
+gangway(w)
+const residentsAt=streetLife(survey,cat,scene)
+w.batch();stock.batch()
+const distant=scene.children.filter(m=>m.isInstancedMesh)
 const sail=boats(scene,cat)
 if(soft)scene.userData.paws=animals.map(a=>a.root)
-const live=household(scene,animals,close.play)
+const pier=animals.find(a=>a.root.userData.quay),recall=quayMemory()
+const live=household(scene,animals,close.play,clusters.get(mill),clusters.get(lake))
 skyLight.shadows()
-const flight=createFlight(camera,orbit,(x,z)=>Math.max(0,height(x,z)),()=>[122,99,204,122],1,surface,passable)
+const flight=createFlight(camera,orbit,(x,z)=>Math.max(0,floorAt(x,z)),()=>bounds,1,surface,passable)
 let sky=1,site=0,seconds=0,paused=false,prev=0,frame=0,walking=false
 const $=id=>document.getElementById(id)
 for(const id of ['clear','book','clock'])$(id).dataset.keepWalk=''
@@ -57,8 +82,16 @@ document.body.insertAdjacentHTML('beforeend',`
   <button id="mode" aria-keyshortcuts="G"></button>
   <button id="turn" hidden>回身</button>
   <button id="forward" hidden>按住走</button>
-  <span id="nearby"></span>
+  <button id="boat" aria-keyshortcuts="B">坐船 · B</button><span id="nearby"></span>
  </nav>`)
+const ride=passage(camera,orbit,draw)
+$('boat').onclick=()=>{
+ if(walking)$('mode').click()
+ $('list').hidden=true
+ ride.enter(site)
+}
+document.body.insertAdjacentHTML('beforeend','<output id="listening" aria-live="polite"></output>')
+let audible=false
 function indicate(on){
  $('mode').textContent=on?'步行中 · G':'落地走 · G'
  $('mode').setAttribute('aria-pressed',String(on))
@@ -78,7 +111,7 @@ held.onpointerdown=e=>{
 }
 held.onlostpointercapture=()=>window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}))
 const landmarks=[
- [0,54,43],[6,-31,1],[10,-90,-24],[11,24,-47],[14,101,42],[13,-40,60]
+ [0,994,1863],[6,-31,1],[11,2184,-47]
 ].map(([id,x,z])=>{
  const b=document.createElement('button')
  b.className='label';b.hidden=true;b.textContent=id===11?'纸坊镇':id===13?'田间独树':stops[id][0]
@@ -87,10 +120,10 @@ const landmarks=[
 })
 function locate(){
  for(const {b,p} of landmarks){
-  if(site!==-1||walking){b.hidden=true;continue}
+  if(site!==-1||walking||ride.on||document.body.classList.contains('clean')){b.hidden=true;continue}
   const q=p3.copy(p).project(camera)
   b.hidden=Math.abs(q.x)>1||Math.abs(q.y)>.92||q.z>1
-  b.style.left=T.MathUtils.clamp((q.x+1)*innerWidth/2,35,innerWidth-35)+'px'
+  b.style.left=T.MathUtils.clamp((q.x+1)*innerWidth/2,47,innerWidth-47)+'px'
   b.style.top=T.MathUtils.clamp((1-q.y)*innerHeight/2,72,innerHeight-79)+'px'
  }
 }
@@ -100,11 +133,29 @@ setInterval(()=>{
 function paint(now){
  frame=0
  if(document.hidden)return
- if(!paused&&prev)seconds+=Math.min(1.2,(now-prev)/1000)
+ const dt=!paused&&prev?Math.min(1.2,(now-prev)/1000):0
+ seconds+=dt
  prev=now
+ const aboard=ride.advance(dt)
+ const near=Math.max(.024,(camera.position.y-3)*.016)
+ if(camera.near!==near){camera.near=near;camera.updateProjectionMatrix()}
+ $('listening').textContent=paused?'已暂停 · P':audible?'已开声 · M':'静音 · M'
+ market.visible=sky===0
+ banks(camera);roofs(camera,sky)
+ const extent=Math.min(4050,138+camera.position.y*4.6)
+ for(const m of distant){
+  const d=m.boundingSphere.distanceToPoint(camera.position)
+  m.visible=d<extent&&(camera.position.y<560||m.userData.big)
+ }
  skyLight.update(seconds);lamps(camera.position,sky)
- sail(seconds,sky)
+ sail(seconds,sky,aboard)
+ residentsAt.locate(camera.position,seconds,sky)
  for(const [i,a] of animals.entries()){
+  if(a.root.userData.morning)a.root.visible=market.visible
+  if(a===pier){
+   if(sky===3)a.root.position.set(-45.59,.65,-12.14)
+   else a.root.position.set(-40.35,.565,-17.07)
+  }
   if(!a.head.userData.travel)a.head.rotation.y=a.look+Math.sin(.69*seconds+i)*.115
   const range=a.root.getWorldPosition(p3).distanceTo(camera.position)
   if(!a.root.visible)continue
@@ -112,13 +163,20 @@ function paint(now){
   a.tail.rotation.y=(a.asleep?.018:.125)*Math.sin(seconds*.8+i)
  }
  live(seconds,camera)
+ const atPier=recall(camera.position,seconds,sky,walking)
+ if(sky===3){
+  pier.lids(0);pier.head.rotation.x=.38
+ }else if(atPier.glance){
+  pier.head.rotation.y+=.36*atPier.glance
+  pier.lids(1-atPier.blink)
+ }
  if(reaction&&!reaction(seconds-reactionAt))reaction=null
  for(const m of w.parts)m.visible=m.boundingSphere.distanceToPoint(camera.position)<(m.visible?33:28)
 
  renderer.render(scene,camera,sky);locate()
  if(walking){
   const {x,z}=camera.position
-  const [a,b,name]=Math.hypot(x-18,z-30)<27?[16.35,30,'青帘']:Math.hypot(x-24,z+40)<18?[24,-41.7,'赭帘']:[-36.4,-7.2,'柳窝']
+  const [a,b,name]=zoneAt(x,z)===lake?[956.35,1850,'青帘']:zoneAt(x,z)===mill?[2184,-41.7,'赭帘']:[-36.4,-7.2,'柳窝']
   const dist=Math.hypot(a-x,b-z)
   const axis=camera.matrixWorld.elements
   const bearing=Math.atan2((a-x)*axis[0]+(b-z)*axis[2],-(a-x)*axis[8]-(b-z)*axis[10])
@@ -134,16 +192,20 @@ function light(i){
  draw()
 }
 function go(i){
+ ride.leave(false)
  site=i;walking=false;indicate(false);flight.walk(false);orbit.enabled=true
  const overview=i===-1
- const [name,,eye,target]=overview?['长夏州 · 舆图','',[0,179,98],[0,0,2]]:stops[i]
+ const [name,,eye,target]=overview?['花狸渡一带','',[960,3050,1020],[960,0,852]]:stops[i]
+ $('boat').textContent=[6,9,26,28,31].includes(i)?'往莲溪 · B':'穿莲 · B'
+ $('boat').title=[6,9,26,28,31].includes(i)?'从清水江一路走到荷塘':'坐一条穿过莲溪的家用小舟'
+ $('boat').hidden=overview
  $('place').textContent=name+'  ▾'
  $('list').hidden=true
  Array.from($('list').children).forEach((el,j)=>el.setAttribute('aria-current',String(j===i)))
  camera.position.fromArray(eye);orbit.target.fromArray(target)
- if(camera.aspect<1&&overview)camera.position.set(0,238,99)
- orbit.maxDistance=overview?290:240
- camera.fov=overview&&camera.aspect<1?Math.min(125,2*Math.atan(.48/camera.aspect)*180/Math.PI):camera.aspect<1?73:54
+ if(camera.aspect<1&&overview)camera.position.set(960,3530,1280)
+ orbit.maxDistance=overview?6200:1200
+ camera.fov=overview&&camera.aspect<1?Math.min(137,2*Math.atan(.45/camera.aspect)*180/Math.PI):camera.aspect<1?73:54
  camera.updateProjectionMatrix();orbit.update();draw()
 }
 function visit(i){
@@ -159,7 +221,7 @@ for(const [i,[name,note]] of stops.entries()){
 }
 $('book').onclick=$('place').onclick=()=>{$('list').hidden=!$('list').hidden}
 $('map').onclick=()=>go(-1)
-$('reset').onclick=()=>go(0)
+$('reset').onclick=()=>go(6)
 $('prev').onclick=()=>visit((site-1+stops.length)%stops.length)
 $('next').onclick=()=>visit((site+1)%stops.length)
 $('light').onclick=$('clock').onclick=()=>light(sky+1)
@@ -167,12 +229,14 @@ $('clear').onclick=()=>document.body.classList.toggle('clean')
 canvas.onclick=e=>{
  const hidden=document.body.classList.contains('clean')
  document.body.classList.remove('clean');$('list').hidden=true
- if(hidden||paused)return
+ if(hidden||paused||ride.on)return
  ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera)
- const respond=touchCat(animals.filter(a=>!a.head.userData.travel&&a.root.getWorldPosition(p3).distanceTo(camera.position)<8),ray)
+ const respond=touchCat(animals.filter(a=>a.root.visible&&!a.head.userData.travel&&a.root.getWorldPosition(p3).distanceTo(camera.position)<8),ray)
  if(respond){reaction?.(3);reaction=respond;reactionAt=seconds;draw()}
 }
 window.addEventListener('keydown',e=>{
+ if(e.code==='Escape'&&ride.on)ride.leave()
+ if(site!==-1&&e.code==='KeyB'&&!e.repeat&&!e.ctrlKey&&!e.metaKey)ride.on?ride.leave():$('boat').click()
  if(e.code==='KeyH')$('clear').click()
  if(e.code==='Escape')$('list').hidden=true
  if(e.code==='ArrowRight')$('next').click()
@@ -180,10 +244,12 @@ window.addEventListener('keydown',e=>{
 })
 // Keep the view where the traveller stood. A boat view lands on the nearest dry footing.
 function walk(on){
+ if(ride.on)ride.leave()
  if(on){
   const p=camera.position,old=p.clone()
+  if(site===-1)return false
   if(site===17&&Math.hypot(p.x+26.778,p.z+6.464)<.025)p.x=-26.562
-  if(Math.hypot(p.x-24.34,p.z+38.94)<.025)p.x=24.66
+  if(Math.hypot(p.x-2184.34,p.z+38.94)<.025)p.x=2184.66
   if(!Number.isFinite(surface(p.x,p.z))){
    outer:for(let r=.12;r<=28;r+=.12)for(let j=0;j<44;j++){
     const x=p.x+r*Math.cos(j*.143),z=p.z+r*Math.sin(j*.143)
@@ -192,7 +258,7 @@ function walk(on){
   }
   if(!Number.isFinite(surface(p.x,p.z)))return false
   const offset=orbit.target.clone().sub(old)
-  if(Math.hypot(p.x-17.68,p.z-30.09)<.025)offset.set(1,-.114,.198)
+  if(Math.hypot(p.x-957.68,p.z-1850.09)<.025)offset.set(1,-.114,.198)
   p.y=surface(p.x,p.z)+.32
   if([4,7,12,17,18].includes(site)&&old.distanceTo(new T.Vector3(...stops[site][2]))<.03){
    // 视点抬高后仍望向原先的爪尖。遇到落点在水中或猫身上，要从新落点重新瞄准。
@@ -210,28 +276,29 @@ canvas.addEventListener('pointerdown',e=>{
 canvas.addEventListener('pointermove',e=>{
  if(!walking||!drag||e.pointerId!==drag.pointerId)return
  const off=new T.Spherical().setFromVector3(orbit.target.clone().sub(camera.position))
- off.theta-=(e.clientX-drag.clientX)*.005
- off.phi=T.MathUtils.clamp(off.phi+(e.clientY-drag.clientY)*.005,.24,2.88)
+ const delta=lookDelta(e.clientX-drag.clientX,e.clientY-drag.clientY,.005)
+ off.theta-=delta.right
+ off.phi=T.MathUtils.clamp(off.phi-delta.up,.24,2.88)
  orbit.target.setFromSpherical(off).add(camera.position)
  drag=e;orbit.update()
 })
 canvas.addEventListener('lostpointercapture',()=>drag=null)
 function resize(){
  camera.aspect=innerWidth/innerHeight
- if(site===-1&&!walking)go(-1)
- else{camera.fov=camera.aspect<1?73:54;camera.updateProjectionMatrix()}
+ if(site===-1&&!walking&&!ride.on)go(-1)
+ else{camera.fov=ride.on?(camera.aspect<1?83:70):camera.aspect<1?73:54;camera.updateProjectionMatrix()}
  renderer.setPixelRatio(Math.min(devicePixelRatio,1.45));renderer.setSize(innerWidth,innerHeight)
  draw()
 }
 let foot=null,length=0,nextStride=.31
-bindFlight(flight,()=>{
+bindFlight({...flight,move:(...args)=>!ride.on&&flight.move(...args)},()=>{
  const p=camera.position
  if(walking&&foot){
   const d=p.distanceTo(foot)
   if(d<.55)length+=d
   if(length>nextStride){
-   const wood=Math.hypot(p.x-18,p.z-30)<1.6||Math.hypot(p.x-24,p.z+40)<1.55||Math.abs(p.x+53)<8&&Math.abs(p.z+12)<.63
-   const stone=Math.hypot(p.x+39.36,p.z+11.86)<4.72||Math.abs(p.x-46)<.53||Math.abs(p.x-68.5)<.62||Math.abs(p.z-30)<.4&&p.x>15&&p.x<16.6||Math.abs(p.x+40)<.59&&p.z<-4
+   const wood=Math.hypot(p.x-958,p.z-1850)<1.6||Math.hypot(p.x-2184,p.z+40)<1.55||Math.abs(p.x+53)<8&&Math.abs(p.z+12)<.63
+   const stone=Math.hypot(p.x+39.36,p.z+11.86)<4.72||Math.abs(p.x-986)<.53||Math.abs(p.x-1008.5)<.62||Math.abs(p.z-1850)<.4&&p.x>955&&p.x<956.6||Math.abs(p.x+40)<.59&&p.z<-4
    const mat=wood?'pad':stone?'stone':'reed'
    close.play(mat,p,camera)
    nextStride=.24+Math.random()*.15
@@ -245,7 +312,11 @@ orbit.addEventListener('change',draw)
 window.addEventListener('resize',resize)
 travel({town,preserveSteps:true,windProfile:(hz,v,ctx)=>{
  const air=sound.windProfile(hz,v,ctx),local=close.attach(ctx)
- return on=>{air(on);local(on)}
+ return on=>{audible=on;air(on);local(on);draw()}
 },map:'map',book:'book',header:'#clock',soft,
  read:()=>({camera,orbit,site,sky}),refresh:draw,sun:()=>light(sky+1),pause:on=>{paused=on;prev=0;draw()},groundWalk:walk,restore:go})
-resize();light(1);go(0)
+// 行囊保存的是机位。恢复时先释放船，不让下一帧把眼睛挪走。
+$('south').shadowRoot.addEventListener('click',e=>{
+ if(e.target.textContent==='回到此处')ride.leave()
+},true)
+resize();light(1);go(6)

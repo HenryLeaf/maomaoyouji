@@ -33,3 +33,16 @@ button:focus-visible,button:hover,#list button[aria-current=true]{background:#ff
  #mode[aria-pressed=true]::before{content:'步行';font-size:12px}
 }
 @media(max-height:440px){#south{--note-top:auto;--note-bottom:44px}}
+.clean #aboard,#steps[hidden],#aboard[hidden]{display:none}
+#aboard{position:fixed;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;left:50%;transform:translateX(-50%);bottom:calc(71px + env(safe-area-inset-bottom));width:max-content;max-width:95vw;border-radius:23px;background:#123535ec;padding:4px 7px;z-index:1}
+#aboard output{min-width:4em;text-align:center;font-variant-numeric:tabular-nums}
+#aboard button:disabled{opacity:.5}
+#along{width:clamp(110px,22vw,320px);accent-color:#efd9a0}
+#list{z-index:3;max-height:calc(100dvh - 207px)}
+@media(max-width:550px){#aboard{font-size:12px;gap:1px}#aboard button{padding:3px 6px}#along{order:5;width:91%;height:25px}.guide button{padding:4px 7px}}
+@media(max-height:440px){#aboard{bottom:49px}#list{max-height:calc(100dvh - 120px)}}
+
+#listening{position:fixed;top:calc(env(safe-area-inset-top) + 65px);left:15px;border-radius:12px;padding:4px 9px;font:12px sans-serif;background:#143333c9;pointer-events:none}
+.clean #listening{display:none}
+@media(max-width:600px){#listening{top:calc(env(safe-area-inset-top) + 54px);left:9px}}
+@media(max-width:450px){#steps button{padding:5px 6px}#nearby:not(:empty){padding:4px}#steps{gap:2px;font-size:11px}}

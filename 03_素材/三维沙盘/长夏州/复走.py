@@ -37,7 +37,7 @@ def walk_to_sill():
             page.wait_for_timeout(720)
             pose = inspect('途中')
             x, y, z = pose['eye']
-            assert x < 19 and 29 < z < 31 and y < 1.355
+            assert x < 959 and 1849 < z < 1851 and y < 1.355
             if y > 1.35:
                 return pose
         raise AssertionError('未走上窗板')
@@ -62,17 +62,17 @@ if __name__ == '__main__':
         page.tap('#light')
         assert page.locator('#mode').get_attribute('aria-pressed') == 'true'
         at = walk_to_sill()
-        assert at['sky'] == 2 and at['eye'][0] >= 18.44
+        assert at['sky'] == 2 and at['eye'][0] >= 958.44
         page.screenshot(path=output/'上窗.jpg')
         page.tap('#turn')
         page.keyboard.down('w')
         for i in range(10):
             page.wait_for_timeout(650)
             back = inspect('退回')
-            if back['eye'][0] < 16.34:
+            if back['eye'][0] < 956.34:
                 break
         page.keyboard.up('w')
-        assert back['eye'][0] < 16.34 and abs(back['eye'][1] - .87) < .02
+        assert back['eye'][0] < 956.34 and abs(back['eye'][1] - .87) < .02
         page.screenshot(path=output/'出门.jpg')
         for n in [7, 4, 18, 12, 5]:
             visit(n)
