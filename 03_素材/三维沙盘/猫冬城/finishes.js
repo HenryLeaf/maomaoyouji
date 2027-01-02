@@ -89,3 +89,12 @@ const board=`
   float glint=smoothstep(.92,.998,mottled(windward*92.));
   outgoingLight+=.25*glint*snow*(1.-distanceFade)*reflectedLight.directDiffuse;
  }`
+
+// Body measurements locate the neck. Only the cheek width scales the skull,
+// ears and features, so turning the head cannot shear them.
+export function headFrame(x,y,z,yaw,size,[width,height,length]){
+ const unit=size*width
+ return new T.Matrix4().makeRotationY(yaw)
+  .scale(new T.Vector3(unit,unit,unit))
+  .setPosition(x*size*width,y*size*height,z*size*length)
+}

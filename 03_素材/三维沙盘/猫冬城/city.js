@@ -9,7 +9,7 @@ const [catX,catY,catZ]=catFrame('猫冬城',.448,.90,.55)
 import {rendererFor} from '../共同营造/兼容.js'
 import {mistGLSL} from './cloud.js'
 import {streetPlan} from './map.js'
-import {coat,surface} from './finishes.js'
+import {coat,surface,headFrame} from './finishes.js'
 import {hull,mirrorRiver,afloat,isBoatView,arrivalSeason} from './river.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
@@ -198,6 +198,7 @@ const banded=material.clone();banded.vertexColors=true
 
 function cat(x,y,z,angle,fur=0xe49a53,pose='sit',scale=1){
  local(x,y,z,angle,()=>{
+ const root=frame.clone()
  frame.scale(new V(scale*catX,scale*catY,scale*catZ))
  const white=0xffeddb
  const furball=(...p)=>put('coat',...p)
@@ -219,8 +220,10 @@ function cat(x,y,z,angle,fur=0xe49a53,pose='sit',scale=1){
    ball(.11*s,.048,tall?.218:.339,.064,.048,tall?.105:.17,white)
   }
  }
- const a=nap?.229:0,b=nap?.135:tall?.137:.281,h=nap?.276:tall?.703:.388
- local(a,h,b,nap?-.54:.13,()=>{
+ const a=nap?.229:0,b=nap?.236:tall?.19:.34,h=nap?.276:tall?.703:.388
+ const bodyFrame=frame
+ frame=root.multiply(headFrame(a,h,b,nap?-.32:.13,scale,[catX,catY,catZ]))
+ {
   furball(0,0,0,.224,.195,.198,fur)
   for(const s of [-1,1]){
    put('fir',s*.132,.164,0,.104,.207,.078,fur,0,-.11,-s*.32)
@@ -238,7 +241,8 @@ function cat(x,y,z,angle,fur=0xe49a53,pose='sit',scale=1){
    for(let i=0;i<3;i++)beam([s*.085,-.061,.197],[s*.299,-.088+.031*i,.233],.003,white)
   }
   ball(0,-.035,.207,.025,.017,.014,0xa45d55)
- })
+ }
+ frame=bodyFrame
  put(nap?'coil':'sweep',0,0,0,1,1,1,fur)
  ball(nap?.379:-.738,.074,nap?-.068:-.275,.072,.072,.072,fur)
 
