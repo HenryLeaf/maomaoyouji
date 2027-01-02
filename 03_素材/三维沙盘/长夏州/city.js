@@ -100,7 +100,7 @@ function indicate(on){
  $('mode').textContent=on?'步行中 · G':'落地走 · G'
  $('mode').setAttribute('aria-pressed',String(on))
  $('turn').hidden=$('forward').hidden=!on
- $('nearby').textContent=''
+ $('nearby').classList.remove('bearing');$('nearby').textContent=''
 }
 $('mode').onclick=()=>window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyG'}))
 $('turn').onclick=()=>{
@@ -132,7 +132,7 @@ function locate(){
  }
 }
 setInterval(()=>{
- if(!paused&&!document.hidden)sound.update(camera.position.x,camera.position.z,sky,performance.now()*.001,camera)
+ if(!paused&&!document.hidden)sound.update(camera.position.x,camera.position.z,sky,performance.now()*.001,camera,seconds)
 },78)
 function paint(now){
  frame=0
@@ -189,7 +189,10 @@ function paint(now){
   const dist=Math.hypot(a-x,b-z)
   const axis=camera.matrixWorld.elements
   const bearing=Math.atan2((a-x)*axis[0]+(b-z)*axis[2],-(a-x)*axis[8]-(b-z)*axis[10])
-  $('nearby').textContent=dist>28||name==='柳窝'?'':dist<.5?name:'↑↗→↘↓↙←↖'[(Math.round(bearing*4/Math.PI)+8)%8]+name+' '+Math.round(dist)+'m'
+  const show=dist<=28&&name!=='柳窝'
+  $('nearby').classList.toggle('bearing',show&&dist>=.5)
+  $('nearby').style.setProperty('--dir',bearing+'rad')
+  $('nearby').textContent=!show?'':dist<.5?name:name+' '+Math.round(dist)+'m'
  }
 }
 function draw(){if(!frame)frame=requestAnimationFrame(paint)}
@@ -220,7 +223,7 @@ function go(i){
 }
 function visit(i){
  // 高处俯瞰不能沿用地面眼高，同步旅途工具的步行状态。
- if(walking&&stops[i][2][1]>=4)$('mode').click()
+ if(walking&&(stops[i][2][1]>=4||i===36||i===38))$('mode').click()
  const carry=walking
  go(i)
  if(carry)walk(true)
@@ -262,6 +265,7 @@ function walk(on){
  if(on){
   const p=camera.position,old=p.clone()
   if(site===-1)return false
+  if(site===36&&Math.hypot(p.x+26.859,p.z+7.112)<.025)p.x=-26.56
   if(site===17&&Math.hypot(p.x+26.778,p.z+6.464)<.025)p.x=-26.562
   if(Math.hypot(p.x-2184.34,p.z+38.94)<.025)p.x=2184.66
   if(!Number.isFinite(surface(p.x,p.z))){
@@ -321,7 +325,15 @@ function stepSound(moved=true){
  draw()
 }
 const guide=wander(camera.position,orbit,surface,stepSound)
-bindFlight({...flight,move:(...args)=>!ride.on&&flight.move(...args)},stepSound,()=>{foot=null;length=0;draw()})
+// 兼容模式一帧可能超过 100 ms。手走与跟走一样分步验脚下，保留碰撞。
+bindFlight({...flight,move:(keys,dt)=>{
+ if(ride.on)return false
+ if(!walking)return flight.move(keys,dt)
+ const elapsed=Math.min(.37,dt),n=Math.ceil(elapsed/.1)||1
+ let moved=false
+ for(let i=0;i<n;i++)moved=flight.move(keys,elapsed/n)||moved
+ return moved
+}},stepSound,()=>{foot=null;length=0;draw()})
 orbit.addEventListener('change',draw)
 window.addEventListener('resize',resize)
 travel({town,preserveSteps:true,windProfile:(hz,v,ctx)=>{

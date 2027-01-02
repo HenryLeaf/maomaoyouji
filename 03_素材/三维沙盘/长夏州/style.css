@@ -25,7 +25,7 @@ button:focus-visible,button:hover,#list button[aria-current=true]{background:#ff
 @media(max-height:440px) and (min-width:440px){
  .guide{bottom:5px;left:auto;right:5px;transform:none;padding:2px}
  #steps{left:5px;bottom:5px;gap:2px}
- #nearby{display:none}
+ #nearby:empty{display:none}
  .guide button,#steps button{min-height:31px;padding:3px 7px;font-size:12px}
  #place{min-width:6em}
  #steps #mode{font-size:0}
@@ -54,3 +54,6 @@ button:focus-visible,button:hover,#list button[aria-current=true]{background:#ff
 #trail #nearby{background:none;display:block;border:0;min-width:53px;text-align:center;padding:4px;font-variant-numeric:tabular-nums}
 @media(max-height:490px),(max-width:600px){#trail{top:53px;left:auto;right:7px;font-size:12px}}
 @media(max-width:440px){#trail{top:87px}#steps{flex-wrap:wrap;right:6px}}
+
+#nearby.bearing:not(:empty)::before{content:"";display:inline-block;width:12px;height:14px;margin-right:5px;vertical-align:-2px;background:#ffe299;clip-path:polygon(50% 0,100% 48%,81% 62%,61% 42%,61% 100%,39% 100%,39% 42%,19% 62%,0 48%);transform:rotate(var(--dir))}
+@media(max-width:440px){#steps #nearby:not(:empty){position:fixed;right:7px;top:90px}}

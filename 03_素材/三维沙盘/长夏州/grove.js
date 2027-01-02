@@ -17,7 +17,9 @@ export function summer({box,put,ball,beam},cat,stock={put,ball},pond={put,beam})
   if(!willow)return
   for(let i=0;i<66;i++){
    const a=i*2.4,R=s*(.33+rand()*.1),X=x+R*cos(a),Z=z+R*sin(a),Y=y+s*.09
-   const l=s*(.28+rand()*.39)
+   // 给已有屋顶让出实际净空。仍按同一顺序取随机数，别处的树不迁。
+   const drop=s*(.28+rand()*.39)
+   const l=blocks.some(b=>b.room&&abs(X-b.x)<b.w+.24&&abs(Z-b.z)<b.d+.28)?min(drop,.41):drop
    beam([X,Y,Z],[X+.11,Y-l,Z],.024,0x619434)
    for(let j=0;j<6;j++)put('leaf',X+.022*j,Y-j*l/6,Z,.19,l*.43,.112,pick([0x83b437,0x99be40,0x689c45]),a,.05)
   }
@@ -171,7 +173,7 @@ export function summer({box,put,ball,beam},cat,stock={put,ball},pond={put,beam})
  for(const z of [-7.32,-6.49])box(-27.45,.624,z,.328,.148,.073,oak)
  box(-27.69,.625,-6.49,.182,.15,.28,oak)
  cat(-27.38,.844,-6.84,'brown','loaf',.95,1.61).userData.life='bowl'
- cat(-27.344,.844,-6.539,'snow','loaf',.68,1.73).userData.life='small'
+ cat(-27.344,.844,-6.539,'saddle','loaf',.68,1.73).userData.life='small'
  cat(-24.67,B,-5.84,'tortie','loaf',.95,-1.63).userData.morning=true
  cat(-40.35,.565,-17.07,'grey','loaf',.78,.34).userData.quay=true
  cat(19.24,B,-47.22,'blue','stand',.83,1.82)

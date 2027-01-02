@@ -22,6 +22,7 @@ const workshop={put:finite,beam:finite,ball:finite,box:finite}
 const homes=villages(workshop,cat)
 summer(workshop,cat)
 neighbours(workshop,homes,cat)
+laneLife(workshop,cat)
 corners(workshop)
 for(const a of animals)if(a.root.userData.life)at[a.root.userData.life]=a
 const play=household(scene,animals,name=>sounds.push(name))
@@ -203,4 +204,47 @@ test('早市按盏耳逐段量爪，先抵住再送，松爪后鱼白汤留在�
  }
  distances(6.4);const z=bowl.position.z
  distances(11);eq(bowl.position.z,z)
+})
+import {laneLife} from './riverhomes.js'
+test('陶片随风转动，窗内和对门先后眨眼，两处小猫各有花色',()=>{
+ const host=animals.find(a=>a.root.userData.neighbour==='ceramic')
+ const other=animals.find(a=>a.root.userData.verge===-38.67)
+ const clay=scene.getObjectByName('橘帘下的陶片')
+ assert.notEqual(at.white.coat,at.small.coat)
+ near(2.6,-40,-9)
+ assert(Math.abs(clay.rotation.x)>.38)
+ near(3.3,-40,-9)
+ assert(other.head.rotation.x<-.36)
+ near(6.35,-40,-9)
+ assert(!host.head.children[0].visible&&other.head.children[0].visible)
+ near(8,-40,-9)
+ assert(host.head.children[0].visible&&!other.head.children[0].visible)
+})
+
+import {summerSound} from './sound.js'
+test('柳窝原地回身，身边水汊与柳枝各自换边。橘帘一阵风里两声入耳，走远不补响',()=>{
+ const pans=[],notes=[]
+ const param=()=>({value:0,setTargetAtTime(v){this.value=v},setValueAtTime(v){this.value=v},
+  linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}})
+ const node=()=>({gain:param(),frequency:param(),Q:param(),playbackRate:param(),connect(to){return to},start(){},stop(){}})
+ const ctx={
+  currentTime:0,destination:{},createGain:node,createBiquadFilter:node,createBufferSource:node,
+  createBuffer:(_,n)=>({duration:n/24000,getChannelData:()=>new Float32Array(n)}),
+  createStereoPanner(){const pan=param();pans.push(pan);return {...node(),pan}},
+  createOscillator(){const o=node();o.start=t=>notes.push([o.frequency.value,t]);return o}
+ }
+ const s=summerSound(),eye=new T.PerspectiveCamera()
+ s.windProfile({},param(),ctx)(true)
+ const at=(x,z,t)=>s.update(x,z,1,t,eye,t)
+ at(-35.69,-7.28,1)
+ const left=pans.map(p=>p.value)
+ eye.rotation.y=Math.PI;eye.updateMatrixWorld()
+ at(-35.69,-7.28,1.23)
+ const flipped=pans.filter((p,i)=>Math.abs(left[i])>.24&&Math.abs(left[i]+p.value)<1e-5)
+ assert(flipped.length>=2)
+ at(-40.37,-9.415,2.2);at(-40.37,-9.415,2.46);at(-40.37,-9.415,2.6)
+ assert.deepEqual(notes.map(n=>n[0]),[1172,2521,978,2024])
+ assert(notes[2][1]>notes[0][1])
+ at(-27,-4,19.88);at(-27,-4,20.12);at(-40.37,-9.415,20.51)
+ assert.equal(notes.length,4)
 })
