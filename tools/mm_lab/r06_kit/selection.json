@@ -1,0 +1,9 @@
+{
+  "head": "ff28c55ffb1952d360e11c106b17662921e49589",
+  "edition": "a73d62bc40cc4b01",
+  "digest": {
+    "samples.json": "85046f33ad6ed20f7546d43bfb193db913f39dde00bc0e276491b5f215890f2e",
+    "voices.json": "d1ac60635d90d1bdf0f2a7b6960504f3dc43bc777db79111197aa2efcc981198",
+    "works.json": "76abe25e6fc815d6ec7075407a755aea764871a4edfad9a7e2029bfd8afb725a"
+  }
+}

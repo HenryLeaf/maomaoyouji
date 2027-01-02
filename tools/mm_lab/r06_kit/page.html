@@ -1,0 +1,117 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>猫猫的书架 · 猫猫游记</title>
+<style>
+:root{--ink:#243e34;--olive:#416554;--quiet:#596c62;--ochre:#98532a;--edge:#d9ded2;--cream:#f7f6ef;--paper:#fffef9;--pale:#e6eee5;--serif:"Songti SC","Noto Serif CJK SC","STSong","SimSun",serif}
+*{box-sizing:border-box}html{scroll-padding-top:16px}body{margin:0;color:var(--ink);background:var(--cream);font:15px/1.75 system-ui,"PingFang SC","Microsoft Yahei",sans-serif}header,main,footer{max-width:1080px;padding:0 28px;margin:auto}button,input,select,textarea{font:inherit;color:inherit}button,select,summary{cursor:pointer}button{background:none;border:0;padding:0;text-align:left}button:hover,summary:hover{color:#a54c28}button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #ce753c;outline-offset:3px}
+.hero{display:flex;align-items:center;justify-content:space-between;min-height:186px;border-bottom:1px solid var(--edge)}.hero svg{width:47%;max-height:176px;align-self:flex-end}h1,h2,h3,p{margin:0}h1,h2,h3{font-family:var(--serif);font-weight:600;line-height:1.5;letter-spacing:.045em}h1{font-size:40px;margin:4px 0}.top,.sub,small,footer{color:var(--quiet);font-size:13px}.top{letter-spacing:.12em}.tag{display:inline-block;font-size:12px;padding:1px 9px;border-radius:5px;color:#466354;background:var(--pale);margin:2px 5px 2px 0;letter-spacing:.015em}.warm{background:#faead6;color:#904820}nav,.flex,.buttons,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}nav{gap:30px;overflow:auto;flex-wrap:nowrap;white-space:nowrap;border-bottom:1px solid var(--edge)}nav button{padding:13px 1px;border-bottom:3px solid transparent;color:var(--quiet)}nav .on{font-weight:650;border-color:var(--olive);color:var(--ink)}
+main{min-height:480px;margin-top:30px}h2{font-size:25px}h3{font-size:20px;margin:6px 0 10px}.lead{color:var(--quiet);margin:4px 0 22px;max-width:810px}.pick,.pane,details{border:1px solid var(--edge);background:var(--paper);border-radius:12px;padding:19px 22px}.grid{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr));margin:18px 0}.pick{width:100%;min-height:120px}.pick:hover,.row:hover{background:#f0f4eb}.pick p{color:var(--quiet)}.num,.accent{color:var(--ochre)}.num{font:italic 19px/1.4 Georgia}.btn,select,input,textarea{border:1px solid #bbc8bb;background:var(--paper);padding:7px 13px;border-radius:8px;max-width:100%}.btn{display:inline-block;line-height:1.55}.btn.on,.btn.primary{background:var(--ink);border-color:var(--ink);color:white}.buttons{gap:8px}.back{margin-bottom:18px;color:var(--olive)}.hint{margin:12px 0 22px;padding:14px 18px;background:#eeeede;border-left:3px solid #a5aa88}.quote,.story{white-space:pre-wrap;font:17px/1.96 var(--serif);word-break:break-word;overflow-wrap:anywhere;color:#223b32;margin:14px 0 8px}.story{max-width:660px;margin:22px auto;font-size:19px;line-height:1.95}.paper{max-width:820px;margin:10px auto;padding:30px clamp(18px,4vw,60px);background:var(--paper);border-radius:12px;border:1px solid var(--edge)}.paper h2{text-align:center}.paper .quote{font-size:16px}details{margin-top:12px;padding:14px 18px}summary{font-weight:550}small.src{display:block;overflow-wrap:anywhere;word-break:break-word}.toolbar{margin:14px 0}.bar{gap:8px}.bar input{flex:1;min-width:200px}.row{display:flex;width:100%;justify-content:space-between;align-items:center;border-bottom:1px solid var(--edge);gap:12px;padding:13px 6px}.row strong{font-weight:520}.row>span:last-child{white-space:nowrap}.side{flex:1}.box{margin-top:20px}.box .buttons{margin:12px 0}textarea{display:block;width:100%;resize:vertical;min-height:70px}footer{border-top:1px solid var(--edge);margin-top:42px;padding-top:22px;padding-bottom:42px}.path{font:13px/1.65 ui-monospace,monospace;overflow-wrap:anywhere}.empty{padding:42px 0;color:var(--quiet)}.section{padding-top:22px}.doc{max-height:62vh;overflow:auto;overscroll-behavior:contain;padding-right:10px}.mini{font-size:14px;margin-top:10px;color:var(--olive);text-decoration:underline;text-underline-offset:4px}.link{color:var(--olive);text-decoration:underline}.panel{border-left:2px solid #c8d5c2;margin:15px 0;padding:6px 0 6px 18px}.row .sub{margin-top:3px}.row .tag{font-size:12px}.column{display:flex;flex-flow:column;gap:16px}#msg{color:var(--ochre);margin:8px 0}.label{font-weight:620}.tight{margin:10px 0}.mt{margin-top:10px}.split{display:flex;justify-content:space-between;align-items:center;gap:12px}.seq{color:var(--quiet);font:15px Georgia}
+@media(max-width:690px){header,main,footer{padding-left:18px;padding-right:18px}.hero{min-height:140px}.top,.hero .sub{font-size:11px}.hero svg{width:34%;align-self:center}h1{font-size:28px}h2{font-size:22px}.grid{grid-template-columns:1fr}nav{gap:18px;font-size:14px}.quote{font-size:16px}.story{font-size:17px}.pane,.pick{padding:15px}main{margin-top:20px}.row{gap:6px}.row>span:last-child{font-size:12px}.bar input{flex-basis:100%}.bar select{width:calc(50% - 4px)}.paper{padding:18px 14px}.btn{font-size:14px}}
+</style></head><body>
+<header><div class="hero"><div><div class="top">猫猫游记　/　编剧　mm</div><h1>猫猫的书架</h1><p class="sub" id="version"></p></div>
+<svg viewBox="0 0 480 176" aria-hidden="true"><circle cx="349" cy="61" r="39" fill="#edb36c"/><path fill="#e3e5d5" d="M0 155Q60 138 99 98T173 75Q198 76 234 112Q279 114 316 86T391 81L441 111L480 84V176H0Z"/><path fill="#bccdbb" d="M0 170Q115 147 164 112T237 89Q291 106 319 129Q356 120 396 84T480 62V176H0Z"/><path fill="#849f8a" d="M0 176Q39 149 81 149Q133 150 174 130Q202 117 239 131Q292 159 353 138Q410 105 480 100V176Z"/><path fill="#3d6555" d="M68 176Q118 153 173 151Q260 149 348 126Q405 109 480 129V176Z"/><g fill="#254036"><path d="M287 142Q282 131 288 119Q299 108 297 100L296 90L303 94L310 92L317 86L316 98Q320 104 310 110Q307 113 311 138L316 141L312 143Z"/><path fill="none" stroke="#254036" stroke-width="6" stroke-linecap="round" d="M294 138Q280 148 268 143Q256 138 248 144"/></g><g fill="none" stroke="#fffef9" stroke-width="2" stroke-linecap="round"><path d="M231 50h70m-51 -6h25m88 28h88m-53 -7h41M59 119h71m-23 5h35"/></g></svg>
+</div><nav id="nav"></nav></header><main id="root"></main>
+<footer>离线审阅版　·　原稿和现行 Skill 保持原样。标记只在当前页面，关页前可导出。<br>完整资料、自动摘录和额外对照分开计算。原文校验只能核对文字，无法判定发言归属。</footer>
+<script id="source" type="application/json">@@CONTENT@@</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),data=JSON.parse($('source').textContent),{docs,info:I,works,samples}=data,by=Object.fromEntries(docs.map(x=>[x.path,x])),root=$('root');
+const tags=['对照原话','先读作品','全部资料','试读选本','我的标记'],labels=['待复核','建议保留','建议不带入','继续观察'],cat='仅供对照';
+let current=0,trail=[],filters=['','',''],notes=Object.create(null),page=0;
+function h(tag,cls,text,par){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;if(par)par.append(e);return e}
+function btn(text,fn,par,cls='btn'){const e=h('button',cls,text,par);e.onclick=fn;return e}
+function tag(text,p,yes=false){return h('span','tag'+(yes?' warm':''),text,p)}
+function sub(t,p=root){return h('div','sub',t,p)}
+function details(title,p=root){const d=h('details','',null,p);h('summary','',title,d);return d}
+function heading(t,desc){h('h2','',t,root);h('p','lead',desc,root)}
+function q(t,p){h('div','quote',t,p)}
+function panel(p=root){return h('div','pane',null,p)}
+function openPage(fn){trail.push([fn,scrollY]);root.replaceChildren();fn();window.scrollTo(0,$('nav').offsetTop)}
+function back(){const [,y]=trail.pop();root.replaceChildren();(trail.at(-1)?.[0]||views[current])();window.scrollTo(0,y)}
+function backBtn(){btn('←  返回',back,root,'back')}
+function section(s){h('h3','section',s,root)}
+function nav(){ $('nav').replaceChildren();tags.forEach((v,i)=>btn(i===4?v+' '+Object.keys(notes).length:v,()=>go(i),$('nav'),i===current?'on':''))}
+function go(i,scroll=true){current=i;trail=[];root.replaceChildren();views[i]();nav();if(scroll)window.scrollTo(0,$('nav').offsetTop)}
+function goLib(filter='',status=''){filters=['',filter,status];page=0;go(2)}
+function locationOf(d){return d.pages.length?'第 '+d.pages.join('、')+' 页':'不在核心卷'}
+function row(d,p=root){let e=btn('',()=>openPage(()=>doc(d)),p,'row'),a=h('span','side',null,e);h('strong','',d.name,a);let b=sub(d.category+'　',a);for(const x of [d.delta,d.state,d.mixed?'有双方署名':'',notes[d.path]?.state])if(x)tag(x,b,!!(x===d.delta||x===notes[d.path]?.state));h('span','sub',locationOf(d)+'  ›',e)}
+function start(){
+ heading('一句话，后来怎样写进了猫猫的记忆','先挑一处看看。点开可以对读当时的谈话、猫猫的解释和现在生效的文字。')
+ const a=h('div','grid',null,root)
+ samples.forEach((s,i)=>{const b=btn('',()=>openPage(()=>compare(s)),a,'pick');h('div','num','0'+(i+1),b);h('h3','',s.title,b);h('p','',s.note,b)})
+ const b=panel();h('h3','','现行编剧卷',b)
+ const talk=docs.filter(d=>d.category==='对谈'),delta=n=>docs.filter(d=>d.delta===n).length;
+ h('p','',I.pages+' 页，共 '+I.full+' 份完整资料，其中 '+talk.length+' 份是对谈。另从 '+I.excerpts+' 份案卷抽了部分内容。',b);
+ if(I.comparable)h('p','tight','与 '+I.base.slice(0,7)+' 相比，整份收入的资料新增 '+delta('新增')+' 份，修改 '+delta('修改')+' 份，移出 '+I.removed.length+' 份。摘录未计入这组变化。',b)
+ const f=h('div','buttons mt',null,b);btn('查看全部',()=>goLib(),f);btn('看修改前后',()=>goLib('','修改'),f);btn('双方发言混排 '+talk.filter(d=>d.mixed).length,()=>goLib('','双方署名'),f);btn('旧格式 '+talk.filter(d=>d.state==='旧格式').length,()=>goLib('','旧格式'),f)
+ const d=details('这些资料怎样进入猫猫的阅读范围？');q('核心卷由仓库的 tools/inherit.py 汇集。它会收进全部已跟踪的创作对谈，连同前情、推论和原文。对谈的状态只标记这一份记录，不能说明整篇都出自作者，也不代表所有引用它的作品都获认可。\n\n本页按真实核心卷目录定位。页数反映程序准备交给 mm 的内容，不证明某次会话已读完。旧版比较使用同一套收录逻辑，对比两次提交中整份收入的文件。相邻文件的变化不能直接说明创作好坏。',d)
+ sub('当前 '+I.head,d);sub('对比 '+I.base,d);sub('核心卷号 '+I.edition,d)
+}
+function compare(s){backBtn();heading(s.title,'以下引文按文件行号截取，保留原文。');const box=h('div','grid',null,root);for(const ref of s.refs){const d=by[ref.path],p=panel(box);tag(locationOf(d),p);h('h3','',ref.label,p);q(ref.quote,p);h('small','src',d.name+'　行 '+ref.first+'–'+ref.last,p);btn('打开这份资料 ›',()=>openPage(()=>doc(d)),p,'mini')}
+ h('div','hint','猫猫的复核意见　'+s.note,root);backBtn()}
+function library(){
+ heading('猫猫会读到什么','点开题名看原文和所在页。标成「仅供对照」的文件为本次审阅另取，未进入现行核心卷。')
+ const a=h('div','bar',null,root),inp=h('input','',null,a);inp.placeholder='搜索题名、路径、正文';inp.value=filters[0];inp.setAttribute('aria-label','搜索资料')
+ function select(i,caption,choices){const x=h('select','',null,a);x.setAttribute('aria-label',caption);for(const s of ['',...choices])x.add(new Option(s||caption,s));x.value=filters[i];x.onchange=()=>{filters[i]=x.value;page=0;render()}}
+ select(1,'所有类别',new Set(docs.map(d=>d.category)));select(2,'状态或变更',['新增','修改','双方署名','旧格式','作者确认','探索','修正','准答案','已标记'])
+ btn('清除',()=>goLib(),a);const box=h('div','toolbar',null,root)
+ function render(){box.replaceChildren();let [term,k,s]=filters;term=term.trim().toLowerCase();let match=docs.filter(d=>(!k||k===d.category)&&(!term||(d.path+' '+d.text).toLowerCase().includes(term))&&(!s||s===d.state||s===d.delta||(s==='双方署名'&&d.mixed)||(s==='已标记'&&notes[d.path])))
+ const max=Math.max(1,Math.ceil(match.length/14));page=Math.min(max-1,page)
+ function pager(){const line=h('div','flex mt',null,box);sub(match.length+' 份　·　'+(page+1)+' / '+max,line);if(page)btn('上一页',()=>{page--;render();a.scrollIntoView()},line);if(page+1<max)btn('下一页',()=>{page++;render();a.scrollIntoView()},line)}
+ pager();match.slice(page*14,page*14+14).forEach(d=>row(d,box));if(match.length>8)pager();if(!match.length)h('p','empty','没有匹配的资料。试试只保留一个关键词。',box)}
+ inp.oninput=()=>{filters[0]=inp.value;page=0;render()};render()}
+function marking(d){
+ const b=h('div','pane box',null,root);h('h3','','给这份资料留个记号',b);sub('仅供下一次审阅。标记不代表作者确认，既不改原稿，也不改变现行卷或候选卷。',b)
+ const f=h('div','buttons',null,b),area=h('textarea','',null,b);area.placeholder='选填。哪一句值得留？哪句话和你的意思不同？';area.maxLength=6000;area.value=notes[d.path]?.note||''
+ function refresh(){f.replaceChildren();labels.forEach(s=>btn(s,()=>{notes[d.path]={state:s,note:area.value};refresh()},f,'btn'+(notes[d.path]?.state===s?' on':'')));if(notes[d.path])btn('清除标记',()=>{if(area.value&&!confirm('清除这份标记和批注？'))return;delete notes[d.path];area.value='';refresh()},f,'mini');nav()}
+ area.oninput=()=>{notes[d.path]={state:notes[d.path]?.state||labels[0],note:area.value};refresh()};refresh()
+}
+function doc(d){backBtn();heading(d.name,d.group+'　·　'+locationOf(d));h('div','path',d.path,root)
+ if(d.category==='对谈'){tag(d.state,root);if(d.raw)tag('原文校验通过',root);if(d.mixed)tag('检测到双方署名',root,true);h('div','hint',d.raw?'下方先展示对谈原文区。可能包含多位发言者、引用或后加署名。只有标签的记录也需要回看语境。':'早期记录中原话、转述和推演可能并列。请逐段辨认。',root)}
+ if(d.delta==='修改'){const z=details('与 '+I.base.slice(0,7)+' 比较　− 旧文　＋ 现文');h('div','quote doc',d.diff,z)}
+ const t=h('div','paper',null,root);h('div','quote doc',d.raw||d.text,t)
+ if(d.comment)q(d.comment,details('展开当时的整理、推断与边界'))
+ if(d.uses){let u=details('哪些作品把这份资料用作依据？　'+d.uses.length);d.uses.forEach(([id,s,n])=>{const z=h('div','panel',null,u);tag(s,z);sub(id,z);h('p','',n,z)})}
+ marking(d)
+ const a=details('版本记录与校验信息');sub('以下只列该路径的非合并提交，新到旧排列。未跟踪改名前的版本。',a);h('div','path','文件对象 '+d.blob,a);h('div','path','本页正文校验值 '+d.id,a);h('div','path',d.history.join('　·　'),a)
+ if(d.links.length){const c=details('资料内可打开的引用　'+d.links.length);d.links.forEach(x=>row(by[x],c))}btn('← 返回',back,root,'mini')}
+function readWorks(){heading('先读一篇','这里选了六篇。保留片段卡的写法，长稿只取剧本正文。作者怎么说，放在每篇后面。')
+ const g=h('div','grid',null,root)
+ works.forEach((w,i)=>{const b=btn('',()=>openPage(()=>read(w)),g,'pick');h('div','num','0'+(i+1),b);h('h3','',w.name,b);sub(i===0?'三镜片段卡':i===4?'声音纸稿':'剧本正文',b)})
+ if(!works.length)sub('本次为只读盘点，未套用旧选本。')}
+function read(w){backBtn();const a=h('article','paper',null,root);h('h2','',w.name,a)
+ const body=w.story.replace(/^# .+\n/,'').replace(/^### /gm,'').trim()
+ if(body.startsWith('|')){body.split('\n').slice(2).forEach(l=>{const x=l.split('|').map(t=>t.trim());sub('第 '+x[1]+' 镜　'+x[2]+'　'+x[3],a);q(x[4]+'\n'+x[5],a)})}else h('div','story',body,a)
+ const x=details('读完以后 · 认可范围与原记录');h('p','tight',w.scope,x);sub('正文取自 '+w.path+'　行 '+w.first+'–'+w.last,x);row(by[w.proof],x);row(by[w.path],x);marking(by[w.path])}
+function chosen(){
+ heading('这一次，试着带上什么','这是可撤回的试读建议。两版材料各自保留，尚未用于正式创作。')
+ if(!I.selection.length){sub('此提交只做盘点。候选材料须重新选择。');return}
+ const a=panel();h('p','','先读六篇作品，再看十五段发言。共同原初、世界和角色、编剧入口与猫的动作规范仍保留。其余对谈、复盘和案卷不随这一份试读卷发出。',a);sub('沿用资料中仍有推演与旧稿。本选本不能替代正式创作流程，也未检验创作效果。',a)
+ for(const group of new Set(I.selection.map(x=>x.group))){
+ const pick=I.selection.filter(z=>z.group===group),e=details(group+'　'+pick.length)
+ for(const item of pick){const d=by[item.path],c=h('div','panel',null,e);h('strong','',item.name,c);sub('原文件行 '+item.first+'–'+item.last+'　·　现行卷'+(d.pages.length?'第 '+d.pages.join('、')+' 页':'未整份收入'),c)
+ if(group==='作者发言')q(d.text.split(/\r?\n/).slice(item.first-1,item.last).join('\n'),c)
+ if(group==='作品正文'){const w=works.find(w=>w.path===item.path);h('p','',w.scope,c);btn('读作品',()=>openPage(()=>read(w)),c,'mini');h('span','','　',c)}
+ btn('查来源与标记',()=>openPage(()=>doc(d)),c,'mini')}}
+ const z=details('核对两份 Markdown 文件');h('div','path','现行卷 SHA-256　'+I.official,z);h('div','path','候选卷 SHA-256　'+I.candidate,z)}
+function review(){
+ heading('我的标记','标记留在本页内存中，不上传，也不自动保存。关页前请导出，下次可在同一版书架中导入。')
+ const b=h('div','buttons',null,root)
+ btn('导出标记',()=>{const a=h('a'),items=Object.entries(notes).map(([path,v])=>({path,id:by[path].id,...v}));const blob=new Blob([JSON.stringify({schema:1,kind:'review-only',head:I.head,book:I.official,candidate:I.candidate,items},null,2)],{type:'application/json'});a.href=URL.createObjectURL(blob);a.download='书架标记-'+I.head.slice(0,7)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)},b,'btn primary')
+ const file=h('input','',null,b);file.type='file';file.hidden=true;file.accept='.json';btn('导入标记',()=>file.click(),b)
+ h('div','',null,root).id='msg'
+ file.onchange=async()=>{try{let f=file.files[0];if(!f)return;if(f.size>12000000)throw Error('文件过大');let r=JSON.parse(await f.text())
+ if(r.schema!==1||r.kind!=='review-only'||r.head!==I.head||r.book!==I.official||r.candidate!==I.candidate||!Array.isArray(r.items))throw Error('版本不同，未导入。')
+ const merged=Object.assign(Object.create(null),notes)
+ for(const m of r.items){if(!Object.hasOwn(by,m.path)||by[m.path].id!==m.id||!labels.includes(m.state)||typeof m.note!=='string'||m.note.length>6000)throw Error('标记内容不匹配。')
+ if(merged[m.path]&&(merged[m.path].note!==m.note||merged[m.path].state!==m.state))throw Error('同一资料存在不同标记，未覆盖。')
+ merged[m.path]={state:m.state,note:m.note}}
+ notes=merged;go(4,false);$('msg').textContent='已核对并导入。'}catch(e){$('msg').textContent=e.message}finally{file.value=''}}
+ const items=Object.entries(notes);if(!items.length)h('p','empty','还没有标记。可以从一段原话或一篇作品开始。',root)
+ for(const [k,v] of items){row(by[k]);if(v.note)h('p','panel',v.note,root)}
+}
+const views=[start,readWorks,library,chosen,review]
+$('version').textContent='离线审阅　·　'+I.head.slice(0,7)+'　·　不改动原稿'
+go(0,false)
+</script></body></html>
