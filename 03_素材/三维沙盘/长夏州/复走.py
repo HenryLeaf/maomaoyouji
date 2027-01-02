@@ -92,6 +92,29 @@ if __name__ == '__main__':
         assert inspect('手动入夜')['sky'] == 3
         page.keyboard.press('Home')
         assert inspect('复位')['sky'] == 3
+        # 14-01。按原小屏行程复现，净览以外也保留菜单，核真实相机位置。
+        page.set_viewport_size({'width': 560, 'height': 340})
+        page.tap('#light')
+        visit(42)
+        page.wait_for_timeout(900)
+        def drag_window(dx, dy):
+            page.mouse.move(275, 155)
+            page.mouse.down()
+            page.mouse.move(275 + dx, 155 + dy, steps=3)
+            page.mouse.up()
+            page.wait_for_timeout(1400)
+            pose = inspect('临汊窗内')
+            x, y, z = pose['eye']
+            assert pose['site'] == 42 and pose['sky'] == 0
+            assert -38.85 < x < -36.98 and 1.09 < y < 1.45 and .16 < z < 2.24, pose
+            return z
+        left = drag_window(-160, 54)
+        page.screenshot(path=output/'临汊窗.jpg')
+        right = drag_window(260, -75)
+        assert left > 1.4 and right < 1.3, (left, right)
+        visit(26)
+        wide = inspect('回到六汊')
+        assert wide['eye'][1] > 5
         assert not errors, errors
         browser.close()
     (output/'机位.json').write_text(json.dumps(steps, ensure_ascii=False, indent=2))

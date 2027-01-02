@@ -89,6 +89,7 @@ document.body.insertAdjacentHTML('beforeend',`
  </nav>`)
 const ride=passage(camera,orbit,draw)
 $('boat').onclick=()=>{
+ leaveSill()
  if(walking)$('mode').click()
  $('list').hidden=true
  ride.enter(site)
@@ -207,7 +208,18 @@ function light(i){
  w.windows.emissive.set([0x452508,0x000000,0x9c4812,0xff9235][sky])
  draw()
 }
+// 临汊窗内，旋转半径比窗台到屋梁的净空更大。只给这个窗台的观察弧留出墙、梁的余量。
+// 平移离开原目标、切景、落地或上船时释放，不能限制转头和城外飞行。
+let atSill=false
+function leaveSill(){
+ if(!atSill)return
+ atSill=false
+ orbit.minPolarAngle=0
+ orbit.minAzimuthAngle=-Infinity;orbit.maxAzimuthAngle=Infinity
+ orbit.maxDistance=1200
+}
 function go(i){
+ leaveSill()
  drag=null;orbit.maxPolarAngle=Math.PI*.55
  ride.leave(false)
  site=i;walking=false;indicate(false);flight.walk(false);orbit.enabled=true
@@ -222,6 +234,11 @@ function go(i){
  camera.position.fromArray(eye);orbit.target.fromArray(target)
  if(camera.aspect<1&&overview)camera.position.set(960,3530,1280)
  orbit.maxDistance=overview?6200:1200
+ if(i===42){
+  atSill=true
+  orbit.minAzimuthAngle=-2.46;orbit.maxAzimuthAngle=-.69
+  orbit.minPolarAngle=1.29;orbit.maxDistance=1.2
+ }
  camera.fov=overview&&camera.aspect<1?Math.min(137,2*Math.atan(.45/camera.aspect)*180/Math.PI):camera.aspect<1?73:54
  camera.updateProjectionMatrix();syncView(orbit);draw()
 }
@@ -264,6 +281,7 @@ window.addEventListener('keydown',e=>{
 })
 // Keep the view where the traveller stood. A boat view lands on the nearest dry footing.
 function walk(on){
+ leaveSill()
  drag=null
  if(ride.on)ride.leave()
  if(on){
@@ -332,13 +350,16 @@ const guide=wander(camera.position,orbit,surface,stepSound)
 // 兼容模式一帧可能超过 100 ms。手走与跟走一样分步验脚下，保留碰撞。
 bindFlight({...flight,move:(keys,dt)=>{
  if(ride.on)return false
- if(!walking)return flight.move(keys,dt)
+ if(!walking){leaveSill();return flight.move(keys,dt)}
  const elapsed=Math.min(.37,dt),n=Math.ceil(elapsed/.1)||1
  let moved=false
  for(let i=0;i<n;i++)moved=flight.move(keys,elapsed/n)||moved
  return moved
 }},stepSound,()=>{foot=null;length=0;draw()})
-orbit.addEventListener('change',draw)
+orbit.addEventListener('change',()=>{
+ if(atSill&&orbit.target.distanceToSquared(new T.Vector3(...stops[42][3]))>.0025)leaveSill()
+ draw()
+})
 window.addEventListener('resize',resize)
 travel({town,preserveSteps:true,windProfile:(hz,v,ctx)=>{
  const air=sound.windProfile(hz,v,ctx),local=close.attach(ctx)
