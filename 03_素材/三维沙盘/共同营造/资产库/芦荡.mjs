@@ -10,7 +10,7 @@ export function reeds(T,scene,p,clock,soft){
   if(r<-.36||r>3.55||abs(z)<1.6||p.inside(x,z,.8)||sin(x*1.1+z*.53)+cos(z*.7-x)<-.95)continue
   for(let j=0;j<(soft?4:25);j++){
    const a=6.28*random(),X=x+sin(a)*random()*.68,Z=z+cos(a)*random()*.68,y=p.height(X,Z)
-   if(y<-.24||abs(Z)<1.18||p.inside(X,Z,.76))continue
+   if(y<-.24||abs(Z)<1.18||p.inside(X,Z,.76)||p.road(X,Z,.32))continue
    patches[Number(r<2.5&&Math.floor(Z+40)%4!==3)].push([X,y-.035,Z,.71+.53*random()+.25*sin(x*.65+z*.52)])
   }
  }

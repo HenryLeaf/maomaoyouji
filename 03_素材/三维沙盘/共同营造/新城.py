@@ -34,7 +34,7 @@ if args.land:
     (city/'README.md').write_text('# '+name+' · '+args.land+'试建\n\n按[共同营造](../共同营造/README.md)核对原件。地方.json 只给试建初值，非世界设定。\n')
 
     if args.land=='江洲':
-        config.update(load=0,plots=[[-15,0],[-16,6],[14,0],[15,6]])
+        config.update(load=0)
         (city/'地方.json').write_text(json.dumps(config,ensure_ascii=False,indent=2)+'\n')
         (city/'city.js').write_text((tool.parent/'江洲.js.in').read_text().replace('TOWNNAME',name))
         (city/'check.mjs').write_text("import {island} from '../共同营造/资产库/洲岸.mjs'\nimport {readFileSync} from 'node:fs'\nisland(JSON.parse(readFileSync('地方.json')))\n")

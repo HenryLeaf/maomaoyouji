@@ -1,3 +1,4 @@
+import {place} from './资产库/依院成村.mjs'
 import {facade} from './资产库/门窗.mjs'
 // Local axes u along the ridge, v towards the river. One batch per material and primitive.
 import {body} from './世界.js'
@@ -17,21 +18,39 @@ export function street(T,scene,p){
  const wood=s.wood,dark=0x352d2a
  for(const h of p.houses){
   const {w,d,k,storey,pitch}=h,H=storey+(h.upper?1.06:0)
-  const put=(u,y,v,a,l,b,c,tilt=0,type='box')=>add(type,c,h.x-k*v,h.floor+y,h.z+k*u,a,l,b,-k*PI/2,tilt)
+  const yaw=h.yaw??-k*PI/2,wall=h.wall??s.wall,roof=h.roof??s.roof,eave=h.eave??s.eave
+  const at=(u,v)=>h.yaw==null?[h.x-k*v,h.z+k*u]:place(h,u,v)
+  const put=(u,y,v,a,l,b,c,tilt=0,type='box')=>{
+   const [x,z]=at(u,v)
+   add(type,c,x,h.floor+y,z,a,l,b,yaw,tilt)
+  }
   for(const part of h.parts)put(...part)
-  put(0,H/2,0,w,H,d,s.wall)
+  put(0,H/2,0,w,H,d,wall)
   const f=d/2,door=body.door
   facade(put,h,H,f,door,wood,dark)
   // A dry raised seat beside the entry, resting on two stones.
+  if(h.use==='晒席'){
+   // 檐下的双杆晒架，腿脚各自采高。中间留过篓的路。
+   for(const sign of [-1,1]){
+    const c=sign*w*.32
+    for(const side of [-1,1]){
+     const u=c+side*.54,y=height(...at(u,f+.65))-h.floor-.1
+     put(u,(y+.88)/2,f+.65,.052,.88-y,.052,wood)
+    }
+    put(c,.86,f+.65,1.28,.055,.06,wood)
+    for(let j=0;j<17;j++)put(c,.822-j*.037,f+.68,1,.035,.021,j%3?0xd9b470:0xc39352)
+   }
+  }else{
   const seat=h.side*w*.307
   for(const side of [-1,1]){
    const u=seat+side*.25
-   const foot=height(h.front-k*.4,h.z+k*u)-h.floor-.12
+   const foot=height(...at(u,f+.4))-h.floor-.12
    put(u,foot/2,.4+f,.13,-foot,.18,0x796556)
   }
   put(seat,-.035,f+.285,.72,.07,.59,wood)
-  put(seat,1.025,f+.32,.92,.053,.74,s.roof,.18)
+  put(seat,1.025,f+.32,.92,.053,.74,roof,.18)
   for(const i of [-1,1])put(seat+i*.34,.97,f+.2,.046,.074,.4,wood)
+  }
   if(h.upper){
    put(0,storey,f+.09,w+.21,.11,.32,wood)
    for(const i of [-1,0,1]){
@@ -41,18 +60,25 @@ export function street(T,scene,p){
    }
   }
   put(0,door.h2+.035,f+.04,door.w2+.16,.07,.08,wood)
-  const run=f+s.eave,rise=f*pitch
+  const run=f+eave,rise=f*pitch
   // Close both gables with a triangular prism.
-  put(0,H,0,w,rise,d,s.wall,0,'gable')
+  put(0,H,0,w,rise,d,wall,0,'gable')
   for(const a of [-1,1]){
    const angle=a*atan(pitch)
-   put(0,H+rise-run*pitch/2+.048,a*run/2,w+.38,.094,hypot(run,run*pitch),s.roof,angle,'roof')
-   put(0,H-s.eave*pitch,a*run,w+.42,.1,.09,wood)
+   put(0,H+rise-run*pitch/2+.048,a*run/2,w+.38,.094,hypot(run,run*pitch),roof,angle,'roof')
+   put(0,H-eave*pitch,a*run,w+.42,.1,.09,wood)
   }
   put(0,H+rise+.104,0,w+.51,.103,.129,dark)
+  if(h.use==='舟户'){
+   for(const sign of [-1,1]){
+    const u=sign*(w*.5-.14),y=height(...at(u,f+.57))-h.floor-.11
+    put(u,(y+H-.18)/2,f+.57,.083,H-.18-y,.083,wood)
+   }
+   put(0,H-.13,f+.38,w+.13,.075,.86,wood,.19)
+  }
   if(p.kind==='坡岸')put(w*.28,H+rise,.46,.26,1.05,.31,0x77635c)
   if(p.kind==='水湾'){
-   put(0,1.09,f+.48,w+.22,.069,1.15,s.roof,.116)
+   put(0,1.09,f+.48,w+.22,.069,1.15,roof,.116)
    for(const a of [-1,1]){
     const u=a*w*.438,foot=height(h.front-k*.86,h.z+k*u)-h.floor-.12
     put(u,(1.06+foot)/2,f+.86,.075,1.06-foot,.075,wood)

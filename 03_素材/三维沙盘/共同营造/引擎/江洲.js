@@ -1,3 +1,4 @@
+import {place} from '../资产库/依院成村.mjs'
 import {shoreSound} from '../资产库/岸声.mjs'
 import {island} from '../资产库/洲岸.mjs'
 import {reeds} from '../资产库/芦荡.mjs'
@@ -28,7 +29,9 @@ export function mount(T,Controls,merge,town,config){
  const g=new T.PlaneGeometry(p.size,p.size,p.n,p.n).rotateX(-Math.PI/2),colors=[]
  p.grid.forEach((y,i)=>{
   g.attributes.position.setY(i,y)
-  new T.Color(y<.24?0xb29b74:y<.5?0xc1ab78:y<.7?0xa5a36a:0x758066).toArray(colors,i*3)
+  const x=g.attributes.position.getX(i),z=g.attributes.position.getZ(i)
+  const path=Math.abs(x)<36&&Math.abs(z)<40&&p.road(x,z)
+  new T.Color(path?0xcab38a:y<.24?0xb29b74:y<.5?0xc1ab78:y<.7?0xa5a36a:0x758066).toArray(colors,i*3)
  })
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals()
  const land=new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true}))
@@ -68,16 +71,27 @@ export function mount(T,Controls,merge,town,config){
   for(const sign of [-1,1])timber(x,offset+deck('skiff')+.017,z+sign*.4,.51,.034,.15,0x5e3623)
  }
  const lamps=[]
- for(const k of [-1,1]){
-  const h=p.houses.find(h=>h.k===k)
-  if(!h)continue
+ for(const h of p.houses.filter(h=>h.use==='铺面')){
+  const [x,z]=place(h,0,h.d/2)
   const entry=new T.Group()
-  entry.position.set(h.front,h.floor,h.z);entry.rotation.y=-k*Math.PI/2;scene.add(entry)
+  entry.position.set(x,h.floor,z);entry.rotation.y=h.yaw;scene.add(entry)
   lamps.push(shop(T,entry).furnish(h))
  }
- cat('patches',6.54,.64,.09,{yaw:Math.PI,look:1.17})
+ cat('patches',6.54,.64,.09,{yaw:Math.PI,look:1.17,tilt:-.045})
  cat('ginger',-6.21,.64,-.19,{pose:'stand',coatlet:0x596874,hat:true,look:1.13})
- for(const [i,h] of p.houses.entries())if(i%4===2)cat(i%3?'grey':'honey',h.front-h.k*.29,h.floor,h.z+h.k*h.side*h.w*.307,{pose:'loaf',yaw:h.k>0?Math.PI:0})
+ for(const [i,h] of p.houses.entries())if(h.seat&&h.use!=='铺面'&&i%3===2){
+  const [x,z]=place(h,h.side*h.w*.307,h.d/2+.29)
+  cat(i%2?'grey':'honey',x,h.floor,z,{pose:'loaf',yaw:h.yaw-Math.PI/2,look:1.24})
+ }
+ const visitor=animals[0]
+ function glance(t){
+  const dx=camera.position.x-visitor.root.position.x,dz=camera.position.z-visitor.root.position.z
+  const near=Math.max(0,1-Math.hypot(dx,dz)/2.4)
+  const turn=Math.max(-.45,Math.min(.45,Math.atan2(-dx,-dz)-visitor.look))
+  visitor.head.rotation.y=visitor.look+near*turn+.04*Math.sin(.81*t)
+  visitor.head.rotation.z=.065*near*Math.sin(t*.72)
+  visitor.lids(1-Math.max(0,1-Math.abs(t%5.7-3)*4.5))
+ }
  let sky=0,site=0,rain=false,cut=false,paused=false,pending=false,last=0,mixWind
  function draw(){
   if(pending)return
@@ -142,7 +156,7 @@ export function mount(T,Controls,merge,town,config){
  travel({windProfile,town,map:'map',book:'book',header:'#clock',soft,read:()=>({camera,orbit,site,sky}),refresh:draw,sun:light,groundWalk:walk,restore:go,pause:b=>{paused=b}})
  resize();light(0);go(0)
  function tick(t){
-  if(!paused&&t-last>50){clock.value+=Math.min(.12,(t-last)/1000);last=t;draw()}
+  if(!paused&&t-last>50){clock.value+=Math.min(.12,(t-last)/1000);last=t;glance(clock.value);draw()}
   requestAnimationFrame(tick)
  }
  if(!soft&&!matchMedia('(prefers-reduced-motion: reduce)').matches)requestAnimationFrame(tick)

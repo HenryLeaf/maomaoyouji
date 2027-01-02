@@ -9,7 +9,12 @@ export function rain(T,scene,{clock,wet,mode},{bounds,cover,drops,floor,layer=2,
   const x=west+(east-west)*random(),n=south+(north-south)*random()
   const h=floor(n,x)
   let stop=h
-  for(const box of cover)if(inside(x,n,box))stop=Math.max(stop,box[4])
+  for(const box of cover){
+   const home=box[5]
+   if(!home){if(inside(x,n,box))stop=Math.max(stop,box[4]);continue}
+   const a=x-home.x,b=-n-home.z,c=Math.cos(home.yaw),s=Math.sin(home.yaw)
+   if(inside(a*c-b*s,a*s+b*c,box))stop=Math.max(stop,box[4])
+  }
   const length=7+random()*3
   line.push([x,stop,-n,random(),length,random(),0])
   if(i%7===0)glints.push([x,stop,-n,random(),length*.46,random(),0])

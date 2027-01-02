@@ -1,3 +1,4 @@
+import {place,overlaps} from './资产库/依院成村.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -43,11 +44,30 @@ test('隔江无桥，两岸能从地面上码头，船底不碰岸，台基接�
  assert(p.boats.every(b=>b.clearance>0))
  for(const h of p.houses){
   for(const a of [-.48,0,.48])for(const b of [-.48,0,.48]){
-   const u=a*h.w,v=b*h.d,y=p.height(h.x-h.k*v,h.z+h.k*u)-h.floor
+   const u=a*h.w,v=b*h.d,y=p.height(...place(h,u,v))-h.floor
    assert(y<0)
    assert(h.parts.some(([x,m,z,w,t,d])=>Math.abs(x-u)<=w/2&&Math.abs(z-v)<=d/2&&m-t/2<=y&&m+t/2>=y))
   }
  }
  assert.throws(()=>island({...cfg,plots:[[1,1]]}))
  assert.throws(()=>island({...cfg,plots:[[-14,0],[-14,0]]}))
+})
+test('院路连到各自码头，檐角无交叠，聚居与独居共存',()=>{
+ const p=island(cfg)
+ assert.equal(p.houses.length,31)
+ assert.deepEqual(p.houses,island(cfg).houses)
+ for(const k of [-1,1]){
+  const bank=p.houses.filter(h=>h.k===k)
+  assert(new Set(bank.map(h=>Math.round(Math.sin(h.yaw)*4))).size>=4)
+  assert(new Set(bank.map(h=>h.use)).size>=3)
+  assert(bank.some(h=>cfg.yards[h.yard].uses.length===1))
+  assert(bank.some(h=>cfg.yards[h.yard].uses.length>=3))
+ }
+ for(const [i,h] of p.houses.entries()){
+  assert(!p.houses.slice(i+1).some(b=>overlaps(h,b)))
+  const a=place(h,0,h.d/2+.14)
+  assert(passable(p.surface,...a,...cfg.yards[h.yard].at))
+  assert(!Number.isFinite(p.surface(h.x,h.z)))
+ }
+ assert.throws(()=>island({...cfg,yards:[{at:[14,3],via:1,uses:[]},{at:[15,4],via:0,uses:[]}]}),/无出口/)
 })

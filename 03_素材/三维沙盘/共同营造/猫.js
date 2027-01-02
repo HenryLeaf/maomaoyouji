@@ -1,7 +1,8 @@
+import {rigidHead,eyes} from './资产库/猫颜.mjs'
 import {body} from './世界.js'
 // 一个身体工坊。由所在城市传入自己的 Three，实现离线构建与 Node 实测共用。
 export function residents(T,mergeGeometries){
-const H=body.shoulder
+const H=body.shoulder,headWidth=body.head
 // Soft contact under the paws and the woven bases, also in diffuse night light.
 const size=64, pixels=new Uint8Array(size*size*4)
 for(let i=0;i<size*size;i++){
@@ -60,7 +61,18 @@ function catModel(parent,animals,{coat,pose='loaf',size=1,yaw=0,look=0,tilt=0,x,
   const face=area==='face',tail=area==='tail'
   const u=face?x/.108:x/.24, v=face?y/.096:(y-(up?.207:sitting?.14:.1))/.115
   let c=fur.clone()
-  if(pattern==='stripe'){
+  if(area==='body'&&pattern==='calico'){
+   const back=step(.042-x+.032*cos(z*33)+.014*sin(y*41),-.025,.011)
+   const saddle=step(v+.24*cos(9*u+seed),-.37,-.14)
+   return milk.clone().lerp(dark.clone().lerp(russet,step(x-z*.53,-.12,-.096)),back*saddle)
+  }
+  if(face&&pattern==='calico'){
+   // 一侧眼角留白，鼻梁的白焰向额头收窄，耳根沿同色块过渡。
+   const border=.15-.40*v+.052*sin(6*v+seed)
+   const side=step(u,-.38,.03)
+   const cap=step(abs(u)+.04*sin(28*z+5*v),border-.05,border+.06)
+   return milk.clone().lerp(dark.clone().lerp(russet,side),cap*step(v,-.38+.16*u,-.24+.16*u))
+  }else if(pattern==='stripe'){
    let wave=u*19+sin(v*4+seed)*.95+z*11+seed
    let strength=step(v,-.65,.44)
    if(face){
@@ -238,60 +250,36 @@ function catModel(parent,animals,{coat,pose='loaf',size=1,yaw=0,look=0,tilt=0,x,
  }
  if(up)tail.position.set(-.158,.238,0)
  else tail.position.set(-.165,.072,-.049)
- add(mask,0,0,0,.108,.095,.094,'face')
+ const skull=mask.clone(),vertices=skull.attributes.position
+ for(let i=0;i<vertices.count;i++){
+  const v=vertices.getY(i)
+  vertices.setX(i,vertices.getX(i)*(1-.115*v-.04*v*v))
+ }
+ skull.computeVertexNormals()
+ add(skull,0,0,0,.108,.089,.093,'face')
  const muzzle=white==='none'?shade:milk
- ball(0,-.041,.052,.072,.043,.045,muzzle)
+ ball(0,-.047,.057,.051,.031,.035,muzzle)
  for(const a of [-1,1]){
   const ear=pattern==='calico'||pattern==='pinto'?a===1&&pattern==='calico'?russet:dark:fur
-  add(new T.ConeGeometry(1,1,5),.068*a,.077,-.006,.048,.107,.043,ear,0,0,-a*.31)
-  add(new T.ConeGeometry(1,1,5),.068*a,.078,.009,.033,.082,.034,0xd78f78,0,0,-a*.31)
-  if(articulated){
-   // 眼睑另做，随同一颗头转动。
-  }else if(asleep){
-   cord([[a*.023,.005,.094],[a*.041,.001,.089],[a*.061,.006,.078]],.0026,ink,6)
-  }else{
-   ball(.044*a,.007,.083,.019,.018,.012,0x49382a)
-   ball(.044*a,.006,.087,.017,.017,.011,iris)
-   ball(.043*a,.008,.09,.011,.016,.009,0x142028)
-  }
-  ball(a*.02,-.027,.09,.031,.022,.021,muzzle)
-  for(let i=0;i<3;i++)cord([[a*.032,-.028,.104],[a*.071,-.017-i*.011,.11],[a*(.127-i*.005),-.017-i*.022,.107]],.00077,cream,6)
+  const angle=-a*.46
+  add(new T.ConeGeometry(1,1,10),.069*a,.078,-.009,.054,.101,.041,ear,0,0,angle)
+  add(new T.ConeGeometry(1,1,10),.071*a,.08,.004,.037,.078,.034,0xdd9987,0,0,angle)
+  ball(a*.017,-.031,.085,.027,.020,.017,muzzle)
+  cord([[0,-.029,.104],[0,-.039,.101],[a*.010,-.045,.098],[a*.021,-.042,.097]],.0013,0x603a34,9)
+  for(let i=0;i<3;i++)cord([[a*.030,-.029,.099],[a*.077,-.019-i*.012,.113],[a*(.142-i*.007),-.013-i*.023,.10]],.00068,cream,9)
  }
- ball(0,-.016,.11,.011,.007,.006,0xbf695f)
+ ball(0,-.024,.102,.010,.006,.005,0xbb746c)
+ ball(0,-.027,.103,.006,.005,.004,0xb86e64)
  if(hat){
   add(new T.ConeGeometry(1,1,36),0,.124,0,.183,.085,.183,0xaa8151)
   add(new T.TorusGeometry(.18,.005,5,36),0,.082,0,1,1,1,0x745232,Math.PI/2)
   for(let i=0;i<21;i++)cord([[0,.166,0],[.09*sin(i*.3),.126,.09*cos(i*.3)],[.18*sin(i*.3),.083,.18*cos(i*.3)]],.0019,0x735737,3)
  }
  const head=finish()
- let lids
- if(articulated){
-  const eyes=new T.Group();head.add(eyes)
-  const line=new T.Group();head.add(line)
-  for(const a of [-1,1]){
-   ball(.044*a,.007,.083,.019,.018,.012,0x49382a)
-   ball(.044*a,.006,.087,.017,.017,.011,iris)
-   ball(.043*a,.008,.09,.011,.016,.009,0x142028)
-   const open=finish();eyes.add(open)
-   const glint=new T.Mesh(sphere,bead)
-   glint.scale.setScalar(.004);glint.position.set(.043*a-.005,.015,.099);eyes.add(glint)
-   cord([[a*.023,.005,.094],[a*.041,.001,.089],[a*.061,.006,.078]],.0026,ink,6)
-   line.add(finish())
-  }
-  lids=value=>{
-   eyes.scale.y=Math.max(.01,value)
-   eyes.visible=value>.13
-   line.visible=!eyes.visible
-  }
-  lids(asleep?0:1)
- }else if(!asleep)for(const a of [-1,1]){
-  const glint=new T.Mesh(sphere,bead)
-  glint.scale.setScalar(.004)
-  glint.position.set(.043*a-.005,.015,.099)
-  head.add(glint)
- }
- head.position.set(up?.182:.111,up?.341:sitting?.301:asleep?.117:dip?.178:.207,dip?.067:up||sitting?0:.028)
- head.scale.set(.74,.91,.9)
+ const lids=eyes(T,head,{sphere,bead,iris,ball,finish,cord,ink})
+ lids(asleep?0:1)
+ head.position.set(up?.182:.111,up?.375:sitting?.318:asleep?.117:dip?.178:.207,dip?.067:up||sitting?0:.028)
+ rigidHead(T,head,root,headWidth*size)
  head.rotation.set(tilt,look,0,'YXZ')
  animals.push({root,body,head,tail,wrists,lids,up,asleep,look,tilt,coat,overhang})
  return root
@@ -300,7 +288,8 @@ function catModel(parent,animals,{coat,pose='loaf',size=1,yaw=0,look=0,tilt=0,x,
 function touchCat(animals,ray){
  const hit=ray.intersectObjects(animals.filter(a=>a.root.visible).map(a=>a.root)).find(h=>h.object.material!==bead&&!h.object.material.transparent)
  if(!hit || hit.distance>8)return
- const a=animals.find(a=>a.root===hit.object.parent || a.head===hit.object.parent)
+ let part=hit.object,a
+ while(part&&!a){a=animals.find(cat=>cat.root===part);part=part.parent}
  if(a)return watch(a,ray.ray.origin)
 }
 

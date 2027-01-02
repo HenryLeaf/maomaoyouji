@@ -22,7 +22,7 @@ export function autumn(T,scene,p,clock,soft){
  if(!soft){
   scene.add(dome,river,storm)
   rain(T,storm,{clock,wet,mode},{bounds:[-26,42,-44,44],density:2,layer:0,
-   cover:p.houses.map(h=>[h.x-h.d/2-.6,h.x+h.d/2+.6,-h.z-h.w/2-.2,-h.z+h.w/2+.2,h.floor+h.storey+h.pitch*h.d/2]),
+   cover:p.houses.map(h=>[-h.w/2-.2,h.w/2+.2,-h.d/2-h.eave,h.d/2+h.eave,h.floor+h.storey+h.pitch*h.d/2,h]),
    drops:[],floor:(n,x)=>Math.max(0,p.height(x,-n))})
  }
  const sun=new T.DirectionalLight(),air=new T.HemisphereLight(0xfff4da,0xa49880)
@@ -38,7 +38,7 @@ export function autumn(T,scene,p,clock,soft){
   wet.value=Number(rainy);storm.visible=rainy;dome.visible=!rainy
   scene.userData.overcast=rainy
   scene.background=new T.Color(night?0x384f76:rainy?0xaebfc3:[0xffebce,0xd3e5e9,0xfdb784][i])
-  scene.fog=new T.FogExp2(scene.background,rainy?.018:i===0?.016:.012)
+  scene.fog=new T.FogExp2(scene.background,rainy?.014:i===0?.010:.008)
   sun.intensity=rainy?.27:night?.62:i===1?2.45:2.04
   sun.color.set([0xffd198,0xfff6e7,0xffac61,0xb7d1ff][i])
   air.intensity=night?.47:1.51
