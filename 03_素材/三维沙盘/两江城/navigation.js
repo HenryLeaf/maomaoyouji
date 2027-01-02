@@ -1,3 +1,4 @@
+import {syncView} from '../共同营造/视向.mjs'
 import {hitRoom} from './lodging.js'
 import {population} from './life.js'
 import {inWater} from './streets.js'
@@ -122,6 +123,6 @@ export function createMover(camera,controls,world){
     lastDistance=Math.min(zoom,Math.max(5,4*clearance))
     offset.setLength(lastDistance)
     controls.target.copy(eye).add(offset)
-    controls.update()
+    syncView(controls)
   }
 }

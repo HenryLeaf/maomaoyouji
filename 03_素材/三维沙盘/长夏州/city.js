@@ -1,3 +1,4 @@
+import {orbitView,syncView,turnEye} from '../共同营造/视向.mjs'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -8,7 +9,6 @@ import {rendererFor} from '../共同营造/兼容.js'
 import {createFlight,bindFlight} from './flight.js'
 import {workshop} from './craft.js'
 import {passable} from './map.js'
-import {dragSign,lookDelta} from '../共同营造/视向.mjs'
 import {plan,buildStreets} from './banks.js'
 import {terrain} from './terrain.js'
 import {passage} from './passage.js'
@@ -31,8 +31,8 @@ metrics[town]=1
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.026,9500)
 const renderer=rendererFor(T,{antialias:true}),canvas=renderer.domElement,soft=renderer.soft
 document.body.append(canvas)
-const orbit=new OrbitControls(camera,canvas)
-orbit.rotateSpeed=dragSign;orbit.maxPolarAngle=Math.PI*.55;orbit.maxDistance=240;orbit.minDistance=.16
+const orbit=orbitView(new OrbitControls(camera,canvas))
+orbit.maxPolarAngle=Math.PI*.55;orbit.maxDistance=240;orbit.minDistance=.16
 const close=closeSounds(),sound=summerSound(),skyLight=weather(scene,camera,renderer)
 const survey=plan(),surface=footing(survey),banks=terrain(scene)
 const clusters=new Map()
@@ -102,7 +102,7 @@ $('mode').onclick=()=>window.dispatchEvent(new KeyboardEvent('keydown',{code:'Ke
 $('turn').onclick=()=>{
  const a=orbit.target,b=camera.position
  a.x=2*b.x-a.x;a.z=2*b.z-a.z
- orbit.update()
+ syncView(orbit)
 }
 const held=$('forward')
 held.onpointerdown=e=>{
@@ -192,6 +192,7 @@ function light(i){
  draw()
 }
 function go(i){
+ drag=null;orbit.maxPolarAngle=Math.PI*.55
  ride.leave(false)
  site=i;walking=false;indicate(false);flight.walk(false);orbit.enabled=true
  const overview=i===-1
@@ -206,7 +207,7 @@ function go(i){
  if(camera.aspect<1&&overview)camera.position.set(960,3530,1280)
  orbit.maxDistance=overview?6200:1200
  camera.fov=overview&&camera.aspect<1?Math.min(137,2*Math.atan(.45/camera.aspect)*180/Math.PI):camera.aspect<1?73:54
- camera.updateProjectionMatrix();orbit.update();draw()
+ camera.updateProjectionMatrix();syncView(orbit);draw()
 }
 function visit(i){
  const carry=walking
@@ -244,6 +245,7 @@ window.addEventListener('keydown',e=>{
 })
 // Keep the view where the traveller stood. A boat view lands on the nearest dry footing.
 function walk(on){
+ drag=null
  if(ride.on)ride.leave()
  if(on){
   const p=camera.position,old=p.clone()
@@ -264,25 +266,23 @@ function walk(on){
    // 视点抬高后仍望向原先的爪尖。遇到落点在水中或猫身上，要从新落点重新瞄准。
    offset.copy(orbit.target).sub(p)
   }else offset.y=Math.max(-.36*offset.length(),offset.y)
-  orbit.target.copy(p).add(offset.setLength(1.2));orbit.update()
+  orbit.maxPolarAngle=Math.PI-.02
+  orbit.target.copy(p).add(offset.setLength(1.2));syncView(orbit)
  }
  orbit.enabled=!on
  flight.walk(on);walking=on;indicate(on);draw()
 }
 let drag=null
 canvas.addEventListener('pointerdown',e=>{
- if(walking){drag=e;canvas.setPointerCapture(e.pointerId)}
+ if(walking&&e.isPrimary&&!e.button){drag=e;canvas.setPointerCapture(e.pointerId)}
 })
 canvas.addEventListener('pointermove',e=>{
  if(!walking||!drag||e.pointerId!==drag.pointerId)return
- const off=new T.Spherical().setFromVector3(orbit.target.clone().sub(camera.position))
- const delta=lookDelta(e.clientX-drag.clientX,e.clientY-drag.clientY,.005)
- off.theta-=delta.right
- off.phi=T.MathUtils.clamp(off.phi-delta.up,.24,2.88)
- orbit.target.setFromSpherical(off).add(camera.position)
- drag=e;orbit.update()
+ turnEye(orbit,e.clientX-drag.clientX,e.clientY-drag.clientY)
+ drag=e
 })
-canvas.addEventListener('lostpointercapture',()=>drag=null)
+for(const type of ['lostpointercapture','pointercancel','pointerup'])
+ canvas.addEventListener(type,e=>{if(drag?.pointerId===e.pointerId)drag=null})
 function resize(){
  camera.aspect=innerWidth/innerHeight
  if(site===-1&&!walking&&!ride.on)go(-1)

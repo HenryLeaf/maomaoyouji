@@ -1,3 +1,4 @@
+import {orbitView,syncView,stopOrbit} from '../../../../../共同营造/视向.mjs'
 import {closeSounds} from '../../../../../共同营造/近响.js'
 const near=closeSounds()
 import {body as measures} from '../../../../../共同营造/世界.js'
@@ -25,9 +26,7 @@ const canvas=renderer.domElement
 document.body.append(canvas)
 renderer.shadowMap.type=T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate=false
-import {dragSign} from '../../../../../共同营造/视向.mjs'
-const controls=new OrbitControls(camera,renderer.domElement)
-controls.rotateSpeed=dragSign
+const controls=orbitView(new OrbitControls(camera,renderer.domElement))
 controls.maxPolarAngle=1.52;controls.minZoom=.48;controls.zoomToCursor=true
 const V=T.Vector3,grid=new Float32Array(Uint8Array.from(atob(dem),c=>c.charCodeAt(0)).buffer)
 function raster(x,y){
@@ -942,7 +941,7 @@ function streetInfo({y,direction}){
 }
 function enterStreet(y,dir,moving){
  goto(12,false,true)
- controls.enabled=false
+ stopOrbit(controls);controls.enabled=false
  document.body.classList.add('running')
  nearby=undefined
  pov.fov=70+max(0,1-pov.aspect)*25
@@ -1337,7 +1336,7 @@ function goto(i,back=false,keepTime=false,restore=null){
    camera.updateProjectionMatrix()
   }
  }
- controls.update()
+ syncView(controls)
  lighting()
 }
 function sizeCanvas(){

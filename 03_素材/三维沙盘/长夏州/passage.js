@@ -1,3 +1,4 @@
+import {eyeDelta,stopOrbit,syncView} from '../共同营造/视向.mjs'
 import {lotusCourse,trunk} from './course.js'
 // 实船按里程行驶。滑杆是勘景跳看，左右支只允许在分流前切换。
 export function passage(camera,orbit,draw){
@@ -17,6 +18,7 @@ export function passage(camera,orbit,draw){
   $('hold').textContent=run?'收橹':s>=Number(bar.max)?'再走':'行舟'
  }
  function enter(i){
+  stopOrbit(orbit)
   saved=[camera.position.clone(),orbit.target.clone(),camera.fov]
   on=run=true
   $('aboard').hidden=false
@@ -33,7 +35,7 @@ export function passage(camera,orbit,draw){
   $('aboard').hidden=true;$('steps').hidden=false
   if(restore){
    camera.position.copy(saved[0]);orbit.target.copy(saved[1])
-   camera.fov=saved[2];camera.updateProjectionMatrix();orbit.update()
+   camera.fov=saved[2];camera.updateProjectionMatrix();syncView(orbit)
   }
   draw()
  }
@@ -42,14 +44,16 @@ export function passage(camera,orbit,draw){
  $('hold').onclick=()=>{if(s>=Number(bar.max))s=0;run=!run;sync();draw()}
  fork.onclick=()=>{route=route===main?side:main;sync();draw()}
  const canvas=orbit.domElement
- canvas.addEventListener('pointerdown',e=>{if(on){drag=e;canvas.setPointerCapture(e.pointerId)}})
+ canvas.addEventListener('pointerdown',e=>{if(on&&e.isPrimary&&!e.button){drag=e;canvas.setPointerCapture(e.pointerId)}})
  canvas.addEventListener('pointermove',e=>{
   if(!on||drag?.pointerId!==e.pointerId)return
-  turn+=(e.clientX-drag.clientX)*.005
-  pitch=Math.max(-1,Math.min(1,pitch+(e.clientY-drag.clientY)*.005))
+  const {right,up}=eyeDelta(e.clientX-drag.clientX,e.clientY-drag.clientY,camera,canvas)
+  turn-=right
+  pitch=Math.max(-1,Math.min(1,pitch+up))
   drag=e;draw()
  })
- canvas.addEventListener('lostpointercapture',()=>drag=null)
+ for(const type of ['lostpointercapture','pointercancel','pointerup'])
+  canvas.addEventListener(type,e=>{if(drag?.pointerId===e.pointerId)drag=null})
  function advance(dt){
   if(!on)return
   if(run)s=Math.min(Number(bar.max),s+dt*1.08)

@@ -1,3 +1,4 @@
+import {orbitView,syncView} from '../共同营造/视向.mjs'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -17,7 +18,7 @@ const scene=new T.Scene(),camera=new T.PerspectiveCamera(51,1,.022,300)
 const renderer=rendererFor(T,{antialias:true})
 const canvas=renderer.domElement
 document.body.append(canvas)
-const orbit=new OrbitControls(camera,canvas)
+const orbit=orbitView(new OrbitControls(camera,canvas))
 orbit.maxPolarAngle=Math.PI*.65
 const sun=new T.DirectionalLight(),air=new T.HemisphereLight(0xd8eaff,0x897869,1.1)
 scene.add(sun,air)
@@ -121,7 +122,7 @@ function go(n){
   [near,[cat.x,y+.16,cat.z]],
   [[road(-1,-10),.88,-10],[road(-1,-5),.94,-5]]
  ][n-1]
- camera.position.fromArray(eye);orbit.target.fromArray(target);orbit.update();draw()
+ camera.position.fromArray(eye);orbit.target.fromArray(target);syncView(orbit);draw()
 }
 el('clock').onclick=()=>light(sky+1)
 el('clear').onclick=()=>document.body.classList.toggle('clean')
@@ -139,7 +140,7 @@ function walk(on){
   if(!Number.isFinite(surface(v.x,v.z))||v.y-surface(v.x,v.z)>2)go(4)
   const y=surface(v.x,v.z)+.32
   orbit.target.y+=y-v.y;v.y=y
-  orbit.update();draw()
+  syncView(orbit);draw()
  }
  pilot.walk(on)
 }

@@ -1,3 +1,4 @@
+import {syncView,stopOrbit,turnEye} from './视向.mjs'
 import {metres,metrics,body} from './世界.js'
 import css from './旅途.css'
 export function travel({town,read,refresh,map,book,header,sound,foot,soft,act,sun,pause,groundWalk,restore,quiet,windProfile,preserveSteps=false}){
@@ -51,12 +52,34 @@ export function travel({town,read,refresh,map,book,header,sound,foot,soft,act,su
  tool('暂停 / 继续 · P',freeze)
  let walking=false
  function walk(){
+  stopOrbit(read().orbit)
   if(foot)return click(foot)
   if(!groundWalk||!read().camera.isPerspectiveCamera)return note('先进入街景')
   if(groundWalk(!walking)===false)return note('附近没有落脚处');walking=!walking;note(walking?'循地形走':'沿视线飞')
  }
 
+ // 通用步行镜头只转视线。已有专用导览或停用的控制器自行处理。
+ let drag
+ if(groundWalk){
+  document.addEventListener('pointerdown',e=>{
+   if(!walking||e.button||!e.isPrimary||e.ctrlKey||e.metaKey)return
+   const {orbit,camera}=read()
+   if(!orbit?.enabled||e.target!==orbit.domElement||!camera.isPerspectiveCamera)return
+   e.stopPropagation()
+   e.target.setPointerCapture(e.pointerId)
+   drag={id:e.pointerId,x:e.clientX,y:e.clientY,orbit}
+  },true)
+  document.addEventListener('pointermove',e=>{
+   if(e.pointerId!==drag?.id)return
+   if(!walking||drag.orbit!==read().orbit||!drag.orbit.enabled){drag=null;return}
+   turnEye(drag.orbit,e.clientX-drag.x,e.clientY-drag.y)
+   drag.x=e.clientX;drag.y=e.clientY
+  },true)
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])
+   document.addEventListener(type,e=>{if(e.pointerId===drag?.id)drag=null},true)
+ }
  function release(){
+  drag=null
   if(walking){walking=false;groundWalk(false)}
  }
  window.addEventListener('click',e=>{if(e.target!==host&&e.target.closest?.('button')&&!e.target.closest('[data-keep-walk]'))release()},true)
@@ -85,7 +108,7 @@ export function travel({town,read,refresh,map,book,header,sound,foot,soft,act,su
   o.target.fromArray(last.target).divideScalar(metrics[town])
   c.zoom=last.zoom
   if(c.isPerspectiveCamera)c.fov=last.fov
-  c.updateProjectionMatrix();o.update();refresh()
+  c.updateProjectionMatrix();syncView(o);refresh()
  })
  tool('保存勘景数据',()=>{
   const a=document.createElement('a')
@@ -123,7 +146,7 @@ export function travel({town,read,refresh,map,book,header,sound,foot,soft,act,su
  tool(sound||windProfile?'听声 · M':'听风 · M',listen)
  if(foot||groundWalk)tool('步行 · G',walk)
  const help=document.createElement('p')
- help.textContent=(soft?'兼容绘制 · ':'')+'WASD 漫游　Shift 加速　H 净览　Home 复位。歇处按同一景别恢复，保留当前天色。'
+ help.textContent=(soft?'兼容绘制 · ':'')+'左键环绕　右键平移　滚轮缩放。步行时左键转头。WASD 漫游　Shift 加速　H 净览　Home 复位。歇处按同一景别恢复，保留当前天色。'
  panel.append(help)
  window.addEventListener('keydown',e=>{
   if(e.altKey||e.metaKey||e.ctrlKey||e.isComposing||e.target.matches?.('input,select,textarea,[contenteditable]'))return

@@ -1,7 +1,7 @@
+import {orbitView,syncView,stopOrbit,eyeDelta} from '../共同营造/视向.mjs'
 import {tiledRoof,roofwright} from './roofscape.js'
 import {mountLane} from './雨巷/mount.js'
 import {risers} from './雨巷/anchor.js'
-import {dragSign,lookDelta} from '../共同营造/视向.mjs'
 import {metrics} from '../共同营造/世界.js'
 import {footings} from '../共同营造/坡基.js'
 import {travel as southTravel} from '../共同营造/旅途.js'
@@ -40,8 +40,7 @@ if(software){
  renderer.shadowMap.autoUpdate=false
 }
 document.body.prepend(renderer.domElement)
-const control=new OrbitControls(cam,renderer.domElement)
-control.rotateSpeed=dragSign
+const control=orbitView(new OrbitControls(cam,renderer.domElement))
 control.maxPolarAngle=Math.PI-.06
 control.minDistance=.49;control.maxDistance=1570
 const sun=new T.DirectionalLight(0xffe2ad,2.65),sky=new T.HemisphereLight(0x9fbffc,0x877e80,1.58)
@@ -2965,7 +2964,7 @@ function beginFree(landNow=false){
 function enterFree(radius){
  current=freeView
  activities(current)
- control.enabled=false
+ stopOrbit(control);control.enabled=false
  $('#info').hidden=$('#panel').hidden=$('#pins').hidden=true
  $('#travel').hidden=pad.hidden=false
  $('#roam').setAttribute('aria-pressed','true')
@@ -3076,7 +3075,7 @@ function walk(){
   stroll.fast=!reducedMotion.matches
  }
  stroll.active=true;stroll.yaw=stroll.pitch=0
- control.enabled=false
+ stopOrbit(control);control.enabled=false
  document.body.classList.add('walking')
  $('#walk').hidden=false;action.hidden=true;$('#info').hidden=true
  cam.fov=cam.aspect<1?88:72;cam.updateProjectionMatrix()
@@ -3378,7 +3377,7 @@ function look(i,keep=false,match=false){
  cam.fov=i===-2?min(115,max(69,2*Math.atan(.88/mobile)*180/PI)):fov+max(0,1.18-mobile)*(p?29:47)
  if(i===54)cam.fov=min(94,2*Math.atan(Math.tan(fov*PI/360)*max(1,1.07/mobile))*180/PI)
  if(i===8||isFlag())cam.fov=min(110,2*Math.atan(Math.tan(fov*PI/360)*max(1,1.47/mobile))*180/PI)
- cam.updateProjectionMatrix();control.update()
+ cam.updateProjectionMatrix();syncView(control)
  const close=(eye.distanceTo(aim)<24&&i!==26)||i===39||i===44||i===45,r=close?(i===39||i===44||i===45?52:i>=46?8:i===30||i>=37?29:10):324
  lightField(i===54?point(-3,-305,tide+2):aim,i===54?6:i===8?3:r)
  if(!keep)rain(i===27)
@@ -3472,7 +3471,8 @@ $('#clear').onclick=clearView
 let startTap
 const screenCanvas=renderer.domElement
 screenCanvas.addEventListener('pointerdown',e=>{
- startTap={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,id:e.pointerId,yaw:stroll.yaw,pitch:stroll.pitch}
+ if(e.button)return
+ startTap={x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,id:e.pointerId}
  if(stroll.active||current===freeView)screenCanvas.setPointerCapture(e.pointerId)
 })
 screenCanvas.addEventListener('pointermove',e=>{
@@ -3487,15 +3487,15 @@ screenCanvas.addEventListener('pointermove',e=>{
  if(current===freeView){
   if(airborne)return
   takeOver()
-  const {right,up}=lookDelta(u,v,4/innerWidth,2/innerHeight)
+  const {right,up}=eyeDelta(u,v,cam,screenCanvas)
   free.turn(free.p.yaw+right,free.p.pitch+up)
   freeEye();draw();return
  }
  if(!stroll.active)return
  if(stroll.running)run(false)
- const {right,up}=lookDelta(dx,dy,4/innerWidth,2/innerHeight)
- stroll.yaw=startTap.yaw-right
- stroll.pitch=max(-1.2,min(1.2,startTap.pitch+up))
+ const {right,up}=eyeDelta(u,v,cam,screenCanvas)
+ stroll.yaw-=right
+ stroll.pitch=max(-1.2,min(1.2,stroll.pitch+up))
  routeEye();draw()
 })
 screenCanvas.addEventListener('pointercancel',()=>startTap=null)

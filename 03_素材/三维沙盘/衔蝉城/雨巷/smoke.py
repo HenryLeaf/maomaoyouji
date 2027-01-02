@@ -63,11 +63,12 @@ with sync_playwright() as pw:
         p.mouse.down()
         p.mouse.move(450+dx,300+dy)
         p.mouse.up()
+        p.wait_for_timeout(1100)
         u,v,w = p.evaluate(view)
         if dx:
-            assert (x*w-z*u)*dx < 0, (dx,x,z,u,w)
+            assert (x*w-z*u)*dx > 0, (dx,x,z,u,w)
         if dy:
-            assert (v-y)*dy > 0, (dy,y,v)
+            assert (v-y)*dy < 0, (dy,y,v)
     def drag():
         for delta in [(28,0),(-28,0),(0,-20),(0,20)]:
             stroke(*delta)

@@ -39,6 +39,7 @@ def drag(name):
         p.mouse.down()
         p.mouse.move(312+sx,180+sy)
         p.mouse.up()
+        if name=="环看":p.wait_for_timeout(1200)
         after=inspect(name+direction)
         def vec(sample):
             xx,yy,zz=[x-y for x,y in zip(sample['target'],sample['eye'])]
@@ -46,7 +47,11 @@ def drag(name):
             return xx/length,yy/length,zz/length
         x,y,z=vec(before)
         a,b,c=vec(after)
-        assert (sx and sx*(x*c-z*a)<0) or (sy and (b-y)*sy>0), (name,direction)
+        assert (sx and sx*(x*c-z*a)>0) or (sy and (b-y)*sy<0), (name,direction)
+        if name=='环看':
+            assert math.dist(before['target'],after['target'])<.001, '环绕目标漂移'
+        else:
+            assert math.dist(before['eye'],after['eye'])<.001, '转头时眼点漂移'
         before=after
 
 with sync_playwright() as pw:
@@ -61,6 +66,15 @@ with sync_playwright() as pw:
     visit(31)
     p.keyboard.press('g')
     drag('落地')
+    before=inspect('抬头前')
+    for i in range(2):
+        p.mouse.move(311,300)
+        p.mouse.down()
+        p.mouse.move(311,108)
+        p.mouse.up()
+    up=inspect('连续抬头')
+    assert math.dist(before['eye'],up['eye'])<.001
+    assert (up['target'][1]-up['eye'][1])/math.dist(up['target'],up['eye'])>math.sin(math.radians(30))
     p.keyboard.press('g')
     visit(28)
     saved=inspect('梅爪埠前')

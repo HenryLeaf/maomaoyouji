@@ -1,3 +1,4 @@
+import {syncView} from '../../../../../共同营造/视向.mjs'
 import {Vector3} from 'three'
 
 const floor=.12
@@ -51,7 +52,7 @@ export function viewMotion(controls,runner,changed,walkFloor){
   cam.position.add(delta)
   if(!runner.state.active){
    controls.target.add(delta)
-   controls.update()
+   syncView(controls)
   }
   changed()
  }

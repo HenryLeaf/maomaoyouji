@@ -1,3 +1,4 @@
+import {syncView} from './视向.mjs'
 // The camera and its orbit pivot translate together. Pitch belongs to W/S;
 // Q/E always move along world up, even while looking almost straight down.
 export const flightKeys=['KeyW','KeyS','KeyA','KeyD','KeyE','KeyQ']
@@ -33,7 +34,7 @@ export function createFlight(camera,orbit,floor,bounds=()=>[445,330,655],metre=1
   const height=eye.y-floor(eye.x,eye.z)
   previous=Math.min(reach,Math.max(5,3.6*height))
   orbit.target.copy(eye).add(offset.setLength(previous))
-  orbit.update()
+  syncView(orbit)
   return true
  }
  return {move,reset,walk(on){walking=on;reset()}}

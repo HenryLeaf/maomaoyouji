@@ -1,5 +1,5 @@
+import {eyeDelta} from '../../../../../共同营造/视向.mjs'
 import * as T from 'three'
-import {lookDelta} from '../../../../../共同营造/视向.mjs'
 
 export function centerline(points){
  return y=>{
@@ -152,16 +152,17 @@ export function street(camera,canvas,cx,redraw,update) {
  $('play').onclick=toggle
  bar.oninput=()=>{play(false);state.y=+bar.value;pose()}
  canvas.addEventListener('pointerdown',e=>{
-  if(!state.active || !e.isPrimary)return
+  if(!state.active || !e.isPrimary || e.button)return
   drag={x:e.clientX,y:e.clientY,yaw,pitch}
   canvas.setPointerCapture(e.pointerId)
  })
  canvas.addEventListener('pointermove',e=>{
   if(!drag || !state.active || !e.isPrimary)return
-  const {right,up}=lookDelta(e.clientX-drag.x,e.clientY-drag.y,.005,.004)
+  const {right,up}=eyeDelta(e.clientX-drag.x,e.clientY-drag.y,camera,canvas)
   yaw=drag.yaw-right
   const limit=state.free?Math.PI/2-.01:1
   pitch=T.MathUtils.clamp(drag.pitch+up,-limit,limit)
+  drag={x:e.clientX,y:e.clientY,yaw,pitch}
   pose()
  })
  canvas.addEventListener('lostpointercapture',()=>drag=null)

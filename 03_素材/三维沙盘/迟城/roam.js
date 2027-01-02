@@ -1,3 +1,4 @@
+import {syncView} from '../共同营造/视向.mjs'
 // 沿用两江城的视线漫游。贴地时用迟城的门、街面、石阶和猫眼高度。
 // 只在第一次用到近处碰撞时建立墙体索引。廊柱与树干按实际横截面近似。
 import {floorAt,benchAt} from './rooms.js'
@@ -75,6 +76,6 @@ export function createMover(scene){
   const clearance=p.y-surface(p.x,p.z)
   offset.setLength(Math.min(distance,Math.max(3.8,clearance*3)))
   ctrl.target.copy(p).add(offset)
-  ctrl.update()
+  syncView(ctrl)
  }
 }

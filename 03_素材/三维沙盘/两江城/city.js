@@ -1,3 +1,4 @@
+import {orbitView,syncView,turnEye} from '../共同营造/视向.mjs'
 import {travel as southTravel} from '../共同营造/旅途.js'
 import {soundscape} from './sound.js'
 import {trade} from './lodging.js'
@@ -63,7 +64,7 @@ function start(){
   $('map').append(canvas)
   canvas.setAttribute('aria-label','两江城三维沙盘')
   const camera=new T.PerspectiveCamera(50,1,.05,34000)
-  const controls=new OrbitControls(camera,canvas)
+  const controls=orbitView(new OrbitControls(camera,canvas))
   controls.minDistance=.68;controls.maxDistance=9800
   controls.screenSpacePanning=false
   controls.maxTargetRadius=3800
@@ -188,7 +189,7 @@ function start(){
     camera.near=Math.max(.036,Math.min(12,new T.Vector3(...eye).distanceTo(new T.Vector3(...aim))*.003))
     camera.updateProjectionMatrix()
     camera.position.set(...eye)
-    controls.target.set(...aim);controls.update()
+    controls.target.set(...aim);syncView(controls)
     changed=true
   }
   function follow(){
@@ -315,7 +316,7 @@ function start(){
       if(controls.target.x>camera.position.x)controls.target.set(70.64,3.906,-1.007)
       else controls.target.set(66.21,3.706,-1.485)
     }
-    controls.update();roaming=true;tour=false;describe()
+    syncView(controls);roaming=true;tour=false;describe()
   }
   $('rest').onclick=()=>{
     if(tour){
@@ -392,7 +393,7 @@ function start(){
   function zoom(factor){
     pause()
     camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target)
-    controls.update()
+    syncView(controls)
   }
   function pause(){
     if(running){running=false;describe()}
@@ -447,7 +448,7 @@ function start(){
         if(tour)follow()
         else if(landing)reset()
         else if(floating.includes(views[index].title)){
-          camera.position.y+=dy;controls.target.y+=dy;controls.update()
+          camera.position.y+=dy;controls.target.y+=dy;syncView(controls)
         }
       }
       menu(false);setLight(water,light);describe()
@@ -497,20 +498,15 @@ function start(){
   canvas.addEventListener('pointerdown',e=>{
     pointer=[e.clientX,e.clientY];menu(false)
     // 近处漫游后，左键原地转头，避免绕街对面的目标点旋转穿墙。
-    if(!roaming||!closeView(controls)||e.pointerType!=='mouse'||e.button||e.ctrlKey||e.metaKey)return
+    if(!(roaming||onFoot)||!closeView(controls)||e.pointerType!=='mouse'||e.button||e.ctrlKey||e.metaKey)return
     e.stopImmediatePropagation()
-    controls.maxPolarAngle=Math.PI-.02
     canvas.setPointerCapture(e.pointerId)
     turn={id:e.pointerId,x:e.clientX,y:e.clientY}
   },true)
   canvas.addEventListener('pointermove',e=>{
     if(turn?.id!==e.pointerId)return
-    const scale=Math.PI/innerHeight
-    const yaw=controls.getAzimuthalAngle()-(e.clientX-turn.x)*scale
-    const pitch=T.MathUtils.clamp(controls.getPolarAngle()-(e.clientY-turn.y)*scale,.02,controls.maxPolarAngle)
+    turnEye(controls,e.clientX-turn.x,e.clientY-turn.y)
     turn.x=e.clientX;turn.y=e.clientY
-    controls.target.setFromSphericalCoords(controls.getDistance(),pitch,yaw).negate().add(camera.position)
-    controls.update()
   })
   canvas.addEventListener('lostpointercapture',()=>{turn=null})
   canvas.addEventListener('pointerup',e=>{

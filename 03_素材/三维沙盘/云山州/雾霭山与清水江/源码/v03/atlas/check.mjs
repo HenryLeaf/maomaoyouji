@@ -205,7 +205,7 @@ for(const name of ['出山集','竹林','后街客栈']){
 {
  const els={play:{},turn:{},progress:{setAttribute(){}}},events={}
  globalThis.document={getElementById:id=>els[id],addEventListener(){}}
- const canvas={addEventListener(k,cb){events[k]=cb},setPointerCapture(){}}
+ const canvas={clientHeight:600,addEventListener(k,cb){events[k]=cb},setPointerCapture(){}}
  const cam=new T.PerspectiveCamera()
  const walk=street(cam,canvas,cx,()=>{},()=>{})
  const move=viewMotion(new OrbitControls(cam),walk,()=>{})
@@ -221,7 +221,7 @@ for(const name of ['出山集','竹林','后街客栈']){
  events.pointerdown({isPrimary:true,clientX:0,clientY:0})
  events.pointermove({isPrimary:true,clientX:200,clientY:-40})
  const turned=cam.getWorldDirection(new T.Vector3())
- assert(turned.dot(right)<0&&turned.y<fwd.y)
+ assert(turned.dot(right)>0&&turned.y>fwd.y)
  assert(cam.position.distanceTo(point)<1e-7)
  move.up(w,200)
  assert(cam.position.distanceTo(point.addScaledVector(cam.getWorldDirection(fwd),.36))<1e-7)
@@ -232,7 +232,7 @@ for(const name of ['出山集','竹林','后街客栈']){
  events.pointerdown({isPrimary:true,clientX:0,clientY:0})
  events.pointermove({isPrimary:true,clientX:-120,clientY:55})
  const afterDrag=cam.getWorldDirection(new T.Vector3())
- assert(afterDrag.dot(right)>0&&afterDrag.y>ahead.y)
+ assert(afterDrag.dot(right)<0&&afterDrag.y<ahead.y)
  delete globalThis.document
 }
 console.log('山下镇 · 视角移动、坡街、猫群与近景交互检查通过')

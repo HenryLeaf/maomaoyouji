@@ -1,3 +1,4 @@
+import {orbitView,syncView,turnEye,stopOrbit} from '../共同营造/视向.mjs'
 import {travel as southTravel} from '../共同营造/旅途.js'
 import {softwareRenderer} from './software.js'
 import * as T from 'three'
@@ -47,7 +48,7 @@ function step(s){
  }
  distance=Math.min(walkLength(),Math.max(0,s))
  const {from,to,section}=place===21?through(distance):passage(distance)
- camera.position.fromArray(from);orbit.target.fromArray(to);orbit.update()
+ camera.position.fromArray(from);orbit.target.fromArray(to);syncView(orbit)
  $('position').value=Math.round(1000*distance/walkLength())
  $('stage').textContent=section
  request()
@@ -65,8 +66,8 @@ function finishWalk(){
 }
 const wide=()=>camera===plan||camera.position.distanceTo(orbit.target)>18
 function controls(){
- orbit?.dispose()
- orbit=new OrbitControls(camera,renderer.domElement)
+ if(orbit){stopOrbit(orbit);orbit.dispose()}
+ orbit=orbitView(new OrbitControls(camera,renderer.domElement))
  orbit.minDistance=.25;orbit.maxDistance=1970;orbit.maxPolarAngle=Math.PI*.64
  orbit.minZoom=.6;orbit.maxZoom=220;orbit.zoomToCursor=true
  if(camera===plan){orbit.enableRotate=false;orbit.mouseButtons.LEFT=T.MOUSE.PAN;orbit.touches.ONE=T.TOUCH.PAN}
@@ -114,12 +115,8 @@ canvas.addEventListener('pointerdown',e=>{
 },true)
 canvas.addEventListener('pointermove',e=>{
  if(e.pointerId!==turn?.id)return
- const scale=lens.fov*Math.PI/180/innerHeight
- const yaw=orbit.getAzimuthalAngle()-(e.clientX-turn.x)*scale
- const pitch=T.MathUtils.clamp(orbit.getPolarAngle()-(e.clientY-turn.y)*scale,.025,orbit.maxPolarAngle)
+ turnEye(orbit,e.clientX-turn.x,e.clientY-turn.y)
  turn.x=e.clientX;turn.y=e.clientY
- orbit.target.setFromSphericalCoords(span(),pitch,yaw).negate().add(lens.position)
- orbit.update()
 })
 canvas.addEventListener('lostpointercapture',()=>{if(turn){turn=null;relight()}})
 function draw(){
@@ -238,7 +235,7 @@ function go(i,top=false,reset=false,route=false){
  else {camera.position.set(...eye);lens.near=i===0?1:i>=17?.15:.012;lens.updateProjectionMatrix()}
  controls()
  orbit.target.set(...(top?center:target))
- orbit.update()
+ syncView(orbit)
  $('title').textContent=top?'全城俯瞰':!i?'榆荫与秋水':title
  $('where').textContent=(top?'北 ↑':String(i+1).padStart(2,'0'))+'　/　'+area
  $('desc').textContent=top?'放大，点一片屋顶串门。城里有 1,862 处房址，城外另有 63 户。':body
@@ -253,7 +250,7 @@ function visit(p,i=1){
  moving=markers=roaming=false;turn=null
  const [from,to]=doorstep(p,i)
  projection();controls()
- lens.position.fromArray(from);orbit.target.fromArray(to);orbit.update()
+ lens.position.fromArray(from);orbit.target.fromArray(to);syncView(orbit)
  const stages=p.through?['门前','进屋','穿堂','里间','后门']:['门前','进屋','案边','窗下','后门']
  stages.forEach((label,j)=>$('doors').children[j].textContent=label)
  $('title').textContent=p.name
@@ -304,7 +301,7 @@ $('drop').oninput=()=>turnSeason(+$('drop').value===0?1:2,+$('drop').value/100)
 $('drop').value=0
 $('compass').onclick=()=>{
  const offset=camera.position.clone().sub(orbit.target)
- camera.position.set(0,offset.y,Math.hypot(offset.x,offset.z)).add(orbit.target);orbit.update();relight()
+ camera.position.set(0,offset.y,Math.hypot(offset.x,offset.z)).add(orbit.target);syncView(orbit);relight()
 }
 $('next').onclick=()=>change(1);$('prev').onclick=()=>change(-1)
 $('reset').onclick=()=>{if(visiting)visit(visiting,spot);else if(onFoot){pause();step(distance);relight()}else go(place,camera===plan,true,track)}
@@ -316,7 +313,7 @@ $('top').onclick=()=>{
  if(!map)return go(0,true)
  go(0,true,true)
  plan.zoom=map.zoom;plan.updateProjectionMatrix()
- plan.position.copy(map.eye);orbit.target.copy(map.focus);orbit.update()
+ plan.position.copy(map.eye);orbit.target.copy(map.focus);syncView(orbit)
  markers=map.pins;update();relight()
 }
 $('scale').onclick=()=>showPanel('card')

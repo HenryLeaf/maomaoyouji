@@ -1,3 +1,4 @@
+import {orbitView,syncView} from '../共同营造/视向.mjs'
 import {forestView,walker,trunk,flurries,lakeTurn} from './cedar.js'
 import {restingAt} from './船棚.js'
 import {closeSounds} from '../共同营造/近响.js'
@@ -27,7 +28,7 @@ document.body.prepend(renderer.domElement)
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 renderer.shadowMap.autoUpdate=false
-const orbit=new OrbitControls(cam,renderer.domElement)
+const orbit=orbitView(new OrbitControls(cam,renderer.domElement))
 orbit.minDistance=.35; orbit.maxDistance=2400;orbit.maxPolarAngle=PI*.84
 const sun=new T.DirectionalLight(),sky=new T.HemisphereLight()
 sun.castShadow=true;sun.shadow.mapSize.setScalar(1536)
@@ -1341,7 +1342,7 @@ function frameView(){
   cam.position.y+=.1*narrow
  }else if(!overview&&(index===0||index===13))orbit.target.x+=.625*narrow
  cam.fov=lensAngle()
- cam.updateProjectionMatrix();orbit.update()
+ cam.updateProjectionMatrix();syncView(orbit)
  seatedEye.copy(cam.position);seatedAim.copy(orbit.target)
 }
 function look(i,reset=true){
