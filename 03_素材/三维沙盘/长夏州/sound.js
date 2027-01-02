@@ -23,6 +23,7 @@ function ripples(ctx){
 }
 
 export function summerSound(){
+ let room,timber,paper,reed
  let ctx,master,wind,leaves,water,insects,enabled=false,standalone=false
  let last=-Infinity,still=0,px,pz
  const frogs=[[44,40,423],[28,31,506],[32,47,372]].map(([x,z,hz])=>({x,z,hz}))
@@ -31,7 +32,10 @@ export function summerSound(){
   ctx=audio
   master=ctx.createGain()
   master.gain.value=0
-  master.connect(ctx.destination)
+  room=ctx.createBiquadFilter()
+  room.type='lowpass'
+  room.Q.value=-4
+  master.connect(room).connect(ctx.destination)
   const air=ctx.createBuffer(2,24000*4,24000)
   for(let ch=0;ch<2;ch++){
    const data=air.getChannelData(ch)
@@ -50,6 +54,9 @@ export function summerSound(){
     filter.frequency.setTargetAtTime(f,ctx.currentTime,.21)
    }
   }
+  timber=band(205,9,.45)
+  paper=band(2620,1.5,.72)
+  reed=band(1150,1,.71)
   wind=band(240,.92,.74)
   leaves=band(1900,1.3,.92)
   water=band(810,.87,1,ripples(ctx))
@@ -118,6 +125,15 @@ export function summerSound(){
   const field=near(z-56,32)*(1-shade)*(1-bank)
   const breeze=.57+.23*sin(t*.43+x*.05)+.19*sin(t*.83+z*.13)
   const wave=.48+.26*sin(1.71*t)+.14*sin(3.82*t)+.1*sin(6.49*t)
+  const wall=Math.max(0,Math.min(1,(19.21-x)/1.15,(x-16.45)/.39,(31.48-z)/.24,(z-28.52)/.24))
+  const desk=near(hypot(x-24,z+39),2.4)
+  const porch=near(hypot(Math.max(0,abs(x+53)-8),z+12),1.5)
+  const bamboo=near(hypot(x-14,z-30),3.1)
+  room.frequency.setTargetAtTime(14500/(1+wall*8+desk*1.3),ctx.currentTime,.13)
+  master.gain.setTargetAtTime(1-.57*wall,ctx.currentTime,.14)
+  timber(.036*(porch+main*.34)*wave**3,212+27*wave)
+  reed(.039*bamboo*breeze**3,1100+870*breeze)
+  paper(.003*desk*breeze**2,1620+380*breeze)
   wind((.014+.03*breeze)*(hour===3 ? .55 : 1),156+71*breeze)
   leaves((.002+.017*shade+.006*field)*breeze**2,1260+940*breeze)
   water(.029*bank*(.12+wave**2),630+wave*560+370*stream)
@@ -128,7 +144,7 @@ export function summerSound(){
   const axis=camera?.matrixWorld.elements,now=ctx.currentTime
   for(const frog of frogs){
    const dx=frog.x-x,dz=frog.z-z,d=hypot(dx,dz)
-   const pan=axis?(dx*axis[0]+dz*axis[2])/max(1,d):0
+   const pan=axis?((dx+wall*(19-x))*axis[0]+dz*axis[2])/max(1,d):0
    const close=d<4
    if(!evening||d>38||(close&&t-still<10)){
     frog.vol.gain.setTargetAtTime(0,now,.026)

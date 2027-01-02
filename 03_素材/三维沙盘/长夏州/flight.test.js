@@ -50,7 +50,7 @@ import {stops} from './stops.js'
 
 const shape={box(){},ball(){},put(){},beam(){}}
 villages(shape,()=>{})
-summer(shape,()=>{})
+summer(shape,()=>({userData:{}}))
 
 test('莲窗和纸坊都能顺着自己的后门出去，再回到窗下',()=>{
  for(const [x,z,dx,dz] of [[17.68,30,-1,0],[24,-39.77,0,-1]]){

@@ -1,7 +1,7 @@
 // 取自同仓库另两座城的 software.js。迟城补正交投影、树叶镂空、透光窗与实例着色。
 // 不具备 WebGL 2 时，沿用同一场景、相机和实例矩阵，在 Canvas 2D 上光栅化。
 // 只在移动或切景时绘图，按投影大小剔除细小物件。
-import {Matrix4,Vector3,Frustum,DoubleSide,BackSide} from 'three'
+import {Matrix4,Vector3,Frustum,DoubleSide,BackSide,OrthographicCamera} from 'three'
 
 
 const {abs,min,max,sqrt,ceil,floor,sin}=Math
@@ -20,7 +20,7 @@ const byte=x=>srgb[min(4095,x*4095|0)]
 const waves=Array.from({length:1024},(_,i)=>sin(i*Math.PI/512))
 
 // 天空及水平江面也参与深度测试。
-function background(camera,light,image,depth,f,tide){
+function background(camera,light,image,depth,f,tide,skyMap){
   const {width:w,height:h,data}=image,colors=new Uint32Array(data.buffer)
   const [top,fog,riverA,riverB]=tones[light].slice(0,4).map(rgb)
   const m=camera.matrixWorld.elements,eye=camera.position,level=eye.y-tide
@@ -38,6 +38,20 @@ function background(camera,light,image,depth,f,tide){
     const start=j*w,end=start+w
     if(dy>=0){
       colors.fill(mix(fog,top,clamp(dy*1.6)**.62),start,end)
+      if(skyMap){
+        const {data:rgba,width:W,height:H}=skyMap
+        for(let i=0;i<w;i++){
+          const sx=(i+.5-w*.5)/f
+          const angle=Math.atan2(m[0]*sx+m[4]*y-m[8],m[2]*sx+m[6]*y-m[10])
+          const u=floor(W*(1.5+angle/(2*Math.PI)+skyMap.phase))%W
+          const v=floor(H*(.5-.58*Math.atan2(dy,Math.sqrt(max(0,1+sx*sx+y*y-dy*dy)))))
+          const id=(u+W*v)*4
+          if(rgba[id+3]&&v>=0){
+            const value=light===3?.25:1
+            colors[start+i]=pack(rgba[id]*value,rgba[id+1]*(light===2?.81:value),rgba[id+2]*(light===2?.72:light===3?.39:1))
+          }else if(light===3&&v<319&&(Math.imul(u,83492791)^Math.imul(v,19349663))%803===0)colors[start+i]=0xffeecab3
+        }
+      }
       depth.fill(0,start,end)
       continue
     }
@@ -67,8 +81,8 @@ export function softwareRenderer(){
   let w,h,f,near,image,depth,pixels
   let ortho,night,r,g,blue,veilR,veilG,veilB,fabric
   const swatches=new WeakMap()
-  function setSize(width,height){
-    const scale=min(1.5,sqrt(790000/(width*height)))
+  function setSize(width,height,fixed=false){
+    const scale=fixed?1:min(1.5,sqrt(790000/(width*height)))
     w=domElement.width=max(1,Math.round(width*scale))
     h=domElement.height=max(1,Math.round(height*scale))
     domElement.style.width=width+'px'
@@ -140,7 +154,70 @@ export function softwareRenderer(){
     else{triangle(p,n,b,c);triangle(p,n,c,n+9)}
   }
 
-  function render(world,camera,light,tide=0){
+  // 兼容绘制可选的日影。正交深度只在换太阳或走出缓存时更新。
+  let caster,origin,azimuth
+  const side=512
+  function cast(world,camera,light){
+    const eye=camera.position,dir=world.userData.shadowDirection
+    if(!caster){
+      caster=softwareRenderer()
+      caster.setSize(side,side,true)
+      origin=new Vector3(Infinity,0,0)
+      azimuth=new OrthographicCamera(-11,11,11,-11,.01,210)
+    }
+    if(eye.distanceToSquared(origin)>20||azimuth.userData.sun!==light){
+      origin.copy(eye);origin.y=Math.max(.55,eye.y-1)
+      azimuth.userData.sun=light
+      azimuth.position.copy(origin).add(dir)
+      azimuth.lookAt(origin);azimuth.updateMatrixWorld()
+      caster.render(world,azimuth,light,-5,true)
+    }
+    const s=caster.buffer(),matrix=new Matrix4().multiplyMatrices(azimuth.matrixWorldInverse,camera.matrixWorld).elements
+    const scale=side/22
+    for(let j=0;j<h;j++){
+      const y=(h*.5-j-.5)/f
+      const a=y*matrix[4]-matrix[8],b=y*matrix[5]-matrix[9],c=y*matrix[6]-matrix[10]
+      for(let i=j*w;i<(j+1)*w;i++){
+        if(depth[i]<.096)continue
+        const z=1/depth[i],x=(i-j*w+.5-w*.5)/f
+        const u=floor((z*(x*matrix[0]+a)+matrix[12])*scale+side*.5)
+        const v=floor(side*.5-(z*(x*matrix[1]+b)+matrix[13])*scale)
+        if(u<0||u>=side||v<0||v>=side)continue
+        const d=-(z*(x*matrix[2]+c)+matrix[14])
+        if(s[u+side*v]*(d-.082)<=1)continue
+        const weight=min(1,(10.42-z)*.58)*(light===3?.43:1)
+        const k=i*4
+        image.data[k]*=1-.37*weight
+        image.data[k+1]*=1-.265*weight
+        image.data[k+2]*=1-.117*weight
+      }
+    }
+  }
+  // 借脚底固定面投射一小块柔影。仅涂仍在支承面旁的像素，动态猫不写入静态日影。
+  function contacts(world,camera){
+    const pt=new Vector3(),basis=camera.matrixWorld.elements
+    for(const root of world.userData.paws||[]){
+      if(!root.visible||!root.children[0].visible)continue
+      root.getWorldPosition(pt)
+      const delta=pt.y-camera.position.y
+      pt.applyMatrix4(camera.matrixWorldInverse)
+      const d=-pt.z
+      if(d<.11||d>6||pt.y>0)continue
+      const scale=f/d,r=scale*root.scale.y*.34
+      const x=w*.5+pt.x*scale,y=h*.5-pt.y*scale,b=r*max(.12,-pt.y/d)
+      for(let j=max(0,floor(y-b));j<min(h,y+b);j++){
+       for(let i=max(0,floor(x-r));i<min(w,x+r);i++){
+        const s=1-((i-x)/r)**2-((j-y)/b)**2
+        if(s<=0)continue
+        const k=j*w+i
+        const rayY=(basis[1]*(i+.5-w*.5)+basis[5]*(h*.5-j-.5))/f-basis[9]
+        if(abs(rayY/depth[k]-delta)>.012)continue
+        for(let t=0;t<3;t++)image.data[k*4+t]*=1-s*s*.56
+       }
+      }
+    }
+  }
+  function render(world,camera,light,tide=0,shadow=false){
     ortho=!!camera.isOrthographicCamera
     night=light===3
     camera.updateMatrixWorld()
@@ -163,7 +240,7 @@ export function softwareRenderer(){
         fires.push(position)
       }
     })
-    background(camera,light,image,depth,f,tide)
+    background(camera,light,image,depth,f,tide,world.userData.skyMap)
     if(night&&!ortho){
       moon.set(.245,.30,-1).transformDirection(camera.matrixWorldInverse)
       if(moon.z<-.22){
@@ -176,6 +253,7 @@ export function softwareRenderer(){
       }
     }
     world.traverseVisible(m=>{
+      if(shadow&&!(m.isInstancedMesh&&m.castShadow))return
       if(!m.isMesh||!m.material.color||!m.material.visible||m.material.isShaderMaterial||m.material.transparent||!frustum.intersectsObject(m))return
       const geom=m.geometry,attr=geom.attributes,position=attr.position.array
       const uv=attr.uv?.array,colors=attr.color?.array,index=geom.index?.array
@@ -203,6 +281,7 @@ export function softwareRenderer(){
         let size=Infinity
         if(inst){
           const bound=radius*instance.getMaxScaleOnAxis(),unit=ortho?1:z
+          if(ortho&&shadow&&(abs(e[13])>11+bound||abs(e[12])>11+bound))continue
           if(z+bound<near||z-bound>range||abs(e[12])>w*.5*unit/f+bound*2.6||abs(e[13])>h*.5*unit/f+bound*2)continue
           size=bound*f/max(near,unit)
           if(size<(lit?.795:tiles?2.4:1.28)||post&&Math.hypot(e[0],e[1],e[2])*f/unit<.23&&z>bound)continue
@@ -237,7 +316,7 @@ export function softwareRenderer(){
           const sky=(nx*up.x+ny*up.y+nz*up.z)/norm
           const direct=max(0,(nx*sun.x+ny*sun.y+nz*sun.z)/norm)
           const dist=(p[a+2]+p[b+2]+p[c+2])/3
-          const haze=clamp((dist-max(75,altitude*1.44))/(inst?range*1.67:4600))
+          const haze=world.userData.skyMap?clamp((dist-max(10,altitude*.72))/(195+altitude))*.82:clamp((dist-max(75,altitude*1.44))/(inst?range*1.67:4600))
           const value=(.68+.14*sky+(world.userData?.overcast ? .075 : .4)*direct)*(1-haze)
           veilR=fog[0]*haze;veilG=fog[1]*haze;veilB=fog[2]*haze
           r=cr;g=cg;blue=cb
@@ -248,7 +327,7 @@ export function softwareRenderer(){
           if(lit&&inst){r=255;g=night?177:128;blue=night?69:48}
           if(!lit){
             let fire=0
-            if(fires.length&&dist<55){
+            if(fires.length&&dist<55&&!world.userData.skyMap){
               const x=(p[a]+p[b]+p[c])/3,y=(p[a+1]+p[b+1]+p[c+1])/3
               for(const source of fires){
                 const d2=(source.x-x)**2+(source.y-y)**2+(source.z+dist)**2
@@ -264,7 +343,27 @@ export function softwareRenderer(){
         }
       }
     })
+    if(shadow)return
+    if(!ortho&&world.userData.shadowDirection&&camera.position.y<7)cast(world,camera,light)
+    if(!ortho&&world.userData.paws)contacts(world,camera)
+    // 灯影按可见像素至窗的真实距离求衰减。长石板两个三角面共用同一光场。
+    if(!ortho&&world.userData.skyMap&&fires.length){
+      for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+        const k=j*w+i
+        if(depth[k]<.115)continue
+        const z=1/depth[k],x=(i+.5-w*.5)*z/f,y=(h*.5-j-.5)*z/f
+        let power=0
+        for(const p of fires){
+          const d=(p.x-x)**2+(p.y-y)**2+(p.z+z)**2
+          if(d<2.1)power+=p.strength*(1-d/2.1)**2/(.47+d)
+        }
+        const a=k*4
+        image.data[a]+=power*128
+        image.data[a+1]+=power*63
+        image.data[a+2]+=power*18
+      }
+    }
     ctx.putImageData(image,0,0)
   }
-  return {domElement,setSize,setPixelRatio(){},render,shadowMap:{}}
+  return {domElement,setSize,setPixelRatio(){},buffer:()=>depth,render,shadowMap:{}}
 }

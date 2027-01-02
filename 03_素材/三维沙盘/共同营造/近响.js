@@ -24,7 +24,7 @@ export function closeSounds(){
   if(strength<.025)return
   const pan=delta.normalize().applyQuaternion(camera.quaternion.clone().invert()).x
   last=ctx.currentTime
-  const pitch=.94+Math.random()*.12
+  const pitch=.905+Math.random()*.195
   function pulse(t,f,d,v,friction=false,lift=1){
    const time=last+t,volume=ctx.createGain()
    const src=friction?ctx.createBufferSource():ctx.createOscillator()
@@ -51,7 +51,38 @@ export function closeSounds(){
    else src.start(time)
    src.stop(time+d)
   }
-  if(kind==='water'){
+  if(kind==='wood'){
+   pulse(0,164,.203,.016,false,.84)
+   pulse(.004,371,.12,.007)
+   pulse(0,1460,.075,.018,true)
+  }else if(kind==='pot'){
+   pulse(0,824,.38,.053,true)
+   pulse(.22,1270,.14,.009)
+  }else if(kind==='charcoal'){
+   pulse(0,2520,.22,.012,true)
+   pulse(.12,1630,.27,.007,true)
+  }else if(kind==='paper'||kind==='grass'||kind==='rustle'){
+   const hz=kind==='paper'?3050:kind==='grass'?1780:1160
+   const span=.26+Math.random()*.23
+   pulse(0,hz,span,kind==='grass'?.011:.015,true)
+   if(kind==='paper')pulse(span*.52,hz*.68,.32,.008,true)
+  }else if(kind==='husk'){
+   pulse(0,2160,.082,.033,true)
+   pulse(.061,1200,.042,.031,true)
+  }else if(kind==='stone'){
+   pulse(0,1290,.054,.018,true)
+   pulse(.018,2370,.038,.031,true)
+   if(Math.random()<.38)pulse(.02,987,.044,.003)
+  }else if(kind==='pad'||kind==='reed'){
+   if(kind==='reed'){
+    pulse(0,2150,.156,.023,true)
+    if(Math.random()<.43)pulse(.044,3560,.167,.012,true)
+   }else{
+    pulse(0,410,.127,.048,true)
+    if(Math.random()<.31)pulse(.055,388,.161,.004,false,.59)
+   }
+   if(kind==='pad')pulse(.009,146,.158,.008,false,.86)
+  }else if(kind==='water'){
    pulse(0,1480,.162,.09,true)
    pulse(.024,602,.061,.022,false,1.58)
    pulse(.088,1090,.045,.009,false,1.41)

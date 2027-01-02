@@ -1,6 +1,6 @@
 import {metres,metrics,body} from './世界.js'
 import css from './旅途.css'
-export function travel({town,read,refresh,map,book,header,sound,foot,soft,act,sun,pause,groundWalk,restore,quiet,windProfile}){
+export function travel({town,read,refresh,map,book,header,sound,foot,soft,act,sun,pause,groundWalk,restore,quiet,windProfile,preserveSteps=false}){
  const id=k=>document.getElementById(k),click=k=>id(k)?.click()
  const host=document.createElement('div')
  host.id='south'
@@ -53,13 +53,13 @@ export function travel({town,read,refresh,map,book,header,sound,foot,soft,act,su
  function walk(){
   if(foot)return click(foot)
   if(!groundWalk||!read().camera.isPerspectiveCamera)return note('先进入街景')
-  walking=!walking;groundWalk(walking);note(walking?'循地形走':'沿视线飞')
+  if(groundWalk(!walking)===false)return note('附近没有落脚处');walking=!walking;note(walking?'循地形走':'沿视线飞')
  }
 
  function release(){
   if(walking){walking=false;groundWalk(false)}
  }
- window.addEventListener('click',e=>{if(e.target!==host&&e.target.closest?.('button'))release()},true)
+ window.addEventListener('click',e=>{if(e.target!==host&&e.target.closest?.('button')&&!e.target.closest('[data-keep-walk]'))release()},true)
 
  function shot(){
   const {camera:c,orbit:o,site,sky}=read()
@@ -133,7 +133,7 @@ export function travel({town,read,refresh,map,book,header,sound,foot,soft,act,su
   if(e.code==='KeyM')action=listen
   if(e.code==='KeyG')action=walk
   if(e.code==='KeyP')action=freeze
-  if(['ArrowLeft','ArrowRight','Home','Escape'].includes(e.code))release()
+  if(e.code==='Home'||!preserveSteps&&['ArrowLeft','ArrowRight','Escape'].includes(e.code))release()
   if(e.code==='KeyF'&&act&&id(act)?.getClientRects().length)action=()=>click(act)
   if(!action)return
   e.preventDefault();e.stopImmediatePropagation()

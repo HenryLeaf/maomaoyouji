@@ -1,4 +1,6 @@
 // 本地米制，东 +x，南 +z。各地之间的旅程在此折叠。
+import {windowRun} from '../共同营造/借步.js'
+export const sill=windowRun({rise:.349,run:.68,depth:.69,inset:.145})
 const {abs,min,max,sin,cos,PI,hypot}=Math
 export const bank=.55, spans=[18,34,50,66]
 export const river=x=>-24+5*sin(x/27)
@@ -9,7 +11,7 @@ const oval=(x,z,a,b,w,d)=>(hypot((x-a)/w,(z-b)/d)-1)*min(w,d)
 export function shore(x,z){
  const main=abs(z-river(x))-14
  const arm=max(abs(x-creek(z))-2.45,-z-19)
- const inlet=max(abs(x+32)-2.8,z-12,-z-22)
+ const inlet=hypot(x+32,max(0,z-9.2,-z-22))-2.8
  const branch=max(abs(x+91-4*sin((z+23)/12))-5,z+22)
  let d=min(main,arm,inlet,branch,max(abs(x-hiddenRiver(z))-3.9,-z-24))
  for(const p of ponds)d=min(d,oval(x,z,...p))
@@ -37,16 +39,24 @@ export function surface(x,z){
   if(abs(x-a)<.82&&along>=-.1&&along<len-.08)return .565
  }
  if(shore(x,z)<.84)return NaN
+ // 树下摊前一条长凳，尽头有一小段上凳坡。避开大猫和小猫。
+ if(abs(x+26.534)<.195&&z>=-7.62&&z<=-5.94)return bank+.233*min(1,(-5.94-z)/.47,(z+7.62)/.47)
+ if(x>-27.65&&x< -26.74&&z> -7.65&&z< -4.96)return NaN
+ if(Math.abs(x+25.12)<.3&&Math.abs(z+5.84)<.65)return NaN
  for(const b of blocks){
   if(abs(x-b.x)>b.w+.45||abs(z-b.z)>b.d+.45)continue
   if(b.studio){
    const u=b.east?z-b.z:x-b.x,v=(b.east?x-b.x:z-b.z)+b.f
    if(abs(u)<.243&&v>=-.46&&v<.26)return bank+.135*min(1,(v+.46)/.46)
-   if(abs(u)<b.half-.18&&v>=.14&&v<2*b.f-.72)return bank+.135
+   if(abs(u)<b.half-.18&&v>=.14){
+    const q=v-2*b.f
+    if(q>-.66&&abs(u)<.205||!b.east&&q>-.55&&u>.16&&u<.57)return NaN
+    return bank+.135+sill.sample(q)
+   }
   }
   if(abs(x-b.x)<b.w&&abs(z-b.z)<b.d)return NaN
  }
- if(z>-12.5&&z<-11.5&&x>=-61&&x<=-45)return .65
+ if(z>-12.55&&z<-11.45&&x>=-61&&x<=-45)return bank+.1*min(1,(x+61)*4,(-45-x)*4,(.55-abs(z+12))*6)
  return height(x,z)
 }
 export function passable(sample,x,z,X,Z){

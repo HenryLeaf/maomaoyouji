@@ -4,7 +4,7 @@
   "description": "长夏州 · 莲溪的夏天",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test flight.test.js && node check.mjs"
+    "test": "node --test flight.test.js summer.test.js && node check.mjs"
   },
   "type": "module",
   "dependencies": {

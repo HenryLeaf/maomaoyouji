@@ -4,6 +4,7 @@ import {dimensions as body} from '../共同营造/尺度.mjs'
 import {strict as assert} from 'node:assert'
 function no(...args){
  for(const v of args.flat())if(typeof v!=="string")assert(Number.isFinite(v),"静态构件出现无效坐标或尺寸 "+args)
+ return {userData:{}}
 }
 const homes=villages({box:no,ball:no,put:no,beam:no},no)
 import {summer} from './grove.js'

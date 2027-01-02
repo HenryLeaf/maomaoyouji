@@ -61,7 +61,12 @@ export function weather(scene,camera,renderer){
   sun.castShadow=true;sun.shadow.mapSize.set(1024,1024)
   sun.shadow.normalBias=.009;sun.shadow.bias=-.00013
  }
- const params={time:{value:0},cloud:{value:soft?null:summerSky()}}
+ const texture=summerSky()
+ if(soft){
+  const c=texture.image
+  scene.userData.skyMap=c.getContext('2d').getImageData(0,0,c.width,c.height)
+ }
+ const params={time:{value:0},cloud:{value:texture}}
  for(const k of ['topSky','lowSky','cloudColor','shine','deep'])params[k]={value:new T.Color()}
  const sky=new T.Mesh(new T.SphereGeometry(510,40,24),new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,uniforms:params,
@@ -143,7 +148,12 @@ export function weather(scene,camera,renderer){
   params.time.value=t;night.position.copy(camera.position)
   scene.fog.density=.0063/(1+max(0,camera.position.y-12)*.012)
   sky.position.copy(camera.position)
-  if(soft){sun.position.copy(dir);return}
+  if(soft){
+   sun.position.copy(dir)
+   scene.userData.shadowDirection=dir
+   scene.userData.skyMap.phase=t*.00056
+   return
+  }
   const reach=min(135,max(14,camera.position.y*1.75))
   const at=camera.getWorldDirection(new T.Vector3()).multiplyScalar(min(reach*.55,32)).add(camera.position)
   at.y=0
@@ -178,7 +188,7 @@ export function plains(scene,soft){
  // Split the river banks into tiles for frustum culling.
  for(let i=-5;i<5;i++)for(let j=-5;j<5;j++){
   const X=i*26+13,Z=j*21+10.5
-  patch(X,Z,26,21,34,28)
+  patch(X,Z,26,21,40,32)
  }
  for(const k of [-1,1]){
   patch(k*215,0,170,210,20,70)
@@ -195,5 +205,32 @@ export function plains(scene,soft){
   for(let k=0;k<640;k+=2)idx.push(k,k+1,k+2,k+1,k+3,k+2)
   g.setIndex(idx);g.computeVertexNormals()
   scene.add(new T.Mesh(g,new T.MeshLambertMaterial({color:0x548787,side:T.DoubleSide})))
+ }
+}
+
+// 只令身旁最近的几扇亮窗漏光。窗口和框沿同处一面墙，灯不跟随相机。
+export function spill(scene,homes){
+ const points=[new T.Vector3(18.22,1.53,29.12),new T.Vector3(16.56,1.11,30.03),new T.Vector3(24,1.48,-39.97)]
+ for(const {x,z,yaw,d,studio,w} of homes){
+  if(studio)continue
+  for(const side of [-1,1])for(const a of [-1,1]){
+   const u=a*w*.29,v=side*(d/2+.19)
+   points.push(new T.Vector3(x+u*cos(yaw)+v*sin(yaw),1.07,z-u*sin(yaw)+v*cos(yaw)))
+  }
+ }
+ const lights=Array.from({length:4},()=>{
+  const o=new T.PointLight(0xffaa59,0,1.39,1.67);scene.add(o);return o
+ })
+ const last=new T.Vector3(Infinity,0,0)
+ let previous
+ return (p,hour)=>{
+  if(hour===previous&&last.distanceToSquared(p)<.075)return
+  last.copy(p);previous=hour
+  if(hour===3||hour===2)points.sort((a,b)=>a.distanceToSquared(p)-b.distanceToSquared(p))
+  lights.forEach((l,i)=>{
+   const q=points[i]
+   l.position.copy(q)
+   l.intensity=(hour===3?.54:hour===2?.134:0)*min(1,max(0,4.7-q.distanceTo(p)))
+  })
  }
 }

@@ -24,12 +24,16 @@ export function summer({box,put,ball,beam},cat){
  // Three roots along the inlet. The middle one faces the water.
  for(const z of [-10,-7.2,-1]){
   tree(-36.53,z,3.55,true)
-  for(let k of [-1,1])beam([-36.53,.81,z],[-35.83,.565,z+k*.29],.139)
+  for(let k of [-1,1])beam([-36.53,.76,z],[-35.83,.565,z+k*.455],.109)
  }
  beam([-36.53,1.07,-10],[-34.48,1.42,-10],.36)
  cat(-34.96,1.54,-10,'socks','sleep',.86,PI/2)
- cat(-36.03,B,-7.15,'ginger','sleep',.82,.7)
- cat(-36.05,B,-7.36,'snow','loaf',.65,.52)
+ for(let i=0;i<56;i++){
+  const a=2.4*i,r=.363+.011*(i%6)
+  put('leaf',-36.11+r*cos(a),B+.014,-7.244+r*.79*sin(a),.099,.026,.042,i%3?0xa7b349:0xdec976,a)
+ }
+ cat(-36.03,B,-7.15,'ginger','sleep',.82,1.28).userData.life='ginger'
+ cat(-36.05,B,-7.36,'snow','loaf',.71,1.23).userData.life='white'
  tree(-40.57,60,7.6)
  box(-57,B+.007,61,106,.016,1.2,0xe1c985)
  for(let i=0;i<6;i++)for(let j=0;j<6;j++){
@@ -54,8 +58,16 @@ export function summer({box,put,ball,beam},cat){
  for(let j=0;j<62;j++){
   const x=9+rand()*6,z=26+rand()*12,h=2.8+rand()*2
   if(shore(x,z)<1)continue
-  beam([x,B,z],[x+.22,h,z],.064,0x577438)
-  for(let i=0;i<7;i++)put('leaf',x+.22+.19*cos(i*4),h-rand()*1.8,z+.22*sin(i*4),.8,.16,.34,pick(green),-i*4,.06,.5)
+  beam([x,B,z],[x+.22,h,z],.047,0x577438)
+  for(let j=1;j<10;j++)put('post',x+.022*j,B+(h-B)*.1*j,z,.058,.024,.059,0x93a758,0,0,-.059)
+  for(let i=0;i<7;i++){
+   const a=i*4,H=h-rand()*1.8,C=pick(green),u=cos(a),v=sin(a)
+   beam([x+.14,H-.13,z],[x+.18+.45*u,H+.03,z+.45*v],.014,0x577438)
+   for(let j=0;j<4;j++){
+    const off=j%2?1:-1
+    put('leaf',x+.18+(.24+.07*j)*u-.053*v*off,H-.04+.031*j,z+(.24+.07*j)*v+.053*u*off,.34,.026,.073,C,-a+.41*off,.09,-.42)
+   }
+  }
  }
  // Leave the boat a clear lane down the middle of each pond.
  function lotus(x,z,open,near=true){
@@ -94,6 +106,7 @@ export function summer({box,put,ball,beam},cat){
  // Hollow inverted picking tubs. Raise the near rim on a wooden block.
  for(let j=0;j<4;j++){
   const x=45.02,z=36+j*.725
+  box(x+.035,B-.125,z,.77,.25,.73,0x928673)
   for(let k=0;k<16;k++){
    const a=k*PI/8,lift=.079*(1+sin(a))
    box(x+.28*sin(a),B+.208+lift,z+.28*cos(a),.113,.417,.035,k%2?oak:timber,a)
@@ -103,17 +116,29 @@ export function summer({box,put,ball,beam},cat){
   box(x+.23,B+.076,z-.137,.121,.152,.1,timber)
  }
  // Paper offcuts and a sketch on the south window ledge.
- cat(23.98,1.034,-39.31,'patches','loaf',.73,0)
+ cat(23.98,1.034,-39.245,'patches','loaf',.73,0).userData.life='artist'
  for(let i=0;i<7;i++)box(24.34+.08*rand(),1.039+i*.004,-39.17,.23,.004,.174,0xfff7db,rand()*.65)
- box(24.054,1.038,-39.085,.26,.006,.161,0xfffee4)
- for(let i=0;i<8;i++)ball(23.977+i*.018,1.042,-39.064+.013*sin(i*1.6),.018,.002,.025,0x6e869c)
+
+
  beam([23.858,1.052,-39.02],[23.9,1.052,-39.116],.013)
- cat(18.82,1.034,30,'blue','loaf',.9,PI/2)
+ cat(18.82,1.034,30,'blue','loaf',.9,PI/2).userData.life='window'
  // Creek head. A tough green receptacle and its recessed seeds.
  const x=creek(74)-3.96
- cat(x,B,74,'peach','loaf',.85,PI/2)
- put('bud',x+.089,B+.027,73.934,.069,.054,.069,0x96aa37)
- for(let i=0;i<7;i++)ball(x+.021*sin(i*2*PI/7)+.089,B+.054,73.934+.021*cos(i*2*PI/7),.011,.006,.011,0x53632b)
+ for(let j=0;j<61;j++){
+  const a=j*2.4,l=.34+.047*(j%6)
+  const X=x+cos(a)*l,Z=74+sin(a)*l
+  if(X>x&&Z<74.07)continue
+  put('leaf',X,B+.042,Z,.059,.127,.041,j%2?0x90ae37:0x659648,j,.33)
+ }
+ for(let j=0;j<5;j++)ball(x+.083+.022*j,B+.009,74.047+.019*sin(j*3.6),.019,.017,.021,0xa29f42)
+
+ cat(x,B,74,'peach','loaf',.85,PI/2).userData.life='pod'
+ put('bud',x+.078,B+.024,73.94,.072,.048,.072,0x96aa37)
+ for(let i=0;i<7;i++){
+  const X=x+.023*sin(i*2*PI/7)+.078,Z=73.94+.023*cos(i*2*PI/7)
+  ball(X,B+.048,Z,.014,.006,.014,0x485d24)
+  if(i!==1)ball(X,B+.05,Z,.012,.008,.012,0xb9c954)
+ }
  // Sandbar with vine shade and a row of melons.
  for(let i=0;i<3;i++){
   const x=-100+i*8
@@ -154,24 +179,31 @@ export function summer({box,put,ball,beam},cat){
   const z=12+j*4,x=hiddenRiver(z)+(j%2?6.42:-6.53)
   if(shore(x,z)>1)tree(x,z,3+rand()*2.5,j%5===1)
  }
+ box(-26.534,B+.1165,-6.78,.398,.233,.74,oak)
+ for(const s of [-1,1])box(-26.534,B+.104,-6.78+s*.605,.398,.028,.525,timber,0,s*Math.atan2(.233,.47))
  // Three shallow stands sheltered between the street and the inlet.
  for(let i=0;i<3;i++){
-  const x=-27,z=-7+i*1.38
+  const x=i===2?-25.12:-27,z=i===2?-5.84:-7+i*1.38
   box(x,.696,z,.53,.292,1.25,oak)
   for(const k of [-1,1])box(x+.24,1.076,z+k*.59,.047,1.05,.054,timber)
   box(x,1.552,z,1.24,.044,1.25,[0x4a7b81,0xc1703f,0xdab75e][i],0,0,.16)
   for(let j=0;j<5;j++){
    const b=z-.42+.21*j
+   if(i===0&&j===3)continue
    put('bud',x,.874,b,.18,.065,.18,i===1?0x5f7d80:0xe7caa1)
    put('post',x,.907,b,.152,.009,.152,[0xf7ad70,0xffefcf,0xffe0ab][i])
    if(i===0)for(let k=0;k<3;k++)ball(x+.04*cos(k*2.8),.914,b+.03*sin(k*2.8),.052,.032,.039,0xee8158)
   }
  }
- cat(-27.47,B,-6.98,'brown','sit',1,1.19)
- cat(-27.45,B,-6.52,'snow','stand',.68,2.61)
- cat(-26.52,B,-4.24,'tortie','loaf',.95,-1.63)
+ box(-27.465,.771,-6.89,.411,.146,1.07,timber)
+ for(const z of [-7.32,-6.49])box(-27.45,.624,z,.328,.148,.073,oak)
+ box(-27.69,.625,-6.49,.182,.15,.28,oak)
+ cat(-27.38,.844,-6.84,'brown','loaf',.95,1.61).userData.life='bowl'
+ cat(-27.344,.844,-6.539,'snow','loaf',.68,1.73).userData.life='small'
+ cat(-24.67,B,-5.84,'tortie','loaf',.95,-1.63)
  cat(-40.35,.565,-17.07,'grey','sit',.78,PI-.34)
  cat(19.24,B,-47.22,'blue','stand',.83,1.82)
- cat(45.53,B,36.11,'saddle','loaf',.71,-1.7)
+ cat(45.408,B,36.11,'saddle','loaf',.71,-1.66).userData.life='tap'
+ cat(45.175,B,36.011,'grey','loaf',.54,1.39).userData.life='hidden'
  cat(48.58,B,50.47,'ginger','stand',.68,1.17)
 }

@@ -55,12 +55,18 @@ def changes(previous, current):
             yield f"{kind} {role} {item} {old} → {new}"
 
 
+def meets(score, minimum):
+    return score != "待验" and int(score) >= minimum
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", type=Path)
     parser.add_argument("round", type=Path)
     parser.add_argument("--previous", type=Path, nargs=2, metavar=("旧地图", "旧卷目录"),
                         help="分别核对两轮构建和原卷，逐人列出变化")
+    parser.add_argument("--minimum", type=int, choices=range(1, 11), default=10,
+                        help="逐格下限，默认十分。待验始终列为缺口")
     args = parser.parse_args()
     try:
         digest, sheets = load_round(args.build, args.round)
@@ -75,8 +81,9 @@ def main():
     for item in sheets[0]:
         scores = [s[item] for s in sheets]
         print(item, *scores)
-        gaps += sum(x != "10" for x in scores)
-    print(f"未满或待验 {gaps}/45")
+        gaps += sum(not meets(x, args.minimum) for x in scores)
+    label = "未满" if args.minimum == 10 else f"低于 {args.minimum} 分"
+    print(f"{label}或待验 {gaps}/45")
     return int(bool(gaps))
 
 

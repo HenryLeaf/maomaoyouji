@@ -14,3 +14,4 @@ output:not(:empty),.close{position:fixed;left:50%;top:19%;transform:translateX(-
  button{padding:0 clamp(5px,1.9vw,10px)}
  strong{letter-spacing:0;font-size:14px;padding:8px}
 }
+output:not(:empty){top:var(--note-top,19%);bottom:var(--note-bottom,auto)}

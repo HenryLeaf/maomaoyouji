@@ -8,16 +8,16 @@ import re
 import review
 
 
-def collect(folder):
+def collect(folder, minimum=10):
     rounds = sorted(
-        (p for p in folder.iterdir() if p.is_dir() and re.fullmatch(r'R[1-9][0-9]*', p.name)),
-        key=lambda p: int(p.name[1:]),
+        (p for p in folder.iterdir() if p.is_dir() and re.fullmatch(r'R[1-9][0-9]*|[0-9]{2,}', p.name)),
+        key=lambda p: int(p.name.removeprefix('R')),
     )
     if not rounds:
         raise ValueError('需要 R1 开始的逐轮档案')
     series = []
     for i, path in enumerate(rounds, 1):
-        if path.name != f'R{i}':
+        if path.name not in (f'R{i}', f'{i:02d}'):
             raise ValueError(f'缺少 R{i}，请先补齐原卷')
         roles = []
         digest = None
@@ -33,7 +33,7 @@ def collect(folder):
             lines = text.splitlines()
             start = next(j for j, line in enumerate(lines) if line.strip().startswith('|'))
             roles.append({'diary': chr(10).join(lines[2:start]).strip(), 'score': review.table(text)[2:]})
-        full = sum(row[1] == '10' for r in roles for row in r['score'])
+        full = sum(review.meets(row[1], minimum) for r in roles for row in r['score'])
         series.append({'hash': digest, 'roles': roles, 'full': full})
     return series
 
@@ -61,7 +61,7 @@ aside{position:sticky;top:14px;background:#fffdf9;padding:22px 26px;border-radiu
 #tabs button{font-size:14px;background:#f0e9df}.current{background:#eee5d7}
 @media(max-width:820px){.grid{display:block}aside{margin-top:18px;position:static}main{padding:20px 3vw}table{font-size:14px}th{max-width:145px}header strong{font-size:34px}td{padding:4px 2px}td button{padding:5px 2px}#rounds{margin:12px 0}}
 </style>
-<main><header><div><small>猫猫游记　 /　m3d</small><h1>@CITY@试住簿</h1></div><div><strong id="total"></strong> / 45 格十分</div></header>
+<main><header><div><small>猫猫游记　 /　m3d</small><h1>@CITY@试住簿</h1></div><div><strong id="total"></strong> / 45 格达到 @MIN@ 分</div></header>
 <nav id="rounds" aria-label="选择试住轮次"></nav>
 <div class="grid"><section><table><thead><tr><th style="text-align:left">独立评分</th><th>编剧</th><th>画面</th><th>声音</th></tr></thead><tbody id="matrix"></tbody></table>
 <small>点任一分数读原评。待验单列，每一格取自当轮原卷。</small></section>
@@ -85,7 +85,7 @@ function render(){
  r.score.forEach((rec,i)=>{
   let tr=get('matrix').insertRow();if(i===item)tr.className='current'
   let th=document.createElement('th');th.scope='row';th.textContent=rec[0];tr.appendChild(th)
-  doc.roles.forEach((a,j)=>{let score=a.score[i][1],cls=score==='10'?'full':score==='待验'?'unknown':+score<8?'low':''
+  doc.roles.forEach((a,j)=>{let score=a.score[i][1],cls=score==='待验'?'unknown':+score>=@MIN@?'full':'low'
    let el=button(tr.insertCell(),score,()=>{cat=j;item=i;render();if(innerWidth<=820)get('detail').scrollIntoView({block:'start'})},i===item&&j===cat?'active':cls)
    el.setAttribute('aria-label',roles[j]+' '+rec[0]+' '+score)})
  })
@@ -108,13 +108,15 @@ def main():
     parser.add_argument('folder', type=Path, help='包含 R1、R2 等子目录的试住档案')
     parser.add_argument('output', type=Path)
     parser.add_argument('--city', required=True)
+    parser.add_argument('--minimum', type=int, choices=range(1, 11), default=10,
+                        help='逐格下限，与 review.py 相同')
     args = parser.parse_args()
     if args.output.suffix.lower() != '.html' or args.output.name in ('city.html', args.city + '.html'):
         parser.error('请指定独立的试住簿 HTML 文件，保留原有地图')
     try:
-        series = collect(args.folder)
+        series = collect(args.folder, args.minimum)
         data = json.dumps(series, ensure_ascii=False).replace('<', chr(92) + 'u003c')
-        page = PAGE.replace('@DATA@', data).replace('@CITY@', html.escape(args.city))
+        page = PAGE.replace('@MIN@', str(args.minimum)).replace('@DATA@', data).replace('@CITY@', html.escape(args.city))
         args.output.write_text(page, encoding='utf-8')
     except (OSError, ValueError) as error:
         parser.error(str(error))

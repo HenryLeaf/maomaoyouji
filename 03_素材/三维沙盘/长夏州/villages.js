@@ -1,4 +1,4 @@
-import {bank as B,river,shore,blocks,deck,spans,landings} from './map.js'
+import {sill,bank as B,river,shore,blocks,deck,spans,landings} from './map.js'
 import {PI,sin,cos,abs,hypot,min,max,pick,rand,white,timber,oak,tile,stone} from './craft.js'
 import {body} from '../共同营造/世界.js'
 export function villages({put,box,ball,beam},cat){
@@ -6,7 +6,7 @@ export function villages({put,box,ball,beam},cat){
  const homes=[]
  function house(x,z,w,d,yaw=0,tall=false,studio=false){
   const C=cos(yaw),S=sin(yaw),W=(abs(C)*w+abs(S)*d)/2,D=(abs(C)*d+abs(S)*w)/2
-  if([-1,0,1].some(i=>[-1,0,1].some(j=>shore(x+W*i,z+D*j)<.92)))return
+  if([-1,0,1].some(i=>[-1,0,1].some(j=>shore(x+W*i,z+D*j)<.92||Math.abs(x+W*i+32)<3.72&&z+D*j>7&&z+D*j<12.92)))return
   if(blocks.some(h=>abs(h.x-x)<W+h.w+.58&&abs(h.z-z)<D+h.d+.52))return
   blocks.push({x,z,w:W+.12,d:D+.12,studio,east:S>.5,f:d/2,half:w/2})
   const plaster=pick([0xfff6d8,0xf3e6c6,0xfff9ec,0xf1e1be]),roof=pick(roofs)
@@ -25,6 +25,25 @@ export function villages({put,box,ball,beam},cat){
    part(0,.23,f,w,.46,.09,timber)
    part(0,.466,f-.315,w,.036,.75,oak)
    part(0,.114,0,w,.042,d,oak)
+   const {plank,angle}=sill
+   part(0,.135+plank.y,f+plank.q,w-.2,plank.thick,plank.length,0xba895a,-angle)
+   for(let j=1;j<9;j++){
+    const [v,q]=sill.point(j/9)
+    part(0,.137+v,f+q,w-.2,.006,.018,oak,-angle)
+   }
+   // 藤席和收沿，给窗下留一块真能睡的平地。
+   for(let j=0;j<15;j++)part(-.83,.142,-f+.31+j*.032,.64,.014,.031,j%3?0xe4c183:0xd2a95e)
+   for(const a of [-1,1]){
+    part(-.83+a*.27,.15,-f+.534,.03,.005,.49,0x427472)
+    part(a*(w/2-.13),.303,f-.69,.063,.335,.06,timber)
+    part(a*(w/2-.17),.296,f-1.03,.059,.25,.07,timber)
+    part(a*(w/2-.17),.804,f-.04,.055,.68,.055,timber)
+   }
+   for(let j=-4;j<=4;j++)part(j*.27,.487,f-.32,.003,.004,.71,0x995d38)
+   part(0,.47,f-.693,w-.14,.046,.028,timber)
+   part(0,.861,-f-.12,1.22,.045,.39,tile,-.22)
+   for(let i=0;i<5;i++)part(-.38+i*.19,.751,-f-.29,.18,.155,.013, S>.5?0x286467:0xb67845)
+
   }
   for(let i=0;i<6;i++){
    const span=d*(1-i/6)
@@ -66,7 +85,7 @@ export function villages({put,box,ball,beam},cat){
     part(.41,.622,f+.29,.135,.19,.135,0xe37a39,0,'win')
    }
   }
-  homes.push({x,z})
+  homes.push({x,z,w,d,yaw,h,tall,studio,part})
  }
  function lane(x,z,w,d){
   const along=w>d,n=Math.ceil(max(w,d)/.64),unit=max(w,d)/n

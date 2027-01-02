@@ -46,7 +46,7 @@ const mask=new T.SphereGeometry(1,48,32)
 const {sin,cos,abs,max}=Math
 const step=T.MathUtils.smoothstep
 const V=T.Vector3
-function catModel(parent,animals,{coat,pose='loaf',size=1,yaw=0,look=0,tilt=0,x,y,z,full=1,seed=0,overhang=false,coatlet,hat=false}){
+function catModel(parent,animals,{coat,pose='loaf',size=1,yaw=0,look=0,tilt=0,x,y,z,full=1,seed=0,overhang=false,coatlet,hat=false,articulated=false}){
  const [base,accent,iris,pattern,white]=coats[coat]
  const fur=new T.Color(base),dark=new T.Color(accent),milk=new T.Color(cream)
  const russet=new T.Color(0xd97731)
@@ -123,6 +123,7 @@ function catModel(parent,animals,{coat,pose='loaf',size=1,yaw=0,look=0,tilt=0,x,
   for(let j=-1;j<2;j++)ball(a+j*.016,b-.005,d+.024,.013,.016,.018,sock)
  }
  contact(root,-.02,.001,0,up?.274:.257,.146*full)
+ const wrists=[]
  if(up||sitting){
   if(up){
    add(smooth,-.019,.213,0,.217,.099,.094*full,'body')
@@ -155,8 +156,29 @@ function catModel(parent,animals,{coat,pose='loaf',size=1,yaw=0,look=0,tilt=0,x,
     cord([[.135,.085,.082],[.147,.043,.124],[.153,.024,.18],[.155,-.078,.231]],.026,sock)
     ball(.155,-.083,.232,.031,.027,.037,sock)
    }else{
-    ball(.094+a*.047,.041,.091,.039,.035,.064,sock)
-    paw(.104+a*.048,.024,.133)
+    if(!articulated){
+     ball(.094+a*.047,.041,.091,.039,.035,.064,sock)
+     paw(.104+a*.048,.024,.133)
+    }else{
+     // 一条连贯的前臂。沿肘到掌骨渐收，趾尖只在末端露出。
+     const trunk=parts.splice(0)
+     const arm=new T.SphereGeometry(1,24,20)
+     const p=arm.attributes.position
+     for(let i=0;i<p.count;i++){
+      const t=(1-p.getY(i))*.5,x=p.getX(i),z=p.getZ(i)
+      p.setXYZ(i,.096+a*.044+x*(.045-.016*t)+a*.005*t,
+       .027+.058*(1-t)**1.8+z*(.023+.028*(1-t)**2),
+       .008+.161*t)
+     }
+     arm.computeVertexNormals()
+     add(arm,0,0,0,1,1,1,sock)
+     for(let j=-1;j<=1;j++)ball(.096+a*.048+j*.013,.021,.149-.003*Math.abs(j),.012,.014,.019,sock)
+     const wrist=finish()
+     wrist.position.set(.094+a*.047,.06,.065)
+     wrist.geometry.translate(-wrist.position.x,-wrist.position.y,-wrist.position.z)
+     wrists.push(wrist)
+     parts.push(...trunk)
+    }
    }
   }
  }
@@ -223,7 +245,9 @@ function catModel(parent,animals,{coat,pose='loaf',size=1,yaw=0,look=0,tilt=0,x,
   const ear=pattern==='calico'||pattern==='pinto'?a===1&&pattern==='calico'?russet:dark:fur
   add(new T.ConeGeometry(1,1,5),.068*a,.077,-.006,.048,.107,.043,ear,0,0,-a*.31)
   add(new T.ConeGeometry(1,1,5),.068*a,.078,.009,.033,.082,.034,0xd78f78,0,0,-a*.31)
-  if(asleep){
+  if(articulated){
+   // 眼睑另做，随同一颗头转动。
+  }else if(asleep){
    cord([[a*.023,.005,.094],[a*.041,.001,.089],[a*.061,.006,.078]],.0026,ink,6)
   }else{
    ball(.044*a,.007,.083,.019,.018,.012,0x49382a)
@@ -240,7 +264,27 @@ function catModel(parent,animals,{coat,pose='loaf',size=1,yaw=0,look=0,tilt=0,x,
   for(let i=0;i<21;i++)cord([[0,.166,0],[.09*sin(i*.3),.126,.09*cos(i*.3)],[.18*sin(i*.3),.083,.18*cos(i*.3)]],.0019,0x735737,3)
  }
  const head=finish()
- if(!asleep)for(const a of [-1,1]){
+ let lids
+ if(articulated){
+  const eyes=new T.Group();head.add(eyes)
+  const line=new T.Group();head.add(line)
+  for(const a of [-1,1]){
+   ball(.044*a,.007,.083,.019,.018,.012,0x49382a)
+   ball(.044*a,.006,.087,.017,.017,.011,iris)
+   ball(.043*a,.008,.09,.011,.016,.009,0x142028)
+   const open=finish();eyes.add(open)
+   const glint=new T.Mesh(sphere,bead)
+   glint.scale.setScalar(.004);glint.position.set(.043*a-.005,.015,.099);eyes.add(glint)
+   cord([[a*.023,.005,.094],[a*.041,.001,.089],[a*.061,.006,.078]],.0026,ink,6)
+   line.add(finish())
+  }
+  lids=value=>{
+   eyes.scale.y=Math.max(.01,value)
+   eyes.visible=value>.13
+   line.visible=!eyes.visible
+  }
+  lids(asleep?0:1)
+ }else if(!asleep)for(const a of [-1,1]){
   const glint=new T.Mesh(sphere,bead)
   glint.scale.setScalar(.004)
   glint.position.set(.043*a-.005,.015,.099)
@@ -249,7 +293,7 @@ function catModel(parent,animals,{coat,pose='loaf',size=1,yaw=0,look=0,tilt=0,x,
  head.position.set(up?.182:.111,up?.341:sitting?.301:asleep?.117:dip?.178:.207,dip?.067:up||sitting?0:.028)
  head.scale.set(.74,.91,.9)
  head.rotation.set(tilt,look,0,'YXZ')
- animals.push({root,body,head,tail,up,asleep,look,tilt,coat,overhang})
+ animals.push({root,body,head,tail,wrists,lids,up,asleep,look,tilt,coat,overhang})
  return root
 }
 

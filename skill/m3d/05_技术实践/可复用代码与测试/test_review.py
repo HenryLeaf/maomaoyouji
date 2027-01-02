@@ -27,8 +27,8 @@ class Audit(unittest.TestCase):
             page = dest / 'probe'
             page.write_bytes(b'fixture')
             digest = hashlib.sha256(page.read_bytes()).hexdigest()
-            def result():
-                return subprocess.run([sys.executable, HERE/'review.py', page, dest],
+            def result(*args):
+                return subprocess.run([sys.executable, HERE/'review.py', page, dest, *args],
                                       capture_output=True).returncode
             self.assertEqual(result(), 2)
             form = FORM.read_text().split('\n| 项目')[1]
@@ -51,6 +51,11 @@ class Audit(unittest.TestCase):
             for score,expected in [('待验',1),('8',1),('11',2),(' ',2)]:
                 path.write_text(sheet.replace('| 10 |', f'| {score} |',1))
                 self.assertEqual(result(), expected)
+            for score, expected in [('待验', 1), ('8', 1), ('9', 0), ('10', 0)]:
+                path.write_text(sheet.replace('| 10 |', f'| {score} |', 1))
+                self.assertEqual(result('--minimum', '9'), expected)
+                self.assertEqual(result(), 0 if score == '10' else 1)
+            self.assertEqual(result('--minimum', '11'), 2)
             path.write_text(sheet.replace('· R1', '· R2'))
             self.assertEqual(result(), 2)
             path.write_text(sheet.replace('程序测试', '') + '\n迟交的日记')
