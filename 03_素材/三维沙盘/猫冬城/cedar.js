@@ -3,7 +3,23 @@ import * as T from 'three'
 import {metrics} from '../共同营造/世界.js'
 export const trailX=z=>-244-5*Math.cos((z+24)*.12)
 export const row=[-39,-30.5,-25.7,-18.45,-13.8]
+// South shore of the existing lake. Keep a level cross-section under the
+// walking line, then blend the downhill bank into the surveyed shoreline.
+export const lakeZ=x=>-603-.44*(x-62)+5*Math.sin((x-62)*.16)
+export const lakeHeight=x=>10+.29*(x-62)
+const smooth=T.MathUtils.smoothstep
 export function grade(x,z,y){
+ if(x>46&&x<151&&z< -537&&z> -677){
+  const d=z-lakeZ(x),side=smooth(x,46,59)*(1-smooth(x,135,151))
+  const weight=side*(1-smooth(Math.abs(d),4,d>0?54:24))
+  const path=lakeHeight(x)+Math.max(0,d-4)*.61
+  let h=T.MathUtils.lerp(y,path,weight)
+  if(d<0&&y>0){
+   const bank=Math.max(1,lakeHeight(x)+Math.min(0,d+4)*.81)
+   h=T.MathUtils.lerp(h,Math.min(h,bank),side*smooth(y,0,3))
+  }
+  return h
+ }
  if(z< -41||z> -10||x< -260||x> -236)return y
  const s=T.MathUtils.smoothstep
  const weight=(1-s(Math.abs(x-trailX(z)),2.3,8))*s(z,-41,-36)*(1-s(z,-13,-10))
@@ -52,6 +68,16 @@ export function grove({put,only,beam,pine,ground,detail}){
    }
   })
  }
+ // Keep a single gap on the outside of the second bend.
+ for(let band=0;band<4;band++)for(const side of [-1,1]){
+  for(let j=0;j<18;j++){
+   const i=30+band*36+j*2+Number(side>0)
+   const x=54+5.3*j+band*1.2+sin(i*11)
+   const dz=5.2+band*5.4+.86*cos(i*13)
+   if(side<0&&(x>106-dz*.46&&x<118+dz*.43||ground(x,lakeZ(x)-dz)<2))continue
+   tree(x,lakeZ(x)+side*dz,i)
+  }
+ }
  row.forEach((z,i)=>tree(trailX(z)+4+.32*sin(i*5),z,i))
  ;[-40,-35,-30,-26.5,-16.9,-14.6].forEach((z,i)=>tree(trailX(z)-4+.42*cos(i),z,i+6))
  for(let i=0;i<15;i++){
@@ -64,8 +90,17 @@ export function walker(t,ground){
  const z=-36+t*15,x=trailX(z)
  return [x,ground(x,z),z]
 }
+export function lakeTurn(t){
+ return smooth(t,.77,1)
+}
 export function forestView(i,t,ground,room){
- const [x,y,z]=walker(i===60?t*22/15:t,ground)
+ if(i===60){
+  const turn=lakeTurn(t),x=62+t*51.5,z=lakeZ(x)-1.7*turn,y=ground(x,z)
+  const a=Math.atan2(lakeZ(x+6)-lakeZ(x-2),8)
+  const angle=T.MathUtils.lerp(a,-1.65,turn)
+  return [[x,y+.32/metrics.猫冬城,z],[x+8*Math.cos(angle),y+4.8-6.2*turn,z+8*Math.sin(angle)]]
+ }
+ const [x,y,z]=walker(t,ground)
  const eye=[x,y+.32/metrics.猫冬城,z]
  if(i===60)return [eye,[trailX(z+8),y+5,z+8]]
  if(i===61)return [eye,[room.x-4,room.y+1.28,room.z]]
@@ -77,7 +112,12 @@ export function flurries(){
  const points=[],rand=T.MathUtils.seededRandom
  let seed=91
  const sample=()=>rand(seed++)
- for(let n=0;n<6600;n++){
+ for(let n=0;n<16000;n++){
+  if(n>=6600){
+   const x=53+85*sample()
+   points.push(x,lakeHeight(x)+sample()*20,lakeZ(x)-17+32*sample())
+   continue
+  }
   const x=-264+40*sample(),z=-43+34*sample()
   points.push(x,23+.29*(z+21)+sample()*19,z)
  }

@@ -1,4 +1,4 @@
-import {forestView,walker,trunk,flurries} from './cedar.js'
+import {forestView,walker,trunk,flurries,lakeTurn} from './cedar.js'
 import {restingAt} from './船棚.js'
 import {closeSounds} from '../共同营造/近响.js'
 import {travel as southTravel} from '../共同营造/旅途.js'
@@ -1211,7 +1211,8 @@ function light(){
  flakes.visible=woods&&!spring
  scene.background=null
  if(woods&&!spring){
-  scene.fog=new T.FogExp2(night?0x344766:dusk?0x929fc2:0xc4d3e4,.023)
+  const density=index===60 ? .026-.0215*lakeTurn(+$('foot').value/180) : .023
+  scene.fog=new T.FogExp2(night?0x344766:dusk?0x929fc2:0xc4d3e4,density)
   scene.background=scene.fog.color
  }
  for(const bank of banks)bank.visible=!spring

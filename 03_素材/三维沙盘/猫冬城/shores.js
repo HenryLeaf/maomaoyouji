@@ -1,3 +1,4 @@
+import {lakeZ} from './cedar.js'
 import {seedFrom} from './wards.js'
 import {lot,intersects,inside} from './lots.js'
 
@@ -86,7 +87,9 @@ export function outside(kit,far,skiff){
   const x=r()*1170-497,z=-267-r()*865
   if(basin.shore(x,z)<4||Math.abs(x-218)<20&&z> -705||
     z> -351&&x<315||Math.sin(x*.037)+Math.cos(z*.063+x*.017)<-.45)continue
-  pine(x,z,5+r()*12,false,ground)
+  const h=5+r()*12
+  if(x>50&&x<148&&z<lakeZ(x)+21&&z> -684)continue
+  pine(x,z,h,false,ground)
  }
  for(let i=0;i<4600;i++){
   const x=-1350+r()*540,z=555+r()*502

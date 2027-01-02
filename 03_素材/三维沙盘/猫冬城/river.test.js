@@ -108,3 +108,35 @@ test('Three openings between the west sill and the snowy bend in both directions
   assert.deepEqual(changes.map(([,clear])=>clear),[true,false,true,false,true])
  }
 })
+
+import {lakes,waterField} from './waters.js'
+test('Lake trail climbs between trunks and opens towards the existing island',()=>{
+ const basin=waterField([])
+ const ground=(x,z)=>grade(x,z,basin.height(x,z,0,200))
+ const trees=[]
+ grove({ground,pine(){},detail(){},put(kind,x,y,z,r){
+  if(x>0)trees.push([x,z,r])
+ }})
+ assert(trees.length>90)
+ let last
+ for(let step=0;step<=180;step++){
+  const [eye,aim]=forestView(60,step/180,ground)
+  const [x,y,z]=eye
+  assert(lakes(x,z)>10)
+  if(last)assert(y>last&&y-last<.12)
+  last=y
+  for(const [u,v,r] of trees)assert(Math.hypot(x-u,z-v)>r*1.6)
+  if(step===180){
+   const u=x+(aim[0]-x)*(-853-z)/(aim[2]-z)
+   assert(Math.abs(u-96)<8)
+   for(let k=1;k<200;k++){
+    const a=x+(96-x)*k/200,b=z+(-853-z)*k/200
+    for(const [tx,tz,r] of trees)assert(Math.hypot(a-tx,b-tz)>r)
+    if(k<150)assert(ground(a,b)<y*(1-k/200)+k*.025)
+   }
+  }
+ }
+ for(let x=46;x<=151;x++)for(let z=-700;z<-600;z++){
+  if(lakes(x,z)<=0)assert.equal(grade(x,z,-1),-1)
+ }
+})
