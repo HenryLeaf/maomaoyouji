@@ -26,12 +26,28 @@ export function decorate(r,part,cat){
   part(u,y+.032,v,.149,.064,.149,edge,0,'bud')
   part(u,y+.064,v,.127,.003,.127,0xb5dfdc,0,'post')
  }
- mug(.535,f-.44,.49)
+ const alley=r===rooms[1],brook=r===rooms[2]
+ mug(alley?.756:.535,f-.44,.49)
+ if(alley){
+  // 陶片有薄有厚，半数还没穿绳。窗外两片活动的在生活时钟下挂。
+  for(let i=0;i<5;i++)part(.52+.023*i,.501+.022*i,f-.22,.114,.02,.105,i%2?0x508a82:0xf1cc86,0,'post')
+  part(.67,.97,f+.09,.039,.046,.28,timber)
+  for(let k=0;k<7;k++)part(.48+k*.096,.935-k*.047,-f+.17,.075,.12,.039,k%2?edge:0xe0b673)
+ }else{
  for(let i=0;i<8;i++)part(.48,.49,f-.25+i*.022,.34,.008,.021,i%2?oak:0xe1b980)
  for(let i=0;i<3;i++){
   const x=.38+i*.1
   part(x,.511,f-.17,.052,.032,.119,0xb28863,0,'round')
   part(x,.512,f-.105,.054,.018,.035,0x8e6244,0,'leaf')
+ }
+ }
+ if(brook){
+  for(let i=0;i<6;i++){
+   const t=.36+i*.129
+   part(t,.21,-f+.19,.12,.16,.17,i%2?oak:0x50796f)
+   part(t,.3,-f+.19,.073,.022,.095,0xdabb8a)
+  }
+  for(let i=0;i<9;i++)part(.79+i*.029,.49,f-.33,.02,.021,.46,i%2?0xb19f74:oak)
  }
  for(const s of [-1,1]){
   part(s*(h-.17),.807,f-.1,.11,.6,.012,edge)
@@ -43,8 +59,8 @@ export function decorate(r,part,cat){
  part(h-.213,.233,-f+.238,.215,.197,.26,oak)
  part(h-.213,.355,-f+.238,.14,.072,.14,0xf4bc63,0,'win')
  const [x,z]=roomPoint(r,-.436,f-.325)
- const resident=cat(x,bank+.496,z,r.cat,r===rooms[2]?'sleep':'loaf',.83,r.angle+.3)
- if(resident)resident.userData.neighbour=true
+ const resident=cat(x,bank+.496,z,r.cat,brook?'sleep':'loaf',brook?.98:alley?.89:.78,r.angle+(alley?-.34:.3))
+ if(resident)resident.userData.neighbour=alley?'ceramic':true
 }
 // 最后一段青石边缘磨出的两道青釉碎片，向着水钵。夜里靠帘下的一盏灯找拐角。
 export function laneLife({box,put},cat){
@@ -60,7 +76,7 @@ export function laneLife({box,put},cat){
  for(const [x,z,coat,pose,size,yaw] of [
   [-44.02,-12.71,'patches','loaf',.77,.5],[-43.69,-12.73,'ginger','loaf',.52,-.86],
   [-40.78,-11.37,'blue','sit',.89,2.38],[-38.46,-12.64,'tux','loaf',.94,.88],
-  [-36.15,-9.12,'honey','loaf',.61,2.32],[-38.67,-8.89,'saddle','sleep',.86,-.73],
+  [-36.15,-9.12,'honey','loaf',.61,2.32],[-38.67,-8.89,'patches','loaf',.82,-1.64],
   [-38.58,-4.51,'brown','sit',.9,1.8],[-36.23,-3.11,'blue','loaf',.76,-2.4],
   [-27.81,-4.93,'patches','sit',.69,-.9],[-40.72,-13.76,'peach','loaf',.71,2.4]
  ]){

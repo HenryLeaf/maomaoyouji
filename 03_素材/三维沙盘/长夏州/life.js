@@ -48,6 +48,16 @@ export function household(scene,animals,hear,room=scene,pond=scene){
   const ring=piece(dish,-.018,.053,.019,1,1,1,0xe5bb89,new T.TorusGeometry(1,.042,4,22))
   ring.rotation.x=Math.PI/2;rings.push(ring)
  }
+ const clay=new T.Group()
+ clay.name='橘帘下的陶片'
+ clay.position.set(-41.31,1.52,-9.87)
+ scene.add(clay)
+ for(const sign of [-1,1]){
+  piece(clay,0,-.091,.024*sign,.002,.094,.002,0x755138)
+  piece(clay,0,-.185,sign*.018,.037,.052,.018,sign===1?0x5aa9a1:0xf5ca82)
+ }
+ const host=animals.find(a=>a.root.userData.neighbour==='ceramic')
+ const visitor=animals.find(a=>a.root.userData.verge===-38.67)
  const paw=(a,n,u,l,v)=>a.paws[n](u,l,v)
  let last=-Infinity
  function update(t,camera){
@@ -79,16 +89,34 @@ export function household(scene,animals,hear,room=scene,pond=scene){
    a.head.position.y=a.rest.y+.004*Math.sin(q*2.56)
    a.tail.rotation.y=(a.asleep?.026:.08+.22*listen)*Math.sin(q*1.4)
   }
+  // 同一阵风。对门先抬头，窗口的猫才转向它。两边错开一次慢眨。
+  const breeze=t%17.6
+  const gust=hold(breeze,1.8,2.37,2.88,5.32)
+  clay.rotation.x=.052*Math.sin(t*2.8)+gust*.52*Math.sin((breeze-2.4)*8.8)
+  if(host&&visitor){
+   const look=hold(breeze,2.36,2.96,4.92,6.17)
+   const turn=hold(breeze,3.43,4.66,8.77,10.63)
+   visitor.head.rotation.x=-.41*look-.132*turn
+   visitor.head.rotation.y=.34*look-.07*turn
+   visitor.head.rotation.z=.18*look
+   host.head.rotation.y=.96*gust+.29*turn
+   host.head.rotation.x=.31*turn
+   host.head.rotation.z=-.2*turn
+   if(turn>.8){
+    host.lids(1-hold(breeze,5.69,6.03,6.66,7.1))
+    visitor.lids(1-hold(breeze,7.31,7.84,8.3,8.92))
+   }
+  }
   if(Math.abs(x+36)<13&&Math.abs(z+7)<13){
    // 睡着的橘猫伸爪。白猫先让开，再把下巴搁到它颈窝。
    const p=t%13,s=hold(p,.9,2,5.1,7),give=hold(p,1.6,2.55,5.4,7.2),nest=hold(p,5.4,7.6,11.4,12.9)
    paw(ginger,1,.034*s,.012*s,.043*s)
    ginger.head.position.z=.028+.047*s;ginger.head.rotation.z=-.28*s
    ginger.root.position.z=-7.15-.034*s
-   white.root.position.z=-7.36-.045*give+.071*nest
+   white.root.position.z=-7.36-.04*give+.052*nest
    white.head.rotation.y=.33-.99*give-1.16*nest
    white.head.rotation.x=.34*give+.51*nest
-   white.head.position.set(.111+.039*give-.084*nest,.207+.034*give-.069*nest,.028+.047*nest)
+   white.head.position.set(.111+.039*give-.061*nest,.207+.027*give-.055*nest,.028+.047*nest)
    white.tail.rotation.y=.48*give
    // 白猫靠过来时，橘猫才醒。让出一边，再把头枕回去。
    const rouse=hold(p,7.1,7.91,9.75,11.2)

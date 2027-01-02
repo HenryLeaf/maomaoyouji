@@ -25,8 +25,18 @@ export function terrain(scene){
    pos.setXYZ(i,X,y,Z)
    const a=sin(.03*X+.76*sin(Z/11))+cos(.041*Z+.94*cos(X/14)),field=sin(.14*X+.65*cos(.19*Z))+.61*sin(.17*Z)
    const c=tones[d<.57?0:d<2.15?2:field+a*.46>1.1?3:a<-1.4?4:a>.66?6:field<-.35?7:1]
-   const l=.89+.13*r()
+   const l=.932+.046*r()+.027*sin(.25*X+.12*Z)
    colors.set([c.r*l,c.g*l,c.b*l],i*3)
+  }
+  // 草色顺着坡面缓慢过渡，保留贴水的滩线。
+  const src=colors.slice(),stride=n+1
+  for(let j=1;j<n;j++)for(let i=1;i<n;i++){
+   const k=j*stride+i
+   if(pos.getY(k)<.54)continue
+   for(let b=0;b<3;b++){
+    const a=k*3+b
+    colors[a]=.36*src[a]+.16*(src[a-3]+src[a+3]+src[a-3*stride]+src[a+3*stride])
+   }
   }
   mesh.setAttribute('color',new T.BufferAttribute(colors,3))
   mesh.computeVertexNormals()

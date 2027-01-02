@@ -26,6 +26,7 @@ export function wander(eye,orbit,floor,changed){
  function cancel(){
   cancelAnimationFrame(frame);frame=null;last=null
   refresh()
+  if(walking&&!row.hidden)changed(false)
  }
  function tick(now){
   if(!walking||document.hidden)return cancel()
@@ -59,6 +60,7 @@ export function wander(eye,orbit,floor,changed){
   frame=requestAnimationFrame(tick)
  }
  goal.onchange=()=>{cancel();changed(false)}
+ document.getElementById('turn').addEventListener('click',cancel,true)
  window.addEventListener('keydown',e=>{if(frame&&/^(Key[WASDQEG]|Escape|Space)$/.test(e.code))cancel()},true)
  window.addEventListener('pointerdown',e=>{if(frame&&e.target!==button)cancel()},true)
  window.addEventListener('blur',cancel)
@@ -72,11 +74,13 @@ export function wander(eye,orbit,floor,changed){
   if(tip.parentElement!==row)row.append(tip)
   if(!frame&&(!home||x!==row.x||z!==row.z)){refresh();row.x=x;row.z=z}
   const p=points[0]
-  if(!p){tip.textContent='往石路靠';return true}
+  if(!p){tip.classList.remove('bearing');tip.textContent='往石路靠';return true}
   const dx=p[0]-x,dz=p[1]-z
   const b=Math.atan2(dx*axis[0]+dz*axis[2],-dx*axis[8]-dz*axis[10])
   const remaining=points.reduce((sum,[u,v],j)=>j?sum+Math.hypot(u-points[j-1][0],v-points[j-1][1]):sum,dist(p))
-  tip.textContent=remaining<.11?'到了':'↑↗→↘↓↙←↖'[(Math.round(b*4/Math.PI)+8)%8]+' '+remaining.toFixed(1)+' m'
+  tip.classList.toggle('bearing',remaining>=.105)
+  tip.style.setProperty('--dir',b+'rad')
+  tip.textContent=remaining<.105?(frame?'转身中':'到了'):remaining.toFixed(1)+' m'
   return true
  }}
 }
