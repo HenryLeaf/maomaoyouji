@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>衔蝉城 · 雨巷 ｜ 鱼市至半坡</title>
+<link rel="icon" href="data:,">
+<style>
+*{margin:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{color:#fff5e4;--gold:#f8d198;--paper:#fff5e4;--gap:clamp(20px,3.3vw,62px);--glass:rgba(21,19,30,.61);--line:1px solid #ffe7ce55;font-family:"Songti SC","STSong","Noto Serif CJK SC","SimSun",serif}
+body,html{width:100%;height:100%;overflow:hidden;background:#181726;touch-action:none;user-select:none}
+canvas,#vignette,#hud{position:fixed;inset:0;width:100%!important;height:100%!important}
+canvas{display:block;cursor:grab;outline:none}canvas:active{cursor:grabbing}
+#vignette,#hud,#smallrain{pointer-events:none}
+#vignette{background:radial-gradient(ellipse 93% 96% at center,transparent 42%,#110c224d 86%,#08081787)}
+#hud{background:linear-gradient(#0f0c1b64,transparent 24%,transparent 72%,#0f0d1cd6);transition:opacity .28s;text-shadow:0 2px 9px #0b0715}
+button{font:inherit;font-weight:500;color:inherit;cursor:pointer;pointer-events:auto;line-height:1;background:none;border:none;display:flex;align-items:center;justify-content:center;gap:9px;transition:color .18s,background-color .18s}
+button:hover,button:focus-visible{color:var(--gold)}button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+svg{width:19px;height:19px;stroke:currentColor;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round;fill:none}
+header,aside,footer{position:absolute;display:flex;align-items:center;gap:11px}
+header{left:var(--gap);top:max(4.55vh,env(safe-area-inset-top));align-items:flex-start}
+h1{font-weight:600;font-size:clamp(26px,2.63vw,43px);letter-spacing:.155em;line-height:1.25}
+#seal{background:#a53229;border:1px solid #ffb783c7;padding:4px 2px 3px;letter-spacing:.07em;writing-mode:vertical-rl;color:#ffebcc;border-radius:3px;font-size:clamp(11px,1.02vw,16px);transform:rotate(3deg);line-height:1.1;margin:2px 0 0 -6px}
+header small{display:block;letter-spacing:.29em;font-size:12px;color:#efdaca;margin:9px 0 0 2px}
+header i{display:inline-block;width:25px;height:1px;background:#dfc9ac;vertical-align:middle;margin:0 7px 2px 4px}
+aside{right:var(--gap);top:4.8vh;align-items:start}
+.round,#play,#light,#choices{background:var(--glass);border:var(--line);backdrop-filter:blur(12px);border-radius:30px}
+.round,#light,#play{height:41px;font-size:14px;letter-spacing:.08em}
+.round{width:41px}#light{padding:0 15px}#light svg:last-child{width:12px}
+#play{position:absolute;right:var(--gap);bottom:5vh;padding:0 20px 0 17px;gap:10px;height:42px}
+#play svg{width:14px;height:14px;fill:currentColor;stroke:none}
+#play[aria-pressed=true],#sound[aria-pressed=true]{border-color:#eab77a;color:var(--gold)}
+#choices{position:absolute;top:49px;left:0;width:106px;border-radius:14px;padding:5px}
+#choices button{width:100%;border-radius:10px;height:35px;font-size:14px;letter-spacing:.13em}
+#choices button[aria-pressed=true]{color:var(--gold);background:#ffd59820}
+footer{bottom:5.7vh;left:var(--gap);gap:7px;font-size:13px;font-family:"PingFang SC","Noto Sans CJK SC",sans-serif;color:#fff1dfeb}
+kbd{border:var(--line);display:inline-grid;place-items:center;font:12px Arial;border-radius:5px;width:22px;height:23px;margin-right:-3px;background:#13101b50}footer svg{margin-left:10px;width:17px;opacity:.86}
+nav{position:absolute;bottom:4.6vh;left:50%;transform:translateX(-50%);display:flex;width:clamp(328px,36vw,625px);justify-content:space-between}
+nav:before,#ink{content:"";position:absolute;top:10px;left:8%;right:8%;height:1px;background:#ffeaca77}
+#ink{width:0;background:var(--gold)}
+nav button{font-size:13px;letter-spacing:.14em;position:relative;width:16%;height:49px;padding:21px 0 0;text-indent:.14em;color:#f4eee5df;text-shadow:0 1px 5px #0b0715}
+nav button:before{content:'';position:absolute;inset:7px auto auto 50%;width:7px;height:7px;background:var(--paper);transform:translateX(-50%) rotate(45deg)}
+nav button[aria-current]{color:var(--gold);font-weight:bold}
+nav button[aria-current]:before{background:var(--gold);box-shadow:0 0 0 3px #54382a,0 0 0 4px var(--gold),0 0 14px #ff9d5c}
+#pad,#swipe{display:none}
+#back{position:absolute;top:14px;right:18px;visibility:hidden;opacity:0;transition:opacity .28s}
+.peek #hud{opacity:0;visibility:hidden}.peek #back{visibility:visible;opacity:.52}.peek #back:hover{opacity:1}
+#smallrain{display:none;mix-blend-mode:screen}.soft #smallrain{display:block}
+#notice{position:absolute;inset:auto 0 17%;font:13px sans-serif;color:#ffdfb5;text-align:center;pointer-events:none}
+@media(max-width:900px),(pointer:coarse){
+ footer{display:none}nav{left:var(--gap);transform:none;bottom:4vh}
+ #play{bottom:5vh}#pad,#swipe{display:grid;place-items:center;position:absolute;bottom:19%;font-size:12px;color:#fff4dfce}
+ #pad{left:var(--gap);background:#100c213d;border:var(--line);width:92px;height:92px;border-radius:50%;pointer-events:auto}
+ #pad b{border:1px solid #fff0d6ab;background:#eedac429;width:38px;height:38px;border-radius:100%}
+ #swipe{right:var(--gap);letter-spacing:.15em;bottom:21%}
+}
+@media(max-width:620px){
+ :root{--gap:18px}header,aside{top:max(22px,env(safe-area-inset-top))}aside{gap:5px}
+ h1{letter-spacing:.085em;font-size:23px}#seal{font-size:10px;padding:3px 2px;margin-top:0}
+ header small{font-size:10px;margin:6px 0 0 0}header i{width:14px}
+ .round,#light{height:35px;font-size:12px}.round{width:35px}#light{padding:0 10px;gap:6px}#light svg:first-child{display:none}
+ #choices{left:-12px;top:43px;width:88px}#choices button{font-size:13px}
+ nav{width:calc(100% - 36px);bottom:max(22px,env(safe-area-inset-bottom))}
+ #play{bottom:calc(17% + 39px);font-size:13px;padding:0 14px;height:39px}#swipe{bottom:17%}#pad{bottom:16%}
+ #notice{bottom:11%}
+}
+@media(max-height:480px){
+ header,aside{top:15px}header small,#swipe{display:none}#pad{bottom:22%;width:69px;height:69px}nav{bottom:3px;width:53%}#play{bottom:12px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body>
+<div id="vignette"></div>
+<canvas id="smallrain" aria-hidden="true"></canvas>
+<div id="hud">
+<header><div><h1>衔蝉城</h1><small>鱼市<i></i>半坡</small></div><span id="seal">雨巷</span></header>
+<aside>
+<button id="light" aria-expanded="false" aria-label="切换天色"><svg viewBox="0 0 24 24"><path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 11.5 1A3.5 3.5 0 0 1 19 14H5M8 17l-1 3m6-3-1 4m6-4-1 3"/></svg><span>暮雨</span><svg viewBox="0 0 16 16"><path d="m3 6 5 5 5-5"/></svg></button>
+<div id="choices" hidden><button aria-pressed="true">暮雨</button><button>灯夜</button><button>雨霁</button></div>
+<button id="sound" class="round" aria-label="雨声" aria-pressed="false" title="雨声 · M"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9H3z"/><path id="wave" d="m17 10 5 5m0-5-5 5"/></svg></button>
+<button id="hide" class="round" aria-label="隐藏界面" title="隐藏界面 · H"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5"/></svg></button>
+</aside>
+<nav aria-label="移步到沿途景点"><i id="ink"></i></nav>
+<footer><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 行走 <svg viewBox="0 0 20 24"><rect x="3" y="2" width="14" height="20" rx="7"/><path d="M10 6v4"/></svg>拖动转向</footer>
+<button id="play" title="沿巷漫步 · 空格" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M2 1 15 8 2 15Z"/></svg><span>沿巷漫步</span></button>
+<div id="pad" aria-label="移动摇杆"><b></b></div><span id="swipe">滑动转向</span>
+<div id="notice" role="status"></div>
+</div>
+<button class="round" id="back" title="显示界面 · H" aria-label="显示界面"><svg viewBox="0 0 24 24"><path d="M9 3v6H3m12-6v6h6M9 21v-6H3m12 6v-6h6"/></svg></button>
+<script>/*RAIN*/</script></body></html>
