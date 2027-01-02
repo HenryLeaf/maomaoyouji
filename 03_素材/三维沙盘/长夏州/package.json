@@ -1,0 +1,15 @@
+{
+  "name": "changxia",
+  "version": "1.0.0",
+  "description": "长夏州 · 莲溪的夏天",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test flight.test.js && node check.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.180.0"
+  },
+  "private": true
+}
