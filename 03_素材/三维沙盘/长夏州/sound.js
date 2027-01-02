@@ -144,7 +144,7 @@ export function summerSound(){
    return axis ? .66*(u*axis[0]+v*axis[2])/max(1,hypot(u,v)):0
   }
   const limb=side(-36.25,-8.9),quay=side(-40,-16.9)
-  const ceramic=near(hypot(x+41.31,z+9.87),2.6)
+  const ceramic=near(hypot(x+41.31,z+9.87),3.4)
   windBell.pan.setTargetAtTime(side(-41.31,-9.87),ctx.currentTime,.08)
   const waterline=near(hypot(x+34.88,z+7.7),4.2)
   const slap=side(-34.88,-7.7)
@@ -164,8 +164,8 @@ export function summerSound(){
   if(t>nextLap){
    splash=.35+random()*.62;nextLap=t+1.42+random()*4.6
   }
-  if(ceramic>.085&&day-lastDay<.75&&Math.floor((day-2.4)/17.6)>Math.floor((lastDay-2.4)/17.6))
-   chime(.0054*ceramic)
+  if(ceramic>.085&&day-lastDay<1.25&&Math.floor((day-2.4)/17.6)>Math.floor((lastDay-2.4)/17.6))
+   chime(.009*ceramic)
   lastDay=day
   const wave=.39+.21*sin(1.36*t+1.7*sin(.47*t))+.125*sin(3.82*t)+.068*sin(5.49*t)
   const wash=splash*Math.max(0,Math.sin(t*1.87+.87*Math.sin(t*.71)))**3

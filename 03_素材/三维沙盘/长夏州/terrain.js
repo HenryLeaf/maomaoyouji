@@ -1,7 +1,10 @@
 import * as T from 'three'
 import {shoreAt,clearRiver,approach,lake} from './waterways.js'
-import {random} from './map.js'
 const {sin,cos,abs,max,min,hypot}=Math
+// 旱地和近岸同一片草色，分块只决定顶点密度。越远离水线，坡色越舒展。
+export function meadow(x,z){
+ return .5+.25*sin(.016*x+.72*cos(.025*z))+.18*cos(.029*z+.92*sin(x*.013))+.07*sin(.049*x+.033*z)
+}
 
 // 远望保留河道。近水只细分取景点所在的岸段，移出更远的一圈后归还网格。
 export function terrain(scene){
@@ -17,16 +20,25 @@ export function terrain(scene){
  const size=64,tiles=[]
  function patch(tile,n){
   const {x,z}=tile,mesh=new T.PlaneGeometry(size,size,n,n).rotateX(-Math.PI/2)
-  const pos=mesh.attributes.position,colors=new Float32Array(pos.count*3),r=random(tile.key)
+  const pos=mesh.attributes.position,colors=new Float32Array(pos.count*3)
   for(let i=0;i<pos.count;i++){
-   const X=pos.getX(i)+x,Z=pos.getZ(i)+z,d=tile.wet?shoreAt(X,Z):80
+   let X=pos.getX(i)+x,Z=pos.getZ(i)+z
+   if(!tile.wet&&i%(n+1)>0&&i%(n+1)<n&&i>n&&i<n*(n+1)){
+    X+=.24*size/n*sin(.36*X+.24*Z)
+    Z+=.21*size/n*cos(.39*Z-.31*X)
+   }
+   const d=tile.wet?shoreAt(X,Z):80
    const distance=max(0,abs(X-950)-1630,abs(Z-750)-1550)
    const y=max(-2.6,min(.55,d*.69))+distance*(.045+.026*cos(Z/120)+.022*sin(X/98))
    pos.setXYZ(i,X,y,Z)
-   const a=sin(.03*X+.76*sin(Z/11))+cos(.041*Z+.94*cos(X/14)),field=sin(.14*X+.65*cos(.19*Z))+.61*sin(.17*Z)
-   const c=tones[d<.57?0:d<2.15?2:field+a*.46>1.1?3:a<-1.4?4:a>.66?6:field<-.35?7:1]
-   const l=.932+.046*r()+.027*sin(.25*X+.12*Z)
-   colors.set([c.r*l,c.g*l,c.b*l],i*3)
+   const blend=meadow(X,Z),margin=min(1,max(0,(d-.45)/2.1))
+   const overbank=max(0,1-d/12)
+   const l=.97+overbank*.043*sin(X*.55+Z*.15)
+   const a=tones[4],b=tones[3],c=tones[0]
+   const t=.13+.72*blend
+   colors.set([(c.r*(1-margin)+margin*(a.r+(b.r-a.r)*t))*l,
+    (c.g*(1-margin)+margin*(a.g+(b.g-a.g)*t))*l,
+    (c.b*(1-margin)+margin*(a.b+(b.b-a.b)*t))*l],i*3)
   }
   // 草色顺着坡面缓慢过渡，保留贴水的滩线。
   const src=colors.slice(),stride=n+1
@@ -48,7 +60,7 @@ export function terrain(scene){
   const wet=abs(z-clearRiver(x))<105||abs(x)<520&&abs(z)<259||
     (abs(x-lake[0]-40)<170&&z<lake[1]+174&&z>-110)
   const tile={x,z,key:(a+137)*1537+b,wet}
-  tile.base=patch(tile,wet?12:2)
+  tile.base=patch(tile,wet?12:5)
   tiles.push(tile)
  }
  return camera=>{

@@ -248,3 +248,24 @@ test('柳窝原地回身，身边水汊与柳枝各自换边。橘帘一阵风�
  at(-27,-4,19.88);at(-27,-4,20.12);at(-40.37,-9.415,20.51)
  assert.equal(notes.length,4)
 })
+for(const [name,a,frames] of [
+ ['柳窝白猫',at.white,130],
+ ['巷口三花',animals.find(a=>a.root.userData.verge===-38.67),176],
+ ['对窗花猫',animals.find(a=>a.root.userData.neighbour==='ceramic'),176]
+])test(name+'转头期间，鼻尖、眼珠和胡须根不能藏在自己的肩膀里',()=>{
+ const p=new T.Vector3(),v=new T.Vector3(),cast=new T.Raycaster()
+ const self=a.root.children.filter(o=>o.isMesh&&o!==a.head&&!o.material.transparent)
+ const failures=[]
+ for(let frame=0;frame<frames;frame++){
+  const t=frame/10
+  near(t,-36,-7)
+  a.root.updateMatrixWorld(true)
+  for(const pt of [[0,-.016,.116],[.044,.006,.102],[-.044,.006,.102],[.02,-.027,.11],[-.02,-.027,.11]]){
+   p.set(...pt).applyMatrix4(a.head.matrixWorld)
+   v.set(0,0,1).transformDirection(a.head.matrixWorld)
+   cast.set(p.clone().addScaledVector(v,.06),v.negate())
+   if(cast.intersectObjects(self,false).some(h=>h.distance<=.06)){failures.push(frame);break}
+  }
+ }
+ assert.deepEqual(failures,[])
+})

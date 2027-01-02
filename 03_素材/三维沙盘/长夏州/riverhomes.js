@@ -4,7 +4,7 @@ import {oak,timber} from './craft.js'
 export const rooms=[
  {x:-37.91,z:-10.37,angle:Math.PI,cat:'tortie',edge:0x207775},
  {x:-42.6,z:-9.2,angle:Math.PI/2,cat:'peach',edge:0xb7673a},
- {x:-37.8,z:1.2,angle:Math.PI/2,cat:'socks',edge:0x416798}
+ {x:-37.8,z:1.2,angle:Math.PI/2,cat:'grey',edge:0x416798}
 ]
 export const roomAt=(x,z)=>rooms.find(r=>r.x===x&&r.z===z)
 export function roomPoint(r,u,v){
@@ -55,7 +55,7 @@ export function decorate(r,part,cat){
  }
  part(0,1.09,f+.11,h*2,.039,.32,timber,.12)
  for(let i=0;i<14;i++)part((i-6.5)*h*.13,1.02,f+.21,h*.126,.134+.012*(i%4),.019,i%4?edge:0xe3cc98)
- for(let i=0;i<12;i++)part(-.436,.49,f-.53+.037*i,.54,.011,.036,i%4?0xe5c28e:edge)
+ for(let i=0;i<12;i++)part(-.436,.49,f-.53+.037*i,.54,.011,.036,i%4?(brook?0xffdc90:0xe5c28e):edge)
  part(h-.213,.233,-f+.238,.215,.197,.26,oak)
  part(h-.213,.355,-f+.238,.14,.072,.14,0xf4bc63,0,'win')
  const [x,z]=roomPoint(r,-.436,f-.325)

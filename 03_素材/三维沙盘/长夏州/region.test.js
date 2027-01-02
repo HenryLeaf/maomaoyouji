@@ -241,3 +241,15 @@ test('本城三户都可从廊下步入、登窗、原路回到柳窝，七个�
  assert(!clear(stand,[-45.9,-12],destinations[0].slice(1,3)))
  laneLife(w,(x,y,z)=>{assert.equal(stand(x,z),y);return cat(x,y,z)})
 })
+
+import {meadow} from './terrain.js'
+test('平原草色连续越过分块边界，邻近坡地不重复同一块纹样',()=>{
+ const tones=new Set()
+ for(let x=-448;x<=448;x+=64)for(let z=-384;z<384;z+=4){
+  const v=meadow(x,z)
+  assert(v>=0&&v<=1)
+  assert(Math.abs(meadow(x-.01,z)-meadow(x+.01,z))<.001)
+  tones.add(v.toFixed(3))
+ }
+ assert(tones.size>300)
+})

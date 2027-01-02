@@ -106,6 +106,10 @@ $('mode').onclick=()=>window.dispatchEvent(new KeyboardEvent('keydown',{code:'Ke
 $('turn').onclick=()=>{
  const a=orbit.target,b=camera.position
  a.x=2*b.x-a.x;a.z=2*b.z-a.z
+ // 门槛与对窗有高差。只在原地正对这两面时重取视线，沿巷自由回望不吸附。
+ const span=Math.hypot(a.x-b.x,a.z-b.z)
+ if(site===39&&Math.hypot(b.x-stops[39][2][0],b.z-stops[39][2][2])<.12&&Math.abs(a.x-b.x)>.98*span)
+  a.y=b.y+(a.x<b.x?.24:-.18)*span
  syncView(orbit)
 }
 const held=$('forward')
@@ -223,7 +227,7 @@ function go(i){
 }
 function visit(i){
  // 高处俯瞰不能沿用地面眼高，同步旅途工具的步行状态。
- if(walking&&(stops[i][2][1]>=4||i===36||i===38))$('mode').click()
+ if(walking&&(stops[i][2][1]>=4||i===36||i===38||i===41||i===42))$('mode').click()
  const carry=walking
  go(i)
  if(carry)walk(true)

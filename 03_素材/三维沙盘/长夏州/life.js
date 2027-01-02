@@ -48,6 +48,21 @@ export function household(scene,animals,hear,room=scene,pond=scene){
   const ring=piece(dish,-.018,.053,.019,1,1,1,0xe5bb89,new T.TorusGeometry(1,.042,4,22))
   ring.rotation.x=Math.PI/2;rings.push(ring)
  }
+ // 从同一片肩胛抬颈。靠背和前腿保持原状，抬头时只带动上肩的毛。
+ const shoulder=white.body.geometry,skin=shoulder.attributes.position
+ const base=skin.array.slice()
+ const weights=Float32Array.from({length:skin.count},(_,i)=>
+  ease(skin.getY(i),.062,.19)*ease(skin.getX(i),-.1,.067))
+ function nape(raise,lean){
+  for(let i=0;i<weights.length;i++){
+   const w=weights[i],k=i*3
+   if(w)skin.setXYZ(i,base[k]+w*(.021*raise-.019*lean),
+    base[k+1]+w*(.033+.018*raise-.038*lean),base[k+2]+w*(.028+.025*raise+.039*lean))
+  }
+  skin.needsUpdate=true
+  shoulder.computeVertexNormals()
+  shoulder.computeBoundingSphere()
+ }
  const clay=new T.Group()
  clay.name='橘帘下的陶片'
  clay.position.set(-41.31,1.52,-9.87)
@@ -96,12 +111,18 @@ export function household(scene,animals,hear,room=scene,pond=scene){
   if(host&&visitor){
    const look=hold(breeze,2.36,2.96,4.92,6.17)
    const turn=hold(breeze,3.43,4.66,8.77,10.63)
-   visitor.head.rotation.x=-.41*look-.132*turn
-   visitor.head.rotation.y=.34*look-.07*turn
+   // 窗高过门槛，窄巷里一个仰头，一个低头。两双眼睛相遇前各有自己的事。
+   const rest=1-hold(breeze,2.37,2.94,9,11)
+   visitor.head.rotation.x=.41*rest-.61*look-.22*turn
+   visitor.head.position.set(.111,.207-.039*rest+.03*look+.01*turn,.069+.044*rest+.023*look)
+   visitor.tail.rotation.y=.48*look+.22*turn
+   host.head.position.set(.111,.207+.027*gust-.036*turn,.068+.024*turn)
+   visitor.head.rotation.y=.59*rest+.34*look-.07*turn
    visitor.head.rotation.z=.18*look
-   host.head.rotation.y=.96*gust+.29*turn
-   host.head.rotation.x=.31*turn
+   host.head.rotation.y=-.46*rest+1.07*gust+.29*turn
+   host.head.rotation.x=.47*turn
    host.head.rotation.z=-.2*turn
+   visitor.lids(1-.94*rest)
    if(turn>.8){
     host.lids(1-hold(breeze,5.69,6.03,6.66,7.1))
     visitor.lids(1-hold(breeze,7.31,7.84,8.3,8.92))
@@ -114,9 +135,9 @@ export function household(scene,animals,hear,room=scene,pond=scene){
    ginger.head.position.z=.028+.047*s;ginger.head.rotation.z=-.28*s
    ginger.root.position.z=-7.15-.034*s
    white.root.position.z=-7.36-.04*give+.052*nest
-   white.head.rotation.y=.33-.99*give-1.16*nest
+   white.head.rotation.y=.33-.78*give-.94*nest
    white.head.rotation.x=.34*give+.51*nest
-   white.head.position.set(.111+.039*give-.061*nest,.207+.027*give-.055*nest,.028+.047*nest)
+   white.head.position.set(.111+.032*give-.023*nest,.212+.022*give-.039*nest,.068+.036*give+.053*nest)
    white.tail.rotation.y=.48*give
    // 白猫靠过来时，橘猫才醒。让出一边，再把头枕回去。
    const rouse=hold(p,7.1,7.91,9.75,11.2)
@@ -132,6 +153,7 @@ export function household(scene,animals,hear,room=scene,pond=scene){
    white.lids(1-hold(p,8.03,8.95,11.91,12.9))
    white.head.position.y+=.016*turn
    white.head.rotation.z=-.25*nest
+   nape(give,nest)
    paw(white,0,-.01*nest,0,.024*nest)
    foley('grass',13,1.9,ginger.root.position)
   }
