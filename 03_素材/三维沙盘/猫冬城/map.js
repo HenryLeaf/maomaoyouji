@@ -4,6 +4,7 @@ import {river,routes,sites,planX as x,planZ as z,scale} from './atlas.js'
 import {alleys} from './lots.js'
 import {afloat} from './river.js'
 export const tours=[
+ ['雪雾弯路',[61,62,63]],
  ['落脚的地方',[55,56,57,58,59,60]],
  ['江的另一岸',[47,48]],
  ['翻山看湖',[49,50,51]],

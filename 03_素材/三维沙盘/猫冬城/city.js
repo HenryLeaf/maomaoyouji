@@ -1,3 +1,4 @@
+import {forestView,walker,trunk,flurries} from './cedar.js'
 import {restingAt} from './船棚.js'
 import {closeSounds} from '../共同营造/近响.js'
 import {travel as southTravel} from '../共同营造/旅途.js'
@@ -667,6 +668,7 @@ function needles(winter){
 const needled=new T.MeshLambertMaterial({map:needles(true),side:T.DoubleSide,alphaTest:.38})
 const dry=needles(false)
 const snowy=needled.map
+shape.cedar=trunk()
 shape.bough=new T.PlaneGeometry(1,1)
 function pine(x,z,h,near=false,terrain=ground){
  const y=terrain(x,z)-.14,turn=x+z
@@ -1017,6 +1019,12 @@ const reflection=mirrorRiver()
 const bend=buildBend({reflection,scene,box,put,post,beam,ball,ring,local,only,roof,cat,bowl,lamp,grid,
  daylight,detail,afterglow,thaw:summer,time:climate,pine,ridges,world:(x,y,z)=>new V(x,y,z).applyMatrix4(frame)})
 finish()
+const firstVisitorPart=parts.length
+cat(0,0,0,0,0xbd612a,'sit')
+finish()
+const visitor=parts.slice(firstVisitorPart)
+const flakes=flurries()
+if(!renderer.soft)scene.add(flakes)
 lanterns.splice(0,sources)
 const bankGlow=lanternMist(),plumes=new T.Group()
 for(const pos of bend.chimneys){
@@ -1197,6 +1205,15 @@ function light(){
  }
  skyShader.uniforms.mode.value=hour;skyShader.uniforms.direction.value.copy(dir[hour])
  scene.fog=new T.FogExp2(dusk?0x8390b4:[0xa9c4ef,0xc1989f,0x364e78][hour],(night?.0038:.0031)*(overview?(index===34?.074:index===1?.22:index>=35?.37:.54):1))
+ const woods=overview&&index>=60
+ $('steps').hidden=!woods
+ dome.visible=!woods||spring
+ flakes.visible=woods&&!spring
+ scene.background=null
+ if(woods&&!spring){
+  scene.fog=new T.FogExp2(night?0x344766:dusk?0x929fc2:0xc4d3e4,.023)
+  scene.background=scene.fog.color
+ }
  for(const bank of banks)bank.visible=!spring
  vapour.visible=!spring
  for(const puff of vapour.children)puff.material.uniforms.ink.value.set(night?0x5d71a3:gold?0xffddcd:0xe9edff)
@@ -1208,6 +1225,15 @@ function light(){
   }
   m.visible=s===restingAt(seasonIndex,mode)||s==='first'&&seasonIndex===4||s==='both'||s==='market'&&seasonIndex===0||s==='sail'&&spring||s===(spring?'thaw':'snow')||s==='bloom'&&seasonIndex===2
   m.userData.active=m.visible
+ }
+ for(const m of visitor){
+  m.userData.active=m.visible=woods&&index===62
+  if(m.visible){
+   const p=walker(+$('foot').value/180,bend.ground)
+   m.position.set(...p)
+   m.rotation.y=Math.atan(.6*sin((p[2]+24)*.12))
+   m.userData.small=m.userData.detail=false
+  }
  }
  plumes.visible=!spring
  bend.season(seasonIndex,spring,station)
@@ -1224,7 +1250,7 @@ function light(){
  }
  $('cloud').hidden=!overview||![0,2,3,13,23,24,36,37,38,45,48,49,50].includes(index)
  $('study').textContent=overview?'旧城近景':'返回江弯'
- $('menu').textContent=overview?'风物录 · 六十景':'近景 · 十八景'
+ $('menu').textContent=overview?'风物录 · 六十三景':'近景 · 十八景'
  $('region').textContent=overview?'猫猫游记　／　江弯试景':'猫猫游记　／　原街区习作'
  $('all').textContent=overview?'全城':'街区'
  $('desc').textContent=overview&&index===57&&seasonIndex===3?'摊子收了，屋檐下还留着一只猫。':overview&&index>=51&&index<54&&seasonIndex!==4?(spring?'江上空着。':'江面浮着冰。'):
@@ -1253,6 +1279,10 @@ function lensAngle(){
 function frameView(){
  const [,,,eye,aim]=views[index]
  cam.position.set(...eye);orbit.target.set(...aim)
+ if(overview&&index>=60){
+  const [p,q]=forestView(index,+$('foot').value/180,bend.ground,bend.room)
+  cam.position.set(...p);orbit.target.set(...q)
+ }
  if(views[index][1]==='东街 · 隔巷'){cam.position.add(frostEye);orbit.target.add(frostEye)}
  const narrow=1-smooth(.54,1.04,cam.aspect)
  if(overview&&index===24){
@@ -1314,8 +1344,11 @@ function frameView(){
  seatedEye.copy(cam.position);seatedAim.copy(orbit.target)
 }
 function look(i,reset=true){
+ const previous=index
  movement.reset()
  index=(i+views.length)%views.length
+ if(overview&&index===60)$('foot').value=0
+ if(overview&&index>60&&previous<61)$('foot').value=90
  const [title,area,,,,,,preferred]=views[index]
  if(reset){
   mode=preferred||0
@@ -1359,7 +1392,8 @@ $('wind').oninput=()=>{
  passage.value=Number($('wind').value)*.01
  render()
 }
-$('wind').onkeydown=e=>{if(e.key.startsWith('Arrow'))e.stopPropagation()}
+$('foot').oninput=()=>{movement.reset();frameView();light()}
+$('foot').onkeydown=$('wind').onkeydown=e=>{if(e.key.startsWith('Arrow'))e.stopPropagation()}
 let unfold
 $('openPlan').onclick=()=>{
  movement.reset()
@@ -1402,6 +1436,7 @@ renderer.domElement.onpointerup=e=>{
 }
 window.addEventListener('resize',resize)
 resize();showMap(true)
+if(location.hash==='#cedar')look(60)
 
 // 同冬市模型 only('market') 的季节一致。退摊后，檐下只剩风。
 function marketWind(freq,level,audio){

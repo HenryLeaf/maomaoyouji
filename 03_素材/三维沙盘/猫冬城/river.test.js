@@ -7,7 +7,7 @@ import {sites,worldX,worldZ,planX,planZ} from './atlas.js'
 
 const main=riverViews(sites.map(([label,x,z])=>[label,x,0,z]))
 test('Each view has one place in the walking guide and a valid suggested sky',()=>{
- assert.equal(main.length,60)
+ assert.equal(main.length,63)
  const numbers=tours.flatMap(([,list])=>list)
  assert.deepEqual(numbers.sort((a,b)=>a-b),main.map((_,i)=>i+1))
  for(const v of main){
@@ -76,4 +76,35 @@ test('河头白猫随冰况、日照换位置，仍在两排船架间的木道�
  assert.deepEqual(seen,new Set(Object.keys(rests)))
  assert.notEqual(restingAt(0,0),restingAt(3,0))
  assert.notEqual(restingAt(1,0),restingAt(2,0))
+})
+
+import {forestView,grove,trunk,grade} from './cedar.js'
+import {Mesh,Vector3,Raycaster} from 'three'
+
+test('Three openings between the west sill and the snowy bend in both directions',()=>{
+ const ground=(x,z)=>grade(x,z,25)
+ const room={x:worldX(sites[1][1]),y:30.26,z:worldZ(sites[1][2])-13.34}
+ const trees=[],shape=trunk()
+ grove({ground,pine(){},detail(){},put(kind,x,y,z,w,h,d,color,angle){
+  const mesh=new Mesh(shape)
+  mesh.position.set(x,y,z)
+  mesh.scale.set(w,h,d)
+  mesh.rotation.y=angle
+  mesh.updateMatrixWorld()
+  trees.push(mesh)
+ }})
+ for(const view of [61,62]){
+  const changes=[]
+  let previous
+  for(let step=0;step<=180;step++){
+   const [start,end]=forestView(view,step/180,ground,room)
+   const eye=new Vector3(...start),direction=new Vector3(...end).sub(eye)
+   const distance=direction.length()
+   const ray=new Raycaster(eye,direction.normalize(),0,distance)
+   const clear=ray.intersectObjects(trees,false).length===0
+   if(previous!==clear)changes.push([step,clear])
+   previous=clear
+  }
+  assert.deepEqual(changes.map(([,clear])=>clear),[true,false,true,false,true])
+ }
 })

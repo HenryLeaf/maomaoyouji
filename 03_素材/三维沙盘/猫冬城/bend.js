@@ -5,6 +5,7 @@ import {layout} from './wards.js'
 import {capital} from './capital.js'
 import {upland,markets,slips} from './wards.js'
 import {passage,iceField} from './river.js'
+import {grade,trace,grove,trailX} from './cedar.js'
 import {westRoom} from './west.js'
 import {lot,inside,intersects,alleys} from './lots.js'
 import {settle} from './houses.js'
@@ -212,7 +213,7 @@ export function buildBend(kit){
     if(d<3)return T.MathUtils.lerp(raw(u,v),y,smooth(0,3,d))
    }
   }
-  return y*t+4.6*(1-t)
+  return grade(x,z,y*t+4.6*(1-t))
  }
  let seed=3145
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -332,6 +333,7 @@ export function buildBend(kit){
    }
   }
   g.setTransform(factor,0,0,factor,1536,1536)
+  trace(g,winter)
   // Worn door approaches. The warm-season route goes round the south end.
   for(const [[x,z],[u,v]] of approaches){
    g.beginPath();g.moveTo(x,z);g.quadraticCurveTo((x+u)*.5+.25,(z+v)*.5,u,v)
@@ -414,6 +416,7 @@ export function buildBend(kit){
 
   if(sin(x*.14+z*.046)+cos(z*.124)-.32*sin(x*.066-z*.11)<-.43)continue
   const treeHeight=3.9+random()*9
+  if(z> -42&&z< -12&&x>trailX(z)-21&&x< -224)continue
   if(x> -284&&basin.shore(x,z)>4&&z> -164&&z<213)pine(x,z,treeHeight,false,ground)
  }
  // Local coordinates around each landmark, +Z south.
@@ -450,6 +453,7 @@ export function buildBend(kit){
   if(basin.shore(x,z)>4&&!nearRoad(x,z,2.1)&&!homes.some(([a,b])=>hypot(a-x,b-z)<4.9))pine(x,z,h,true,ground)
  }
  const room=westRoom(neighbourhood)
+ grove(neighbourhood)
  // Well at the fork. Leave the actual path clear past its curb.
  site(2,(x,y,z)=>{
   const a=-4,b=3.4

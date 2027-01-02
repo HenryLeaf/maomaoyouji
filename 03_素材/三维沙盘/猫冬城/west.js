@@ -26,6 +26,8 @@ export function westRoom(k){
   local(0,2.41,0,0,()=>{
    for(let j=-9;j<=9;j++)box(.311*j,-.046,0,.307,.092,8,j%3?0x855039:0x986041)
    box(0,1.36,-3.9,6,2.75,.22,walnut)
+   put('lit',0,2.32,2.12,3.84,.76,.05,0xffe7ac)
+   for(let j=-2;j<=2;j++)box(.74*j,2.32,2.16,.06,.77,.06,edge)
    for(const s of [-1,1]){
     box(s*2.898,1.36,0,.21,2.75,8,walnut)
     for(let j=-3;j<=3;j++)box(s*2.79,1.37,1.19*j,.15,2.8,.13,edge)
