@@ -416,6 +416,8 @@ def main():
                 if not args.base or args.verify or git("branch", "--show-current").strip():
                     raise ValueError("仅供隔离交付使用")
                 from lifecycle import plan
+                from mm_review import check_delivery
+                check_delivery(touched - set(renamed.values()))
                 for page, text in plan(files, args.base, args.delivery).items():
                     write(page, text)
             flow.audit(files)
