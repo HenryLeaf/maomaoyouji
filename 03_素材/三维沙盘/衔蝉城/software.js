@@ -137,7 +137,7 @@ export function softwareRenderer(){
     else{triangle(p,n,b,c);triangle(p,n,c,n+9)}
   }
 
-  function render(world,camera,light,tide,wet){
+  function render(world,camera,light,tide,wet,shower=0,exposure=0){
     night=light===3
     camera.updateMatrixWorld()
     world.updateMatrixWorld()
@@ -262,7 +262,30 @@ export function softwareRenderer(){
         }
       }
     })
+    // Keep the compatibility view static between inputs. Fade distant roofs
+    // first and use the same shelters as the ambient track.
+    if(shower>0){
+      const [red,green,blue]=rgb(night?0x354565:0xbac0d6)
+      for(let j=0;j<depth.length;j++){
+        const haze=shower*(.105+.81/(1+460*depth[j]*depth[j]))
+        const k=j*4,d=image.data
+        d[k]+=(red-d[k])*haze
+        d[k+1]+=(green-d[k+1])*haze
+        d[k+2]+=(blue-d[k+2])*haze
+      }
+    }
     ctx.putImageData(image,0,0)
+    if(shower*exposure>0){
+      ctx.save()
+      ctx.strokeStyle='rgba(220,228,255,'+.28*shower*exposure+')'
+      ctx.beginPath()
+      for(let i=1;i<w*h/580;i++){
+        const x=w*((i*.75487766)%1),y=h*((i*.56984029)%1),r=3+i%12
+        ctx.moveTo(x,y);ctx.lineTo(x-.083*r,y+r)
+      }
+      ctx.stroke()
+      ctx.restore()
+    }
   }
   return {domElement,setSize,render,shadowMap:{}}
 }

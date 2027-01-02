@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {atmosphere,fragment,vertex} from '../../../../skill/m3d/05_技术实践/可复用代码与测试/雨巷/storm.mjs'
-import {softwareRenderer} from '../software.js'
+import {m} from './anchor.js'
 import {inside} from '../../../../skill/m3d/05_技术实践/可复用代码与测试/雨巷/rain.mjs'
 function texture(){
  const data=new Uint8Array(256*256*4)
@@ -17,10 +17,16 @@ function silk({x,n,h,w,r,text,c,background},soft){
  g.fillStyle=hex(background);g.fillRect(0,0,256,512)
  g.strokeStyle=g.fillStyle=hex(c);g.lineWidth=4;g.strokeRect(12,14,232,484)
  g.lineWidth=1;g.strokeRect(21,22,214,468)
- g.font='bold 161px KaiTi, STKaiti, "Noto Serif CJK SC",serif'
+ const glyphs=Array.from(text),step=Math.min(193,390/glyphs.length)
+ g.font='bold '+Math.floor(step*.84)+'px KaiTi, STKaiti, "Noto Serif CJK SC",serif'
  g.textAlign='center';g.textBaseline='middle'
- Array.from(text).forEach((ch,i)=>g.fillText(ch,128,236+(i-(text.length-1)*.5)*193,189))
- g.fillRect(110,438,36,5)
+ glyphs.forEach((ch,i)=>g.fillText(ch,128,232+(i-(glyphs.length-1)*.5)*step,189))
+ if(text.includes('盞')){
+  // The paw on a blue flag identifies the shop even when the writing folds away.
+  for(const [a,b,u,v] of [[128,457,17,10],[108,442,5,7],[121,434,5,7],[135,434,5,7],[148,442,5,7]]){
+   g.beginPath();g.ellipse(a,b,u,v,0,0,2*Math.PI);g.fill()
+  }
+ }else g.fillRect(110,444,36,5)
  const tex=new T.CanvasTexture(surface);tex.colorSpace=T.SRGBColorSpace
  const mat=new T.MeshBasicMaterial({map:tex,color:soft?0xffffff:0x997982,side:T.DoubleSide})
  const m=new T.Mesh(new T.PlaneGeometry(w,r,8,16),mat)
@@ -34,22 +40,15 @@ function halo(){
  ctx.fillStyle=g;ctx.fillRect(0,0,128,128)
  return new T.CanvasTexture(cv)
 }
-export function painting(scene){
- const canvas=document.createElement('canvas')
- let renderer
- try{
-  const gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'})
-  if(gl)renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true})
- }catch{}
- const soft=!renderer
- if(soft)renderer=softwareRenderer()
-  else renderer.setOpaqueSort((a,b)=>a.renderOrder-b.renderOrder||a.z-b.z||a.id-b.id)
+export function painting(scene,renderer,soft){
+ const {x,y,z}=scene.position
+ const localFrame=new T.Vector4(x,y,z,m)
  const rt=new T.WebGLRenderTarget(640,360,{depthBuffer:true})
  const virtual=new T.PerspectiveCamera()
  const uni={}
  const lamps=Array.from({length:10},()=>new T.Vector4(0,0,0,0))
- for(const [key,value] of Object.entries({clock:0,mode:0,grain:texture(),wet:1,lamps,
-   pool:rt.texture,silver:false,surface:0,mirror:new T.Matrix4()}))uni[key]={value}
+ for(const [key,value] of Object.entries({localFrame,clock:0,mode:0,grain:texture(),wet:1,lamps,
+   pool:rt.texture,surface:0,mirror:new T.Matrix4()}))uni[key]={value}
  const mat=(defines={})=>new T.ShaderMaterial({uniforms:uni,vertexColors:true,side:T.DoubleSide,vertexShader:vertex,fragmentShader:fragment,defines})
  const main=soft?new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}):mat()
  const hair=mat({CAT:1})
@@ -62,25 +61,27 @@ export function painting(scene){
  }))
  sky.frustumCulled=false;sky.renderOrder=-3;scene.add(sky)
  let tick=-1
+ const lastView=new T.Matrix4()
  const shades=[]
  function shade(x,n,h,size){shades.push([x,n,h,size])}
+ const eye=new T.Vector3()
  function prepare(world){
   const glow=halo()
-  const mask=new Uint8Array(60*260)
+  const mask=new Uint8Array(60*320)
   for(let j=0;j<mask.length;j++){
-   const x=j%60*.1-2.95,n=Math.floor(j/60)*.16-7.92
+   const x=j%60*.1-2.95,n=Math.floor(j/60)*.16-2.92
    mask[j]=world.cover.some(a=>inside(x,n,a))?0:255
   }
-  const exp=new T.DataTexture(mask,60,260,T.RedFormat)
+  const exp=new T.DataTexture(mask,60,320,T.RedFormat)
   exp.minFilter=exp.magFilter=T.LinearFilter;exp.needsUpdate=true
   uni.exposureMap={value:exp}
-  uni.exposureBounds={value:new T.Vector4(-3,-8,6,41.6)}
+  uni.exposureBounds={value:new T.Vector4(-3,-3,6,51.2)}
   if(!soft){
    for(const [x,n,h,r] of world.lights){
     const m=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xff421d,blending:T.AdditiveBlending,transparent:true,opacity:.49,depthWrite:false}))
     m.position.set(x,h,-n);m.scale.setScalar(r*1.32)
     scene.add(m)
-    m.onBeforeRender=(ren,sc,cam)=>{m.material.opacity=.55*Math.max(0,1-m.position.distanceTo(cam.position)/16)}
+    m.onBeforeRender=(ren,sc,cam)=>{m.material.opacity=.55*Math.max(0,1-m.position.distanceTo(eye)/16)}
    }
    for(const [x,n,h,size] of shades){
     const shadow=new T.Mesh(new T.PlaneGeometry(.99*size,.86*size),new T.MeshBasicMaterial({map:glow,color:0x0a0609,transparent:true,opacity:.9,depthWrite:false}))
@@ -90,9 +91,11 @@ export function painting(scene){
   const banners=world.signs.map(s=>silk(s,soft))
   scene.add(...banners)
   function render(cam,t,mode,wet,level,changed){
+   eye.copy(cam.position).sub(scene.position).multiplyScalar(m)
+   sky.visible=wet>0
    uni.clock.value=t;uni.mode.value=mode;uni.wet.value=wet
    for(const b of banners){
-    b.rotation.y=cam.position.z<b.position.z?Math.PI:0
+    b.rotation.y=eye.z<b.position.z?Math.PI:0
     const p=b.geometry.attributes.position
     for(let i=0;i<p.count;i++){
      const x=p.getX(i),u=1-b.geometry.attributes.uv.getY(i)
@@ -100,8 +103,7 @@ export function painting(scene){
     }
     p.needsUpdate=true
    }
-   if(soft){cam.updateMatrixWorld();renderer.render(scene,cam,[0,3,2][mode],-18,wet);return}
-   const eye=cam.position
+   if(soft)return
    const dist=([x,n,y])=>(eye.x-x)**2+(eye.y-y)**2+(eye.z+n)**2
    const near=world.lights.slice().sort((a,b)=>dist(a)-dist(b))
    for(let i=0;i<10;i++){
@@ -109,14 +111,17 @@ export function painting(scene){
     lamps[i].set(x,y,-n,r)
    }
    cam.updateMatrixWorld()
-   if(changed||tick<0||t-tick>.55){
+   if(wet>0&&(changed||!lastView.equals(cam.matrixWorld)||tick<0||t-tick>.55)){
+    lastView.copy(cam.matrixWorld)
+    const surface=level/m+scene.position.y
     virtual.copy(cam)
     virtual.layers.set(0);virtual.layers.enable(1)
-    virtual.position.y=2*level-eye.y
-    virtual.rotation.set(-cam.rotation.x,cam.rotation.y,0,'YXZ')
+    virtual.position.y=2*surface-cam.position.y
+    const angles=new T.Euler().setFromQuaternion(cam.quaternion,'YXZ')
+    virtual.rotation.set(-angles.x,angles.y,0,'YXZ')
     virtual.updateMatrixWorld()
     // Clip reflections at the current landing using the oblique near plane.
-    const plane=new T.Plane(new T.Vector3(0,1,0),.012-level).applyMatrix4(virtual.matrixWorldInverse)
+    const plane=new T.Plane(new T.Vector3(0,1,0),.012-surface).applyMatrix4(virtual.matrixWorldInverse)
     const clip=new T.Vector4(...plane.normal.toArray(),plane.constant)
     const mat=virtual.projectionMatrix.elements
     const q=new T.Vector4(Math.sign(clip.x),Math.sign(clip.y),1,1).applyMatrix4(virtual.projectionMatrixInverse)
@@ -126,19 +131,16 @@ export function painting(scene){
      virtual.projectionMatrixInverse.copy(virtual.projectionMatrix).invert()
     }
     uni.mirror.value.multiplyMatrices(virtual.projectionMatrix,virtual.matrixWorldInverse)
-    uni.surface.value=level;uni.silver.value=true;uni.pool.value=null
+    uni.surface.value=level;uni.pool.value=null
     renderer.setRenderTarget(rt);renderer.render(scene,virtual);renderer.setRenderTarget(null)
-    uni.pool.value=rt.texture;uni.silver.value=false;tick=t
+    uni.pool.value=rt.texture;tick=t
    }
-   renderer.render(scene,cam)
   }
   return render
  }
- function size(w,h,budget=1820000){
-  if(!soft)renderer.setPixelRatio(Math.min(devicePixelRatio,1.6,Math.sqrt(budget/(w*h))))
-  renderer.setSize(w,h)
-  const k=Math.min(.65,Math.sqrt(Math.min(410000,budget*.38)/(w*h)))
+ function size(w,h){
+  const k=Math.min(.57,Math.sqrt(310000/(w*h)))
   rt.setSize(Math.round(k*w),Math.round(k*h));tick=-1
  }
- return {renderer,uni,main,soft,rgb,fur,shade,prepare,size}
+ return {main,soft,rgb,fur,shade,prepare,size,uni}
 }

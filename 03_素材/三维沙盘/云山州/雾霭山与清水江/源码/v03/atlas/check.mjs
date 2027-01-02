@@ -211,6 +211,7 @@ for(const name of ['出山集','竹林','后街客栈']){
  const move=viewMotion(new OrbitControls(cam),walk,()=>{})
  walk.start(49,1,true)
  const home=cam.position.clone(),fwd=cam.getWorldDirection(new T.Vector3())
+ const right=new T.Vector3(1,0,0).applyQuaternion(cam.quaternion)
  const w={key:'w'}
  move.down(w,0)
  move.tick(100)
@@ -219,12 +220,19 @@ for(const name of ['出山集','竹林','后街客栈']){
  assert(cam.position.distanceTo(point)<1e-7)
  events.pointerdown({isPrimary:true,clientX:0,clientY:0})
  events.pointermove({isPrimary:true,clientX:200,clientY:-40})
+ const turned=cam.getWorldDirection(new T.Vector3())
+ assert(turned.dot(right)>0&&turned.y>fwd.y)
  assert(cam.position.distanceTo(point)<1e-7)
  move.up(w,200)
  assert(cam.position.distanceTo(point.addScaledVector(cam.getWorldDirection(fwd),.36))<1e-7)
  walk.toggle()
  walk.tick(300)
  assert(!walk.state.free&&walk.state.playing&&cam.position.distanceTo(home)<1e-7)
+ const ahead=cam.getWorldDirection(new T.Vector3())
+ events.pointerdown({isPrimary:true,clientX:0,clientY:0})
+ events.pointermove({isPrimary:true,clientX:-120,clientY:55})
+ const left=cam.getWorldDirection(new T.Vector3())
+ assert(left.dot(right)<0&&left.y<ahead.y)
  delete globalThis.document
 }
 console.log('山下镇 · 视角移动、坡街、猫群与近景交互检查通过')

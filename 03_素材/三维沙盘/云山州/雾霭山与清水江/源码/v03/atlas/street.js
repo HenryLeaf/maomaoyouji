@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {lookDelta} from '../../../../../共同营造/视向.mjs'
 
 export function centerline(points){
  return y=>{
@@ -157,9 +158,10 @@ export function street(camera,canvas,cx,redraw,update) {
  })
  canvas.addEventListener('pointermove',e=>{
   if(!drag || !state.active || !e.isPrimary)return
-  yaw=drag.yaw+(e.clientX-drag.x)*.005
+  const {right,up}=lookDelta(e.clientX-drag.x,e.clientY-drag.y,.005,.004)
+  yaw=drag.yaw-right
   const limit=state.free?Math.PI/2-.01:1
-  pitch=T.MathUtils.clamp(drag.pitch+(e.clientY-drag.y)*.004,-limit,limit)
+  pitch=T.MathUtils.clamp(drag.pitch+up,-limit,limit)
   pose()
  })
  canvas.addEventListener('lostpointercapture',()=>drag=null)

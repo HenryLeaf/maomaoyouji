@@ -1,6 +1,6 @@
 // sRGB palette, coordinates in metres. mode 0 pearl rain, 1 blue hour,
 // 2 amber afterglow. Geometry tags 1 wood, 2 glazed tile, 3 flagstone,
-// 4 lit paper, 5 red silk, 7 pottery. Lighting is intentionally local.
+// 4 lit paper, 5 red silk, 6 stone riser, 7 pottery. Lighting is intentionally local.
 export const atmosphere=`
 uniform float clock,mode,wet;
 uniform sampler2D grain;
@@ -29,9 +29,12 @@ varying vec3 hue,at,N;
 varying float tag;
 varying vec4 proj;
 uniform mat4 mirror;
+// Translate world space and convert authoring units to local metres.
+// A zero-initialised frame keeps unscaled consumers working.
+uniform vec4 localFrame;
 void main(){
  vec4 w=modelMatrix*vec4(position,1.);
- at=w.xyz;N=mat3(modelMatrix)*normal;hue=color;tag=kind;
+ at=localFrame.w>0.?(w.xyz-localFrame.xyz)*localFrame.w:w.xyz;N=mat3(modelMatrix)*normal;hue=color;tag=kind;
  #ifdef CAT
  hue=pow(max(color,vec3(.000001)),vec3(.455));tag=8.;
  #endif
@@ -43,7 +46,7 @@ uniform vec4 lamps[10];
 uniform sampler2D pool;
 uniform sampler2D exposureMap;
 uniform vec4 exposureBounds;
-uniform bool silver;
+uniform vec4 localFrame;
 uniform float surface;
 varying vec3 hue,at,N;
 varying float tag;
@@ -58,7 +61,7 @@ vec2 circles(vec2 p,float t){
  return delta/(r+.003)*cos(138.*a)*(1.-smoothstep(.0,.095,abs(a)))*(1.-phase)*smoothstep(.0,.107,phase);
 }
 void main(){
- vec3 eye=cameraPosition;
+ vec3 eye=localFrame.w>0.?(cameraPosition-localFrame.xyz)*localFrame.w:cameraPosition;
  vec3 p=at,v=normalize(eye-p);
  float d=distance(eye,p);
 
@@ -133,10 +136,16 @@ void main(){
     float gloss=(.36+.46*puddle)*(.5+.5*wet)*(.39+.61*exposed)*(.58+.42*seam);
     vec3 refl=texture2D(pool,clamp(coords+offset,.001,.999)).rgb;
     if(abs(p.y-surface)>.032)refl=mix(vec3(.306,.34,.43),refl,.32);
-    base=mix(base,refl,gloss*max(0.,1.-v.y*.68));
+    base=mix(base,refl,gloss*wet*max(0.,1.-v.y*.68));
     base+=tint*(.17*length(rings)+.16*(1.-seam)*puddle+.22*max(0.,stone-.5));
     base+=tint*(1.-smoothstep(.008,.014,abs(crack-.014)))*(.035+.078*dust);
    }
+ }
+ if(tag>5.5&&tag<6.5){
+   float joint=edge(1.57*p.x+floor(-p.z*9.)*.39);
+   float pits=fb(p.xy*vec2(19.,48.));
+   base*=mix(.43,1.,smoothstep(.001,.014,joint))*(.73+.51*pits);
+   base+=tint*wet*(.042*pits+.066*pattern*pattern)+wet*warmth*.29;
  }
  vec3 col=mist(p,eye,base);
  col+=.027*(fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))))-.5);

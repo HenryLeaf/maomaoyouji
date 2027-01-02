@@ -1,7 +1,7 @@
 // Outdoor rain, eave threads, and diamond-bright drops share scene depth.
 // Each cover rectangle is [x0,x1,n0,n1,top]; its edges may be reversed.
 export const inside=(x,n,[a,b,c,d])=>(x-a)*(x-b)<=0&&(n-c)*(n-d)<=0
-export function rain(T,scene,{clock,wet,mode},{bounds,cover,drops,floor,layer=2,seed=3298,density=137}){
+export function rain(T,scene,{clock,wet,mode},{bounds,cover,drops,floor,layer=2,metres=1,seed=3298,density=137}){
  const [west,east,south,north]=bounds
  const random=()=>((seed=seed*16807%2147483647)/2147483647)
  const line=[],glints=[]
@@ -34,10 +34,10 @@ export function rain(T,scene,{clock,wet,mode},{bounds,cover,drops,floor,layer=2,
   geo.setAttribute('data',new T.Float32BufferAttribute(params,4))
   geo.setAttribute('top',new T.Float32BufferAttribute(end,1))
   const mat=new T.ShaderMaterial({
-   uniforms:{clock,wet,mode},defines:points?{BEAD:1}:{},transparent:true,
+   uniforms:{clock,wet,mode,metres:{value:metres}},defines:points?{BEAD:1}:{},transparent:true,
    depthWrite:false,blending:T.AdditiveBlending,
    vertexShader:`
-   uniform float clock,wet;
+   uniform float clock,wet,metres;
    attribute vec4 data;
    attribute float top;
    varying float opacity;
@@ -53,7 +53,7 @@ export function rain(T,scene,{clock,wet,mode},{bounds,cover,drops,floor,layer=2,
     if(!drip)p.x+=high*(.032+.017*sin(clock*1.46+p.z*.23)+r*.013);
     if(data.w>1.5)p.y=position.y+sin(cycle*3.14159)*data.y;
     vec4 v=modelViewMatrix*vec4(p,1.);
-    float l=-v.z;
+    float l=-v.z*metres;
     opacity=mix(.017,.129,r*r)*mix(1.,.17,top)*(drip?.83:1.);
     #ifdef BEAD
     opacity=(.22+.58*r)*(drip?1.:.717);

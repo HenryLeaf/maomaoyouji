@@ -10,12 +10,12 @@ export function foley(button,windowHearing){
   const audible=enabled&&!hushed&&!document.hidden
   bus.gain.value=audible?.71:0
   if(!audible||!windowHearing)return
-  const {distance,opening}=windowHearing()
+  const {distance,opening,rain=0}=windowHearing()
   const near=Math.max(0,1-distance/11)
   const set=(param,value)=>param.setTargetAtTime(value,ctx.currentTime,.075)
-  set(screen.frequency,360+opening*1850)
+  set(screen.frequency,360+opening*1850+rain*1550)
   set(street.gain,.27+.73*opening)
-  set(air.gain,.066*near*(.86+.14*Math.sin(ctx.currentTime*1.23)))
+  set(air.gain,.094*rain+.066*near*(.86+.14*Math.sin(ctx.currentTime*1.23)))
   listener=setTimeout(update,100)
  }
  let output

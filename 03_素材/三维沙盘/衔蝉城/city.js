@@ -1,3 +1,6 @@
+import {mountLane} from './雨巷/mount.js'
+import {risers} from './雨巷/anchor.js'
+import {lookDelta} from '../共同营造/视向.mjs'
 import {metrics} from '../共同营造/世界.js'
 import {footings} from '../共同营造/坡基.js'
 import {travel as southTravel} from '../共同营造/旅途.js'
@@ -148,6 +151,7 @@ function bough(a,b,r,c){
 const sound=foley($("#listen"),()=>{
  const {x,y,z}=cam.position
  return {
+  rain:weather.value*rainLane.hearing(cam.position),
   distance:Math.hypot(x-windowX,y-11.18,z+25.78),
   opening:indoors(x,-z,y)&&y>9.94?shutters.state.fraction:1
  }
@@ -260,7 +264,7 @@ for(let i=0;i<8;i++){
    if(j%3===i%3)tree(x,y+12,z+dh,1.8)
    else house(x,y+12,z+dh,5.75,4.1,1+Math.floor(rand()*2))
   }
-  const steps=Math.ceil(dh/.173)
+  const steps=risers(z,deck[i+1])
   for(let j=0;j<steps;j++){
    const dy=10/steps,b=dh*(j+1)/steps
    box(0,y+6+(j+.5)*dy,z+b/2,6,b,dy+.008,j%2?0xafa998:0x9a988c)
@@ -2559,7 +2563,9 @@ function sunlight(shader){
  outgoingLight*=1.-.57*smoothstep(.435,.476,grid.y);
  #endif
  // The shower darkens the west. Wet tiled roofs catch the sky on the lit edge.
- float storm=weather*smoothstep(115.,480.,-wp.x+.16*wp.z);
+ float laneRain=weather*(1.-smoothstep(4.,17.,abs(cameraPosition.x)))*(1.-smoothstep(49.,60.,abs(cameraPosition.z+66.)));
+ float storm=max(laneRain,weather*smoothstep(115.,480.,-wp.x+.16*wp.z));
+ outgoingLight=mix(outgoingLight,vec3(.69,.77,1.)*dot(vec3(.29,.57,.14),outgoingLight),.57*laneRain);
  outgoingLight*=1.-storm*.72;
  #ifdef WET_TILE
  // Rows of fired tiles. Some have been relaid in short runs.
@@ -2668,6 +2674,7 @@ places.forEach(([name,area,txt,ref,x,y],i)=>{
   $('#markers').append(pin);const [px,py,z]=anchor(i,x,y);markers.push([pin,point(px,py,z+(i===15?105:4))])
  }
 })
+const rainLane=mountLane(scene,renderer,software,deck)
 const backdrop=software?null:still(renderer,scene,cam)
 const route=promenade(trail)
 const stroll={active:false,running:false,fast:true,direction:1,d:0,yaw:0,pitch:0}
@@ -2838,6 +2845,18 @@ function startLane(number){
  cam.updateProjectionMatrix()
  enterFree(number>=4?8:21)
 }
+function rainStreet(){
+ outings(false)
+ const saved=current===freeView?returnView:current
+ look(2,true)
+ returnView=saved
+ rain(true);time(false,2)
+ Object.assign(free.p,{x:0,z:-17.96,feet:deck[1],clearance:0,flying:false})
+ free.turn(0,.223)
+ cam.fov=cam.aspect<1?92:61;cam.updateProjectionMatrix()
+ enterFree(32)
+}
+$('#alley').onclick=rainStreet
 $('#arrive').onclick=()=>{
  if(!flowing){rain(false);time(false,0)}
  startLane(0)
@@ -2850,7 +2869,7 @@ function streetFloor(x,z,h,air){
  return ground(x,z,h,air)
 }
 const free=walker(streetFloor,cam,(x,z,h,from)=>
- shutters.clear(x,z,h)&&clearsCats(residents,night,x,z,h,from))
+ rainLane.clear(x,z,h)&&shutters.clear(x,z,h)&&clearsCats(residents,night,x,z,h,from))
 $('#home').onclick=$('#again').onclick=()=>{
  if(!flowing)time(false,0)
  shutters.state.open=false
@@ -3174,15 +3193,18 @@ function draw(change=true){
   frame=0
   const travelling=!!airborne||trip?.following&&!trip.paused&&!reducedMotion.matches||walkingKeys||stroll.running
   const again=animate(now)
+  const showerMix=weather.value*rainLane.nearby(cam.position)
+  const rainMoving=showerMix>0&&!worldStill&&!reducedMotion.matches&&!software&&!document.hidden
+  if(showerMix>0)dirty=true
   dirty||=travelling||current===freeView&&again
   clearTimeout(breath)
   const idleOK=!worldStill&&!software&&current!==8&&!isFlag()&&!stroll.active&&current!==44&&current!==54&&!document.hidden
   const alive=idleOK&&daily.watch(cam.position,now/1000,hour,reducedMotion.matches,marketArrival)
   if(!reducedMotion.matches)ripples.value=now/1000
-  const rest=alive&&!again&&!walkingKeys&&!airborne&&!dragging&&cam.position.z<90
+  const rest=!showerMix&&alive&&!again&&!walkingKeys&&!airborne&&!dragging&&cam.position.z<90
   if(rest)breath=setTimeout(()=>draw(false),85)
   else if(idleOK&&!again&&!reducedMotion.matches&&(current===49||current===50||current===freeView&&cam.position.z>132&&cam.position.z<149))breath=setTimeout(()=>draw(),220)
-  if(again)draw(false)
+  if(again||rainMoving)draw(false)
   if(!software&&!dirty&&(current===8||isFlag()||rest)){
    backdrop.render(false)
    return
@@ -3219,9 +3241,17 @@ function draw(change=true){
   }
   for(const {root,east,dayOnly} of residents)root.visible=!(dayOnly&&night)&&(!east||!rawSlope.visible)&&cam.position.distanceToSquared(root.position)<10000
   cam.layers.enable(1)
-  if(software)renderer.render(scene,cam,hour,tide,weather.value)
+  const previousColor=scene.fog.color.clone()
+  if(showerMix){
+   scene.fog.density=T.MathUtils.lerp(scene.fog.density,night?.028:.034,showerMix)
+   scene.fog.color.lerp(new T.Color(night?0x465275:0xc1c0d3),showerMix)
+  }
+  dome.visible=!showerMix
+  rainLane.update(cam,now,showerMix,hour,worldStill||reducedMotion.matches,moving||!rainMoving)
+  if(software)renderer.render(scene,cam,hour,tide,weather.value,showerMix,rainLane.hearing(cam.position))
   else if(current===8||isFlag()||rest)backdrop.render(true)
   else {backdrop.clear();renderer.render(scene,cam)}
+  scene.fog.color.copy(previousColor)
   $('#boot').hidden=true
   const used=[]
   for(let [b,p] of markers){
@@ -3344,7 +3374,7 @@ function lightField(aim,r){
 function resize(){
  cam.aspect=innerWidth/innerHeight
  if(!software)renderer.setPixelRatio(Math.min(devicePixelRatio,1.6))
- renderer.setSize(innerWidth,innerHeight);backdrop?.clear()
+ renderer.setSize(innerWidth,innerHeight);rainLane.size(innerWidth,innerHeight);backdrop?.clear()
  if(stroll.active||current===freeView){
   if(stroll.active||!free.p.flying)cam.fov=cam.aspect<1?92:adjacent?.path===paths[1]?85:72
   cam.updateProjectionMatrix()
@@ -3434,13 +3464,15 @@ screenCanvas.addEventListener('pointermove',e=>{
  if(current===freeView){
   if(airborne)return
   takeOver()
-  free.turn(free.p.yaw+u*4/innerWidth,free.p.pitch-v*2/innerHeight)
+  const {right,up}=lookDelta(u,v,4/innerWidth,2/innerHeight)
+  free.turn(free.p.yaw+right,free.p.pitch+up)
   freeEye();draw();return
  }
  if(!stroll.active)return
  if(stroll.running)run(false)
- stroll.yaw=startTap.yaw+dx*4/innerWidth
- stroll.pitch=max(-1.2,min(1.2,startTap.pitch+dy*2/innerHeight))
+ const {right,up}=lookDelta(dx,dy,4/innerWidth,2/innerHeight)
+ stroll.yaw=startTap.yaw-right
+ stroll.pitch=max(-1.2,min(1.2,startTap.pitch+up))
  routeEye();draw()
 })
 screenCanvas.addEventListener('pointercancel',()=>startTap=null)
