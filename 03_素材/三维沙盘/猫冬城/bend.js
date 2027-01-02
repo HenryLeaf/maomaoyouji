@@ -1,4 +1,6 @@
 import {body as spec,metrics} from '../共同营造/世界.js'
+import {village,quarry} from './snowVillage.js'
+import {snowline} from './snowline.js'
 import {meshHeight,lakeSlope,pad} from './hillside.js'
 import {waterField} from './waters.js'
 import {benches,opposite,outside} from './shores.js'
@@ -158,6 +160,37 @@ function stream(scene,thaw,time,breakup,afterglow,boat,reflect){
   vec3 sheet=mix(vec3(.27,.55,.67),vec3(.76,.89,.93),smoothstep(0.,7.,edge+1.-lead*8.4));
   sheet+=.033*sin(.049*p.z+.021*x)+.034*cos(.075*p.z-.029*x);
   sheet+=.011*h+.031*sin(x*.052+sin(v*.6+cos(x*.42)))+.04*rim;
+  if(thaw<.5 && breakup==0. && distance(p.xz,vec2(157.,-945.))<27.){
+   vec2 q=abs(p.xz-vec2(157.,-945.));
+   if(max(q.x,q.y)<.945)discard;
+   float scour=smoothstep(1.7,6.,length(q*vec2(1.2,.68))+.13*h);
+   sheet=mix(vec3(.21,.43,.55)+.021*h,sheet,scour);
+   // Sample through the surface at different depths, so the inclusions
+   // shift relative to one another as the eye crosses the ice.
+   vec2 frozenUV=p.xz-vec2(157.,-941.);
+   if(length(frozenUV)<1.1){
+    vec3 ray=refract(normalize(p-cameraPosition),vec3(0.,1.,0.),.763);
+    vec2 offset=ray.xz/max(.3,-ray.y);
+    vec2 leaf=frozenUV+vec2(.28,.01)+.072*offset;
+    vec2 ab=mat2(.835,-.55,.55,.835)*leaf;
+    float w=abs(ab.x)/.218;
+    float halfLeaf=.104*max(0.,1.-w*w)*(.93+.07*cos(180.*ab.x));
+    float edgeLeaf=abs(ab.y)-halfLeaf;
+    float vein=abs(fract((ab.x-abs(ab.y)*.71)*26.)-.5);
+    if(w<1.&&edgeLeaf<0.){
+     sheet=mix(vec3(.55,.305,.165),vec3(.81,.55,.28),.38*(1.-smoothstep(.0,.08,vein))+.21*w);
+     sheet+=.035*sin(126.*ab.x)*cos(89.*ab.y);
+    }
+    if(abs(ab.y)<.0035&&ab.x>-.267&&ab.x<.217)sheet=vec3(.79,.63,.39);
+    for(int j=0;j<24;j++){
+     float n=float(j),r=.009+.022*pow(cos(n*2.1),2.);
+     vec2 b=frozenUV+offset*(.03+.004*n)-vec2(.206+.095*sin(n*1.3),-.227+.022*n);
+     float s=length(b)/r;
+     if(s<1.)sheet=mix(sheet,vec3(.81,.957,1.),.27+.52*s*s+.17*b.y/r);
+    }
+    sheet+=.024*sin(32.*frozenUV.x+4.*sin(6.*frozenUV.y))*(1.-smoothstep(.43,1.,length(frozenUV)));
+   }
+  }
   vec2 sunPath=normalize(vec2(-1.,.298));
   vec2 here=(p.xz-cameraPosition.xz);
   float foot=length(here);
@@ -212,7 +245,7 @@ export function buildBend(kit){
     if(d<3)return T.MathUtils.lerp(raw(u,v),y,smooth(0,3,d))
    }
   }
-  return grade(x,z,lakeSlope(x,z,y,basin.shore))
+  return snowline(x,z,grade(x,z,lakeSlope(x,z,y,basin.shore)),basin.shore)
  }
  let seed=3145
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -762,7 +795,7 @@ export function buildBend(kit){
   const h=lot(x,z,w+1.15,d+1.7,a)
   if(distance(x,z)<34+h.r||parcels.some(p=>intersects(h,p))||nearRoad(x,z,4.46))continue
   parcels.push(h)
-  blocks.push(lodge(x,z,w,d,a,random()<.22?2:1))
+  blocks.push(lodge(x,z,w,d,a,random()<.04?2:1))
   let closest,dist=1e6
   for(const p of roadPoints){
    const l=hypot(p[0]-x,p[1]-z)
@@ -820,6 +853,8 @@ export function buildBend(kit){
  prints.anisotropy=4
  const winter=streetMap(true),green=streetMap(false)
  outside(neighbourhood,far,skiff)
+ village(neighbourhood)
+ quarry(neighbourhood)
  const westTown=capital(neighbourhood,spine,distance,skiff,town,far)
  groundMat.map=winter
  groundMat.onBeforeCompile=shader=>{
@@ -847,6 +882,16 @@ export function buildBend(kit){
    vec2 at=place.xz;
    float roll=sin(.33*at.x+.67*at.y+2.*sin(.2*at.y))+cos(.564*at.x-.42*at.y+.98*cos(.23*at.y));
    float grain=sin(12.*at.y+cos(5.*at.x))*cos(14.*at.x+sin(13.*at.y));
+   vec2 village=place.xz-vec2(-965.,-534.);
+   if(melt<.5&&abs(village.x)<150.&&abs(village.y)<55.){
+    float approach=(1.-smoothstep(-96.,-69.,village.x+roll*2.))*smoothstep(-134.,-118.,village.x)*(1.-smoothstep(15.,45.,abs(village.y)));
+    float crag=smoothstep(27.,40.,place.y+roll+grain)*(1.-smoothstep(-75.,-42.,village.x));
+    outgoingLight*=mix(vec3(1.),vec3(.39,.265,.143),approach);
+    outgoingLight*=mix(vec3(1.),vec3(.23,.19,.15),crag);
+    float lane=(1.-smoothstep(.57,1.19,abs(village.y+.08*sin(village.x))))*(1.-smoothstep(19.,27.,abs(village.x)));
+    outgoingLight*=1.-.24*lane;
+    outgoingLight+=.14*lane*pow(1.-abs(normalize(cameraPosition-place).y),4.);
+   }
    float near=1.-smoothstep(.05,1.6,length(fwidth(at)));
    outgoingLight*=1.+(.013+.019*melt)*roll+.059*near*grain;
    if(melt>.5){
@@ -865,7 +910,7 @@ export function buildBend(kit){
    #include <opaque_fragment>`)
  }
 
- return {water,basin,ground:bed,westTown,sites:sites3,chimneys,blocks,room,stops,season(s,afloat,stop){
+ return {water,basin,foundation:neighbourhood.foundation,ground:bed,westTown,sites:sites3,chimneys,blocks,room,stops,season(s,afloat,stop){
   westTown.season(afloat)
   breakup.value=s===4?-1:Number(s===3)
   const {x,z,yaw}=stops[stop]

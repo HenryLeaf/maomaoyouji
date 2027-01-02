@@ -1,3 +1,4 @@
+import {winterViews} from './snowline.js'
 import {cabinLevel} from './hillside.js'
 import {crossings} from './river.js'
 // 名称、所在、见闻、眼位、注视点、纵向视角、雪融以后、初始光照。
@@ -110,6 +111,7 @@ export function riverViews(sites,ground=()=>0,blocks=[],room={x:0,y:0,z:0},docks
   ['两边的灯','对岸 · 冬夜','隔着一江雪，望得见那边的窗。',[-120,55,-302],[-106,14,-81],48,null,2],
   ['雪雾弯路','湖岸 · 林下','顺着雪坡走，转过弯就看见湖了。',...forestView(60,0,ground,room),72,'路边的雪化了，针叶铺了一地。',0,0],
   ['同一扇窗','老树间 · 向城里看','走过几棵树，又看见那扇窗。',...forestView(61,.5,ground,room),30,null,3,0],
-  ['窗台上','西窗 · 望向弯路','朋友还没走到门口，已经看见他三回了。',...forestView(62,.5,ground,room),27,null,3,0]
+  ['窗台上','西窗 · 望向弯路','朋友还没走到门口，已经看见他三回了。',...forestView(62,.5,ground,room),27,null,3,0],
+  ...winterViews(ground)
  ]
 }

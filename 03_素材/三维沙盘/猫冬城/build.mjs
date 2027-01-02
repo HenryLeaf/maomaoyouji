@@ -15,6 +15,6 @@ function section(label,list){
 }
 // The list only needs the relative eye and aim. Terrain supplies elevation in the browser.
 const river=riverViews(sites.map(([label,x,z])=>[label,x,0,z]))
-const catalogue=section('州城与江弯 · 六十三景',river)+'\n'+section('旧城近景 · 十八景',views)
+const catalogue=section('州城与江弯 · 七十一景',river)+'\n'+section('旧城近景 · 十八景',views)
 write('猫冬城.html',html+'\n<!--\n'+read('node_modules/three/LICENSE','utf8')+'\n-->\n')
 write('风物录.md','# 猫冬城 · 沙盘风物录\n\n取材及试摆边界见 [说明](README.md)。此表由 views.js 生成。\n\n'+catalogue)

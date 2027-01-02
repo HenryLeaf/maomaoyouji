@@ -1,3 +1,4 @@
+import {clearing} from './snowline.js'
 import {pad} from './hillside.js'
 import {rests} from './船棚.js'
 import * as T from 'three'
@@ -55,7 +56,8 @@ export function capital(kit,spine,distance,skiff,town,far){
   const band=sin(.033*x-.02*z)+.6*cos(.094*z+.023*x)+.44*sin(.071*x+.02*z)
   if(kit.basin.shore(x,z)<4||band<-.11||open(x,z)||distance(x,z)<31||town.near(x,z,1.64)||town.way(x,z,2.24))continue
   if(x> -525&&abs(z-22)<38&&x< -334)continue
-  pine(x,z,4+r()*9+band*2,false,ground)
+  const h=4+r()*9+band*2
+  if(!clearing(x,z))pine(x,z,h,false,ground)
  }
  // On a spine the exposed side has a stone back. The carried roof
  // continues beyond the winter stalls, leaving a dry route in summer.

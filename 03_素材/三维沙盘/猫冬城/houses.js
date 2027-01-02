@@ -248,8 +248,7 @@ export function settle(k,plan){
     }
     let n=1
     const high=abs(z+10)<36&&x> -125&&x<180
-    if(r()<(high?.75:.34))n++
-    if(high&&n>1&&r()<.33)n++
+    if(r()<(high?.14:.035))n++
     if(fromEnd<0&&abs(fromPeak)<13)n=1
     const house=lodge(x,z,w,d,a,n)
     parcels.push(h)

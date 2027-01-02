@@ -1,3 +1,5 @@
+import {passView,weatherAt,X,Y,Z} from './snowline.js'
+import {snowWeather} from './weather.js'
 import {orbitView,syncView} from '../共同营造/视向.mjs'
 import {forestView,walker,trunk,flurries,lakeTurn} from './cedar.js'
 import {restingAt} from './船棚.js'
@@ -196,13 +198,28 @@ shape.coil=curled(true);shape.sweep=curled(false)
 const banded=material.clone();banded.vertexColors=true
 
 
+let moveSleeper=()=>{}
+function setNap(centre,head){
+ // Rotate about the neck in world space, keeping the head round at all angles.
+ const q=new V()
+ moveSleeper=t=>{
+  const turn=t%26,phase=turn%13
+  const f=smooth(5,7,phase),lift=smooth(4,5,phase)*(1-smooth(7,8,phase))
+  const a=.96*(turn<13?f:1-f)
+  for(const m of head){
+   m.rotation.set(-.26*lift,a,0)
+   q.copy(centre).applyEuler(m.rotation)
+   m.position.subVectors(centre,q);m.position.y+=.126*lift
+  }
+ }
+}
 function cat(x,y,z,angle,fur=0xe49a53,pose='sit',scale=1){
  local(x,y,z,angle,()=>{
  const root=frame.clone()
  frame.scale(new V(scale*catX,scale*catY,scale*catZ))
  const white=0xffeddb
  const furball=(...p)=>put('coat',...p)
- const nap=pose==='sleep',tall=pose==='sit'
+ const atStove=pose==='hearth',nap=pose==='sleep'||atStove,tall=pose==='sit'
  shadow(0,0,.03,.97,1.21)
  if(nap){
   furball(-.055,.211,-.087,.397,.216,.341,fur)
@@ -222,6 +239,8 @@ function cat(x,y,z,angle,fur=0xe49a53,pose='sit',scale=1){
  }
  const a=nap?.229:0,b=nap?.236:tall?.19:.34,h=nap?.276:tall?.703:.388
  const bodyFrame=frame
+ if(atStove)finish()
+ const headStart=parts.length
  frame=root.multiply(headFrame(a,h,b,nap?-.32:.13,scale,[catX,catY,catZ]))
  {
   furball(0,0,0,.224,.195,.198,fur)
@@ -241,6 +260,11 @@ function cat(x,y,z,angle,fur=0xe49a53,pose='sit',scale=1){
    for(let i=0;i<3;i++)beam([s*.085,-.061,.197],[s*.299,-.088+.031*i,.233],.003,white)
   }
   ball(0,-.035,.207,.025,.017,.014,0xa45d55)
+ }
+ if(atStove){
+  finish()
+  const centre=new V().setFromMatrixPosition(frame),head=parts.slice(headStart)
+  setNap(centre,head)
  }
  frame=bodyFrame
  put(nap?'coil':'sweep',0,0,0,1,1,1,fur)
@@ -626,7 +650,7 @@ for(const [x,z] of [[-19,-13],[19,-14],[-20,13],[21,14],[2,31],[-39,32],[39,32],
  [-38,-13],[39,-12],[16,-36],[-13,-35],[40,-38],[59,3],[-62,8],[10,53],[-18,52]]){
  joinRoad(x,z);track([[x-5,z],[x+5,z]],1.65)
  for(const s of [-1,1]){
-  for(const j of [-1,1])cottage(x+j*4.14,z+s*5.34,s>0?PI:0,range(5.8,6.76),range(4,5),rnd()<.44?2:1)
+  for(const j of [-1,1])cottage(x+j*4.14,z+s*5.34,s>0?PI:0,range(5.8,6.76),range(4,5),rnd()<.09?2:1)
  }
 }
 for(let j=0;j<4;j++)for(let i=0;i<36;i++){
@@ -634,7 +658,7 @@ for(let j=0;j<4;j++)for(let i=0;i<36;i++){
  const x=sin(a)*r,z=cos(a)*r
  if((x< -36&&z< -12)||abs(x)<6||rnd()<.32||z>81)continue
  joinRoad(x,z)
- cottage(x,z,a+PI,range(4.96,7.6),range(4.2,5.7),rnd()<.42?2:1)
+ cottage(x,z,a+PI,range(4.96,7.6),range(4.2,5.7),rnd()<.035?2:1)
 }
 // Branchlets taper towards the leader. Needles and their snow caps share a seed.
 function needles(winter){
@@ -1041,6 +1065,11 @@ for(const pos of bend.chimneys){
 scene.add(plumes)
 valley.add(...scene.children.filter(o=>!shared.includes(o)))
 scene.add(study,valley)
+const weather=snowWeather(valley,render,moveSleeper,renderer.soft)
+let snowfall='clear'
+const hearth=new T.PointLight(0xff963f,5,6,1.7)
+hearth.position.set(X-1.56,Y+.8,Z-5.56)
+valley.add(hearth)
 const mainViews=riverViews(bend.sites,bend.ground,bend.blocks,bend.room,bend.westTown.docks)
 let views=mainViews,overview=true,seasonIndex=0,dragging=false
 const baseHeight=(x,z)=>overview?max(0,bend.ground(x,z)):ground(x,z)
@@ -1202,6 +1231,7 @@ function light(){
  lightPaper.color.set(night?0xffdfb7:gold?0xebcfa7:0xb4926e)
  lampLight.color.set(night?0xffeece:gold?0xffdbb2:0x984026)
  for(const [l,i] of lights)l.intensity=i*(night?1.41:1)
+ dir[2].set(overview&&index===70?-.03:-.12,.278,overview&&index===70?-.96:.96).normalize()
  dir[0].set(-.63,overview?[.416,1.08,1.8,.764,.58][seasonIndex]:.416,1).normalize()
  dir[1].set(-1,dusk?.064:.197,dusk?.495:.298).normalize()
  if(dusk){
@@ -1211,8 +1241,14 @@ function light(){
  }
  skyShader.uniforms.mode.value=hour;skyShader.uniforms.direction.value.copy(dir[hour])
  scene.fog=new T.FogExp2(dusk?0x8390b4:[0xa9c4ef,0xc1989f,0x364e78][hour],(night?.0038:.0031)*(overview?(index===34?.074:index===1?.22:index>=35?.37:.54):1))
- const woods=overview&&index>=60
- $('steps').hidden=!woods
+ const woods=overview&&index>=60&&index<63
+ const winter=overview&&seasonIndex===0
+ const kind=winter&&index>=63?snowfall:'clear'
+ $('weather').hidden=!winter||index<63
+ for(const b of $('weather').children)b.setAttribute('aria-pressed',b.dataset.sky===kind)
+ weather.set(overview?index:-1,kind,winter)
+ hearth.intensity=winter?4:0
+ $('steps').hidden=!woods&&!(overview&&index===63)
  dome.visible=!woods||spring
  flakes.visible=woods&&!spring
  scene.background=null
@@ -1220,6 +1256,12 @@ function light(){
   const density=index===60 ? .026-.0215*lakeTurn(+$('foot').value/180) : .023
   scene.fog=new T.FogExp2(night?0x344766:dusk?0x929fc2:0xc4d3e4,density)
   scene.background=scene.fog.color
+ }
+ if(kind!=='clear'){
+  const thick=kind==='wind'?.073:kind==='rime'?.024:.034
+  scene.fog=new T.FogExp2(night?0x344766:dusk?0x899ac0:0xc0d2e4,thick)
+  scene.background=scene.fog.color;dome.visible=false
+  sun.intensity*=kind==='wind'?.24:kind==='rime'?.84:.5
  }
  for(const bank of banks)bank.visible=!spring
  vapour.visible=!spring
@@ -1230,7 +1272,7 @@ function light(){
    const {x,z,yaw}=bend.stops[station]
    m.position.set(x,0,z);m.rotation.y=yaw
   }
-  m.visible=s===restingAt(seasonIndex,mode)||s==='first'&&seasonIndex===4||s==='both'||s==='market'&&seasonIndex===0||s==='sail'&&spring||s===(spring?'thaw':'snow')||s==='bloom'&&seasonIndex===2
+  m.visible=s==='rime'&&kind==='rime'||s==='longWinter'&&winter||s===restingAt(seasonIndex,mode)||s==='first'&&seasonIndex===4||s==='both'||s==='market'&&seasonIndex===0||s==='sail'&&spring||s===(spring?'thaw':'snow')||s==='bloom'&&seasonIndex===2
   m.userData.active=m.visible
  }
  for(const m of visitor){
@@ -1257,7 +1299,7 @@ function light(){
  }
  $('cloud').hidden=!overview||![0,2,3,13,23,24,36,37,38,45,48,49,50].includes(index)
  $('study').textContent=overview?'旧城近景':'返回江弯'
- $('menu').textContent=overview?'风物录 · 六十三景':'近景 · 十八景'
+ $('menu').textContent=overview?'风物录 · 七十一景':'近景 · 十八景'
  $('region').textContent=overview?'猫猫游记　／　江弯试景':'猫猫游记　／　原街区习作'
  $('all').textContent=overview?'全城':'街区'
  $('desc').textContent=overview&&index===57&&seasonIndex===3?'摊子收了，屋檐下还留着一只猫。':overview&&index>=51&&index<54&&seasonIndex!==4?(spring?'江上空着。':'江面浮着冰。'):
@@ -1286,7 +1328,12 @@ function lensAngle(){
 function frameView(){
  const [,,,eye,aim]=views[index]
  cam.position.set(...eye);orbit.target.set(...aim)
- if(overview&&index>=60){
+ if(overview&&index===64&&seasonIndex!==0&&seasonIndex!==3)cam.position.y=Y+.67
+ if(overview&&index===63){
+  const [p,q]=passView(+$('foot').value/180,bend.foundation)
+  cam.position.set(...p);orbit.target.set(...q)
+ }
+ if(overview&&index>=60&&index<63){
   const [p,q]=forestView(index,+$('foot').value/180,bend.ground,bend.room)
   cam.position.set(...p);orbit.target.set(...q)
  }
@@ -1354,10 +1401,11 @@ function look(i,reset=true){
  const previous=index
  movement.reset()
  index=(i+views.length)%views.length
- if(overview&&index===60)$('foot').value=0
- if(overview&&index>60&&previous<61)$('foot').value=90
+ if(overview&&(index===60||index===63))$('foot').value=0
+ if(overview&&(index===61||index===62)&&(previous<61||previous>62))$('foot').value=90
  const [title,area,,,,,,preferred]=views[index]
  if(reset){
+  snowfall=weatherAt(index)
   mode=preferred||0
   if(overview)seasonIndex=arrivalSeason(index,seasonIndex,views[index][8])
   if(overview&&isBoatView(index))station=index-28
@@ -1394,7 +1442,12 @@ function showMap(isMap){
  look(isMap?36:0)
 }
 document.querySelectorAll('#light button').forEach((b,i)=>b.onclick=()=>{mode=i;light()})
-document.querySelectorAll('#seasons button').forEach((b,i)=>b.onclick=()=>{seasonIndex=i;light()})
+document.querySelectorAll('#seasons button').forEach((b,i)=>b.onclick=()=>{
+ seasonIndex=i
+ if(overview&&index===64&&cam.position.distanceToSquared(seatedEye)<1e-8)frameView()
+ light()
+})
+for(const b of $('weather').children)b.onclick=()=>{snowfall=b.dataset.sky;light()}
 $('wind').oninput=()=>{
  passage.value=Number($('wind').value)*.01
  render()
@@ -1444,6 +1497,7 @@ renderer.domElement.onpointerup=e=>{
 window.addEventListener('resize',resize)
 resize();showMap(true)
 if(location.hash==='#cedar')look(60)
+if(/^#winter(6[4-9]|7[01])?$/.test(location.hash))look(Number(location.hash.slice(7)||64)-1)
 
 // 同冬市模型 only('market') 的季节一致。退摊后，檐下只剩风。
 function marketWind(freq,level,audio){
@@ -1482,6 +1536,6 @@ function marketWind(freq,level,audio){
   if(on){next=0;listen()}
  }
 }
-southTravel({windProfile:marketWind,town:'猫冬城',header:'header,nav,#extra',map:'openPlan',book:'menu',soft:renderer.soft,sun:i=>$('light').children[[0,1,3,2][i%4]].click(),
+southTravel({pause:weather.pause,windProfile:marketWind,town:'猫冬城',header:'header,nav,#extra',map:'openPlan',book:'menu',soft:renderer.soft,sun:i=>$('light').children[[0,1,3,2][i%4]].click(),
  groundWalk:on=>flight.walk(on),restore:n=>{if(typeof n!=='string'||!n.startsWith(overview?'州城':'旧城'))return;const i=Number(n.slice(2))-1;if(!views[i])return;if(overview&&isBoatView(i))station=i-28;look(i,false)},
  read:()=>({camera:cam,orbit,site:(overview?'州城':'旧城')+(index+1),sky:{mode,seasonIndex}}),refresh:light})

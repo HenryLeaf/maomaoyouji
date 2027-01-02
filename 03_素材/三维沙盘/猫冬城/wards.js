@@ -1,3 +1,4 @@
+import {clearing} from './snowline.js'
 // Trial extension. These names identify places in the model only.
 // Each seed is a street junction, with a preferred bearing for the lanes
 // that grow out from it. The river and the ridge take precedence.
@@ -167,7 +168,7 @@ export function layout(ground,distance,spine){
   }
  }
  function place(x,z,w,d,a){
-  if(!buildable(x,z)||distance(x,z)<37||open(x,z))return false
+  if(clearing(x,z)||!buildable(x,z)||distance(x,z)<37||open(x,z))return false
   // Leave tongues of forest between neighbourhoods and ragged edges
   // where the outer lanes thin out towards the west.
   const gap=cos(.026*x+.033*z)+.55*sin(.076*x+.038*z)+.5*cos(.031*x-.062*z)
@@ -181,7 +182,7 @@ export function layout(ground,distance,spine){
   if(top-bottom>3.05)return false
   const ward=district(x,z),type=wards[ward][4]
   const r=rnd(),tall=type==='loft'||type==='stone'
-  const levels=r<(tall?.26:.035)?3:r<(tall?.85:type==='wood'?.22:.57)?2:1
+  const levels=r<(tall?.17:type==='wood'?.02:.05)?2:1
   const doorX=-.194*w
   const apron=v=>ground(x+doorX*h.c+v*h.s,z-doorX*h.s+v*h.c)
   const floor=Math.max(top-.56,ground(x,z)+.11,apron(d*.404)+.16,apron(d*.404+.49)+.09)

@@ -92,12 +92,15 @@ footer,#clear{bottom:24px}nav{right:26px}#clear{right:26px}
 #foot,#wind{cursor:ew-resize;width:110px;height:24px;margin:0;accent-color:#e8b671}
 @media(max-height:420px){article:has(#steps:not([hidden]),#cloud:not([hidden])) p{display:none}}
 @media(max-width:450px){.rim h2{font-size:14px;letter-spacing:0}#plan .rim button{padding:7px 5px;font-size:12px}}
+#weather{pointer-events:auto;margin-top:5px}
+#weather button{font-size:13px;padding:5px 8px;border-radius:14px}
+@media(max-height:420px){article:has(#weather:not([hidden])) p{display:none}}
 </style>
 <div id="loading" role="status"><span>猫冬城</span><small>正在铺开寒爪江两岸的街巷…</small><noscript>请在支持 WebGL 2 的浏览器中启用 JavaScript。</noscript></div>
 <header><small id="region">猫猫游记　／　北疆</small><h1>猫冬城</h1></header>
 <nav><span id="light"><button>晴昼</button><button>斜阳</button><button>月夜</button><button>余晖</button></span><span id="seasons"><button>长冬</button><button>春深</button><button>盛夏</button><button>开江</button><button hidden>初雪</button></span></nav>
-<article><small id="where"></small><h2 id="title"></h2><p id="desc"></p><label id="cloud" hidden>云过白岭<input id="wind" type="range" min="0" max="100" value="0" aria-label="山腰的云从北向南移"></label><label id="steps" hidden>沿路走<input id="foot" type="range" min="0" max="180" value="0"></label></article>
-<footer><button id="all">全城</button><button id="back" aria-label="上一景">‹</button><button id="menu">风物录 · 六十三景</button><button id="next" aria-label="下一景">›</button><button id="reset">复位</button></footer>
+<article><small id="where"></small><h2 id="title"></h2><p id="desc"></p><label id="cloud" hidden>云过白岭<input id="wind" type="range" min="0" max="100" value="0" aria-label="山腰的云从北向南移"></label><label id="steps" hidden>沿路走<input id="foot" type="range" min="0" max="180" value="0"></label><div id="weather" hidden role="group" aria-label="雪天"><button data-sky="clear">雪霁</button><button data-sky="snow">落雪</button><button data-sky="wind">风雪</button><button data-sky="rime">雾凇</button></div></article>
+<footer><button id="all">全城</button><button id="back" aria-label="上一景">‹</button><button id="menu">风物录 · 七十一景</button><button id="next" aria-label="下一景">›</button><button id="reset">复位</button></footer>
 <div id="guide">W A S D　随视线移动　 ·　 Q 下降　E 上升　 ·　 Shift　加速</div>
 <div id="extra"><button id="openPlan" aria-haspopup="dialog">街巷图</button><button id="study">旧城近景</button><button id="clear" title="轻触画面恢复">净览</button></div><aside id="list" hidden></aside>
 <dialog id="plan" aria-labelledby="mapTitle">

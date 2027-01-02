@@ -76,7 +76,7 @@ export function opposite(raw,shore){
       roads.some(l=>l.points.some(([u,v])=>inside(h,u,v,1.4)))||Math.abs(h.x+112)<9)continue
    const y=raw(h.x,h.z)
    if(y<3||Math.abs(raw(h.x,h.z-3)-raw(h.x,h.z+3))>2.35)continue
-   blocks.push(Object.assign(h,{type:h.z< -272?"wood":"porch",levels:r()<.76?1:2,floor:y+.15,base:y-2,variant:2,tone:r(),lit:r()}))
+   blocks.push(Object.assign(h,{type:h.z< -272?"wood":"porch",levels:r()<.96?1:2,floor:y+.15,base:y-2,variant:2,tone:r(),lit:r()}))
   }
  }
  return {blocks,roads}

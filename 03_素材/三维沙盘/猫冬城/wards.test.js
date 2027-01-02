@@ -13,6 +13,7 @@ test('The opposite shore and the market courts remain clear',()=>{
  const first=layout(bed,distance,fixture),{blocks}=first
  const reserved=[lot(...rise,27,27),...markets.map(([x,z])=>lot(x,z,40,30)),...first.docks]
  assert(blocks.length>0)
+ assert(blocks.filter(h=>h.levels===1).length>blocks.length*.85)
  for(const h of blocks){
   assert(Math.abs(h.z)<=203 && !open(h.x,h.z))
   assert(!reserved.some(p=>intersects(h,p,0)))

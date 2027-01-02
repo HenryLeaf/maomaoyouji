@@ -4,6 +4,7 @@ import {river,routes,sites,planX as x,planZ as z,scale} from './atlas.js'
 import {alleys} from './lots.js'
 import {afloat} from './river.js'
 export const tours=[
+ ['过山口与冻湖',[64,65,66,67,68,69,70,71]],
  ['雪雾弯路',[61,62,63]],
  ['落脚的地方',[55,56,57,58,59,60]],
  ['江的另一岸',[47,48]],
@@ -98,6 +99,7 @@ export function streetPlan(bend,views,go){
    craft=svg(paper,'g',{fill:'#9b381e',stroke:'#fff4ce','stroke-width':3})
    svg(craft,'circle',{r:11})
    for(const [a,b,t,u,v,n] of region?[
+    [-965,-534,'山口下',214,211,65],[157,-945,'采冰处',824,68,69],
     [65,-834,'山后湖水',555,111,49],[218,-664,'木屋',959,200,50],
     [-112,-214,'对岸',861,366,48],[-460,10,'猫冬城',374,438,35],
     [-1050,876,'寒江上游',508,799,52]
@@ -167,7 +169,7 @@ export function streetPlan(bend,views,go){
  panel.addEventListener('keydown',e=>e.stopPropagation())
  return (index,eye,aim,season,station)=>{
   focus={eye,aim,season,station}
-  draw(index>=34||eye.x< -330||Math.abs(eye.z)>580,index>=48&&index<54||Math.abs(eye.z)>580)
+  draw(index>=34||eye.x< -330||Math.abs(eye.z)>580,index>=63||index>=48&&index<54||Math.abs(eye.z)>580)
   for(const [b,n] of buttons)b.classList.toggle('on',index+1===n)
   panel.showModal();panel.scrollTop=0
  }
