@@ -242,7 +242,6 @@ export function build(scene,paint,deck){
   const h=height(n,x)
   const cat=resident(scene,new T.Vector3(x,h,-n),{coat,cloth,pose,size,yaw,tail:x>0?-1:1})
   cat.root.scale.multiplyScalar(H/.549)
-  cat.root.scale.z*=body.length/(.878*(H/.549))
   cat.root.traverse(m=>{if(m.isMesh&&!m.material.transparent)paint.fur(m)})
   cats.push({...cat,x,n,h,size})
   stop(x,n,.315*size,.35*size)

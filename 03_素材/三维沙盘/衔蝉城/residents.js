@@ -90,10 +90,15 @@ export function resident(scene,position,{coat,cloth,pose='sit',size=1,yaw=0,turn
  const kitten=size<.76
  const stout=['marmalade','smoke'].includes(coat)&&size>=.93
  const longhair=coat==='seal'||coat==='snow'&&size>.9
- if(stout)root.scale.x*=1.15
- if(kitten)root.scale.y*=.92
- if(elder)root.scale.set(size*1.13,size*.91,size*1.04)
- root.scale.x*=catMeasures.head/(.386*(catMeasures.shoulder/.549))
+ // Only uniform scale above the neck. Turning cannot squeeze a cheek into
+ // the narrower lateral axis of the torso. Keep the blink under the skull.
+ const torso=new T.Group()
+ root.add(torso)
+ const units=catMeasures.shoulder/.549, width=catMeasures.head/(.386*units)
+ const depth=catMeasures.length/(.878*units)
+ torso.scale.set(width*(elder?1.13:stout?1.15:1),elder?.91:kitten?.92:1,depth*(elder?1.04:1))
+ const skull=width*(kitten?1.19:elder?1.10:stout?1.08:longhair?1.05:1)
+ head.scale.set(skull,skull*(kitten?1.17:1.105),skull*1.145)
  const sitting=pose==='sit',sleep=['curl','nap','belly'].includes(pose)
  const belly=pose==='belly',up=pose==='stand',low=pose==='watch',curl=pose==='curl'
  const white=['marmalade','calico','tux','snow'].includes(coat),patch=coat==='calico'
@@ -101,7 +106,7 @@ export function resident(scene,position,{coat,cloth,pose='sit',size=1,yaw=0,turn
  const feet=[]
  const toe=white?milk:mask?ink:light
  const height=sitting?.673:up?.52:low?.295:belly?.152:.162
- const body=model(root,false),o=body.oval
+ const body=model(torso,false),o=body.oval
  const w=pose==='curl'?.259:sitting?.208:.196
  const b=up?.37:sitting?.246:.192
  const h=up?.179:sitting?.24:.19
@@ -116,8 +121,10 @@ export function resident(scene,position,{coat,cloth,pose='sit',size=1,yaw=0,turn
   return fur
  }
  o(0,b,back,w,h,sitting?.253:.362,patterned)
- if(!belly){
-  o(0,(b+height)*.5,.106,.174,sitting?.274:.156,.18,fur,sitting?.32:0)
+ if(belly){
+  o(0,.15,.228,.153,.114,.163,fur)
+ }else{
+  o(0,(b+height)*.5,.106,.157,sitting?.221:.14,.148,fur,sitting?.32:0)
   o(0,height*.73,sitting?.195:.21,.116,sitting?.135:.107,.083,white?milk:light)
  }
  for(const s of [-1,1]){
@@ -133,7 +140,7 @@ export function resident(scene,position,{coat,cloth,pose='sit',size=1,yaw=0,turn
    for(const front of [true,false]){
     const pivot=new T.Group()
     pivot.position.set(s*(front?.086:.117),.346,front?.219:-.245)
-    root.add(pivot)
+    torso.add(pivot)
     const limb=model(pivot,false)
     limb.oval(0,-.132,front?-.015:.031,.066,.172,.08,fur,front?-.13:.22)
     limb.oval(0,-.248,0,.047,.083,.047,light)
@@ -168,11 +175,10 @@ export function resident(scene,position,{coat,cloth,pose='sit',size=1,yaw=0,turn
   }
  }
  body.finish()
- contact(root,0,.001,-.02,w*3.1,sitting?.84:1.11)
- head.position.set(curl?.071:0,height,belly?.343:sitting?.213:.287)
+ contact(torso,0,.001,-.02,w*3.1,sitting?.84:1.11)
+ const rest=sleep?skull*.188+.026:height*torso.scale.y
+ head.position.set(curl?.071*torso.scale.x:0,rest,(belly?.343:sitting?.221:.287)*torso.scale.z)
  head.rotation.set(-tilt,turn,belly?1.31:curl?.22:0,'YXZ')
- if(kitten)head.scale.set(1.14,1.19,1.09)
- if(elder)head.scale.set(1.03,.94,1.06)
  const face=model(head,true),f=face.oval
  const lids=new T.Group()
  lids.position.y=.013
@@ -192,11 +198,12 @@ export function resident(scene,position,{coat,cloth,pose='sit',size=1,yaw=0,turn
  for(const s of [-1,1]){
   const ear=mask||patch&&s<0?ink:patch?light:fur
   for(const inner of [false,true]){
-   const g=new T.ConeGeometry(1,1,10),v=g.attributes.position
+   const g=new T.ConeGeometry(1,1,12,4),v=g.attributes.position
    for(let i=0;i<v.count;i++){
     const t=v.getY(i)+.5
-    v.setXYZ(i,s*(.105+.055*t)+v.getX(i)*(inner?.05:.081),.077+t*(inner?.119:.161),
-     (inner?.052:.004)+v.getZ(i)*(inner?.019:.064)-.027*t)
+    const bend=sin(t*PI)*.009
+    v.setXYZ(i,s*(.104+.045*t+bend)+v.getX(i)*(inner?.056:.091),.069+t*(inner?.144:.171),
+     (inner?.073:.014)+v.getZ(i)*(inner?.013:.07)-(inner?.077:.03)*t)
    }
    face.part(g,inner?0xc57968:ear)
   }
@@ -205,7 +212,7 @@ export function resident(scene,position,{coat,cloth,pose='sit',size=1,yaw=0,turn
    eyes.oval(.079*s,0,.139,.038,.031,.014,black,0,s*.38)
    eyes.oval(.079*s,0,.142,.034,.027,.014,iris,0,s*.38)
    eyes.oval(.082*s,0,.15,.018,.026,.009,0x172026,0,s*.38)
-   eyes.oval(.085*s-.009,.012,.157,.007,.007,.006,0xffffea)
+   eyes.oval(.085*s-.009,.012,.157,.008,.008,.006,0xffffea)
   }
   f(.034*s,-.049,.148,.053,.041,.042,mask?0x896c61:white?milk:light)
   for(let j=-1;j<=1;j++)face.tube([[s*.062,-.048,.183],[s*.137,-.043+j*.012,.187],[s*.235,-.05+j*.034,.164]],.0016,0xf0dfbc,7)
@@ -224,7 +231,7 @@ export function resident(scene,position,{coat,cloth,pose='sit',size=1,yaw=0,turn
    pivot.rotation.x=amount*Math.sin(phase)*.54
    pivot.position.y=.346+amount*(.069*Math.max(0,Math.cos(phase))-.306*(1-Math.cos(pivot.rotation.x)))
   }
-  head.position.y=height+.014*amount*sin(2*t)
+  head.position.y=rest+.014*amount*sin(2*t)
  }
- return {root,head,moving,walking,sleep,stride,lids}
+ return {root,torso,head,moving,walking,sleep,stride,lids}
 }

@@ -1,3 +1,4 @@
+import {tiledRoof,roofwright} from './roofscape.js'
 import {mountLane} from './雨巷/mount.js'
 import {risers} from './雨巷/anchor.js'
 import {lookDelta} from '../共同营造/视向.mjs'
@@ -82,24 +83,11 @@ function geo(v){
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.computeVertexNormals();return g
 }
-// A concave tiled roof with rising hips and projecting corners.
-const roof=[]
-for(let side of [-1,1]){
- function vertex(i,j){
-  const t=j/4,u=i/5
-  return [u*(.68+t*.32),.86*(1-t)**1.75+.29*t*Math.abs(u)**5,side*t]
- }
- for(let i=-5;i<5;i++)for(let j=0;j<4;j++)
- roof.push(...vertex(i,j),...vertex(i+1,j),...vertex(i+1,j+1),...vertex(i,j),...vertex(i+1,j+1),...vertex(i,j+1))
-}
-for(let s of [-1,1]){
- for(let j=0;j<4;j++){
-  function side(t,b){return [s*(.68+.32*t),.86*(1-t)**1.75+.29*t,t*b]}
-  const t=j/4,u=t+.25
-  roof.push(...side(t,1),...side(t,-1),...side(u,1),...side(u,1),...side(t,-1),...side(u,-1))
- }
-}
-shapes.roof=geo(roof)
+// Roof surfaces and the walkable triangles share the same bends.
+shapes.roof=tiledRoof()
+shapes.hip=tiledRoof(false)
+shapes.silkLamp=new T.SphereGeometry(1,12,9)
+const lamplight=new T.MeshBasicMaterial({color:0xffce99})
 // Only the large residential facades share this paper-window material.
 shapes.home=shapes.box
 const tilesMaterial=basic.clone()
@@ -158,6 +146,7 @@ const sound=foley($("#listen"),()=>{
 })
 const kit={put,box,beam,post,ring,lamp,ball,bough}
 const district=quarters(kit)
+const {dress,rooflet,silk}=roofwright(kit)
 function tree(x,y,h,r){
  if(abs(x)<110&&cos(3*x+y)>.42)return district.mottled(x,y,h,r)
  post(x,y,h,.15*r,2.14*r)
@@ -202,7 +191,14 @@ function house(x,y,h,w,d,n,pal=false){
    box(x,y,z+floor+rise*.87,wh*1.47,.18,.22,pal?gold:slate)
    for(let a of [-1,1])for(let b of [-1,1])
     beam([x+a*wh*.65,y,z+floor+rise*.86],[x+a*wh,y+b*dh,z+floor+rise*.29],pal?.16:.08,pal?gold:0x758081)
-  }else box(x,y,z+floor,W+.62,.18,D+.79,slate)
+  }else{
+   box(x,y,z+floor,W+.62,.18,D+.79,slate)
+   if(j>0&&cos(x+y*2+j)>.08)put('hip',x,y,z+floor+.03,W*.614,1.03,D*.72,cap)
+  }
+ }
+ if(!pal&&!reservedCourt){
+  const front=y>500?(y<554?1:-1):y>0&&y<153&&y%22>11?1:-1
+  dress(x,y,h,w,d,n*floor,0,'house',front)
  }
 }
 // Longwhisker River, below the downstream edge of the apron.
@@ -781,7 +777,8 @@ street(4.1,[[-157,-64],[-99,-38],[-76,-50],[-46,-48],[-13,-79]])
 // single timber course so the silhouette remains affordable to render.
 straight=true
 function rowHouse(x,y,z,w,d,n,turn=0){
- const h=2.65*n+.31*sin(x*.92+y*.47)
+ const h=2.65*n+.48*sin(x*.92+y*.47)
+ dress(x,y,z,w,d,h,turn,'row',y< -240?1:-1)
  if(y>shore(x)+9)district.outbuildings(x,y,z,w,d,h,turn,'row')
  put('home',x,y,z+h*.5-.74,w,h+1.55,d,[0xbd7950,0xe2c59c,0xf1debc,0x9d5340,0xe9c68a][Math.floor(rand()*5)],turn)
  box(x,y,z+h-.16,w+.21,.35,d+.22,0x533631,turn)
@@ -808,8 +805,16 @@ for(let side of [-1,1]){
   box(side*4.2,y,z+.056,8.46,.138,6.13,0xc6af8d,0,pitch(y,6.09))
   for(let edge of [9.3,13])post(edge*side,y,z-.28,.19,4.13,red)
   box(11.15*side,y,z+3.7,4.5,.57,6.27,wood)
-  put('roof',11.15*side,y,z+4.03,4.73,1.6,2.98,slate,PI/2)
-  lamp(side*9.03,y,z+3.02,.285)
+  const bay=sin(j*2.19+side*1.51)
+  rooflet(11.15*side,y,z+4.03,3.75+.34*bay,3.36+.45*bay,1.76+.47*bay,PI/2,slate,true)
+  if(bay>.28&&abs(y+102)>9){
+   box(side*11.6,y,z+5.19,3.23,2.43,4.29,red)
+   box(side*9.96,y,z+5.73,.088,.81,3.78,0x332b29)
+   for(let k=-2;k<=2;k++)box(side*9.89,y+k*.741,z+5.72,.067,.66,.58,k===1?wood:0xdf9554)
+   rooflet(11.6*side,y,z+6.41,3.4,2.84,1.76,PI/2,0x334252,true)
+  }
+  if(bay<-.19)silk(side*8.81,y,z+3.57,.243,3,0xff482d)
+  else lamp(side*9.03,y,z+3.02,.285)
   if(j%3===0)crown(16.7*side,y,z,2+rand()*1.6,j===3||j===15)
  }
  for(let i=0;i<13;i++){
@@ -916,6 +921,13 @@ for(let j=0;j<9;j++){
  const x=-36+3.29*j,y=22,h=4
  table(x,y,h,2.77,1.04,.41)
  district.marketStall(j,x,y,h)
+ // Crosswise tiled shelters mark the two ends of the wet market.
+ if(j===0||j===3||j===5||j===7){
+  const e=h+2.51+.19*cos(j)
+  for(const s of [-1,1])post(x+s*1.46,y,h+2.15,.069,e-h-2.08)
+  rooflet(x,y,e,1.99,1.55,.96+.17*sin(j),0,j===3?0x47585b:0x283749,true)
+  silk(x-1.36,y-1.18,e,.147,j===3?3:2,j===7?0xffae50:0xff4a32)
+ }
  for(let k of [-1,1]){
   post(x+1.46*k,y,h,.059,2.21)
   lamp(x+1.06*k,y-.53,h+1.77,.164)
@@ -1071,6 +1083,8 @@ for(let side of [-1,1]){
  post(x,111.69,37,.135,5.3,red)
  box(x,113.6,42.3,.55,.38,5.82,wood)
  box(x+side*.27,113.6,42.72,1.96,.19,6.4,slate)
+ rooflet(x+side*.42,113.6,42.83,3.99,2.02,1.39,PI/2,0x344652,true)
+ silk(x-side*.63,111.24,42.48,.195,side<0?2:3,0xff653c)
  for(let j=0;j<12;j++)box(x,110.74+j*.52,42.53,2.14,.141,.135,wood)
  lamp(x,111.06,41.8,.29)
  box(x,111.06,42.16,.048,.26,.048,red)
@@ -1121,13 +1135,6 @@ for(let side of [-1,1]){
  }
 }
 // The long streets go round the palace hill, then meet again inland.
-// Use low polygon hip roofs for roofscapes, keep individual stalls at street level.
-const hips=[]
-for(const s of [-1,1]){
- const a=[-1,0,s],b=[1,0,s],c=[.62,1,0],d=[-.62,1,0]
- hips.push(...a,...b,...c,...a,...c,...d, s,0,-1,s,0,1,.62*s,1,0)
-}
-shapes.hip=geo(hips)
 const lotColours=[0xe7d1aa,0xc58b60,0x914e36,0xdaba88,0xe6cd95]
 const tileColours=[0x223944,0x425b63,0x47505a,0x30455b,0x28423f]
 function slopeBase(x,y,z,w,d,a){
@@ -1141,6 +1148,7 @@ function slopeBase(x,y,z,w,d,a){
 }
 function block(x,y,z,w,d,h,a){
  district.outbuildings(x,y,z,w,d,h,a,'outer')
+ dress(x,y,z,w,d,h,a,'outer')
  slopeBase(x,y,z,w+.25,d+.25,a)
  put('home',x,y,z+h/2,w,h,d,lotColours[Math.floor(rand()*5)],a)
  box(x,y,z+h-.23,w+.33,.46,d+.31,0x5b382a,a)
@@ -1346,6 +1354,7 @@ function shop(x,y,t,z,w,d,h,fine,landing,reach){
  piece(0,-p-.02,1.16,w*.39,2.32,.11,0x462d26)
  if(h>4.7)piece(0,-p-.23,2.61,w+.24,.19,1.18,wood)
  lamp(...local(w*.33,-p-.4),z+2.09,.25)
+ dress(x,y,z,w,d,h,t,'shop')
  const lip=landing
  const count=max(1,min(7,Math.ceil((z-lip)/.23)))
  for(let k=0;k<count;k++){
@@ -1518,6 +1527,11 @@ for(let s of [-1,1]){
    if((i+j+s)%6===0)continue
    for(const k of [-1,1])post(a+k*1.54,b,floorZ,.07,2.3)
    box(a,b,floorZ+2.34,3.35,.14,3.9,[green,0x9f3d25,0xe8b765,0x32495f][(i+j+6+s)%4],0,.16*s)
+   if(j===1||j===0&&i%2===0){
+    for(const sign of [-1,1])post(a+sign*1.54,b,floorZ+2.24,.069,.57)
+    rooflet(a,b,floorZ+2.78,1.96,2.36,1.12+.34*cos(i),0,0x394951,true)
+    silk(a+1.25,b-s*1.73,floorZ+2.73,.173,2,0xffb458)
+   }
    lamp(a-1.16,b-s*1.4,floorZ+1.77,.222)
    table(a,b,floorZ,2.82,1.31,.46)
    for(let k=-2;k<=2;k++){
@@ -2375,14 +2389,14 @@ for(const [key,items] of groups){
   const scale=entry[0].getMaxScaleOnAxis()
   const thin=key==='box'&&Math.abs(entry[0].determinant())<.22&&scale<5
   const loftPart=abs(e[12]-259.05)<4&&abs(e[14]+130.82)<4.55&&e[13]>33.49
-  const small=thin||['ball','ear','ring','round'].includes(key)||key==='box'&&scale<1.52
+  const small=thin||['ball','ear','ring','round','silkLamp'].includes(key)||key==='box'&&scale<1.52
   const size=abs(e[12])<300&&abs(e[14])<216?32:116
   const k=(loftPart?'loft':small?'fine':'main')+size+':'+Math.floor(e[12]/size)+','+Math.floor(e[14]/size)+(slopeObjects.has(entry)?'/slope':rawObjects.has(entry)?'/raw':'')
   if(!tiles.has(k))tiles.set(k,[])
   tiles.get(k).push(entry)
  }
  for(const [k,chunk] of tiles){
-  const mesh=new T.InstancedMesh(shapes[key],key==='lamp'?lit:key==='home'?home:key==='roof'||key==='hip'?tilesMaterial:basic,chunk.length)
+  const mesh=new T.InstancedMesh(shapes[key],key==='lamp'?lit:key==='silkLamp'?lamplight:key==='home'?home:key==='roof'||key==='hip'?tilesMaterial:basic,chunk.length)
   chunk.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
   mesh.customDepthMaterial=depth
   mesh.castShadow=k.startsWith('loft')||!k.startsWith('fine')&&!['lamp','ring','ball','ear'].includes(key)
@@ -2470,11 +2484,12 @@ for(let [x,y,h,w,d] of [[0,286,99,690,44],[-164,174,66,320,35],[151,135,54,251,3
 function sunlight(shader){
  shader.uniforms.sash={get value(){return shutters.state.fraction}}
  shader.uniforms.slant=slant;shader.uniforms.dusk=dusk;shader.uniforms.fallRange=fallRange;shader.uniforms.weather=weather
- shader.vertexShader='varying vec3 facade;varying vec3 wp;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+ shader.vertexShader='#ifdef WET_TILE\nattribute float band;varying float linework;\n#endif\nvarying vec3 facade;varying vec3 wp;\n'+shader.vertexShader.replace('#include <project_vertex>',`
  vec4 loc=vec4(transformed,1.);
  #ifdef USE_INSTANCING
  loc=instanceMatrix*loc;
  #ifdef WET_TILE
+  linework=band;
   facade=vec3(position.x*length(instanceMatrix[0].xyz),position.z*length(instanceMatrix[2].xyz),
    dot(instanceMatrix[3].xz,vec2(.23,.63)));
  #endif
@@ -2486,7 +2501,7 @@ function sunlight(shader){
  #endif
  wp=(modelMatrix*loc).xyz;
  #include <project_vertex>`)
- shader.fragmentShader='varying vec3 facade;varying vec3 wp;uniform float dusk,fallRange,weather,slant,sash;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+ shader.fragmentShader='#ifdef WET_TILE\nvarying float linework;\n#endif\nvarying vec3 facade;varying vec3 wp;uniform float dusk,fallRange,weather,slant,sash;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
  float u=wp.x+.556*wp.y+wp.z*.10;
  float field=.04+cos(u*.042-1.92)+.44*cos((wp.z-.64*wp.y)*.079)+.24*sin(u*.113);
  float openGround=length((wp.xz+vec2(0.,72.))*vec2(.00225,.0032));
@@ -2583,6 +2598,12 @@ function sunlight(shader){
  vec3 h=normalize(normalize(vec3(-155.,250.,160.))+viewDir);
  float sheen=pow(clamp(dot(n,h),0.,1.),34.);
  outgoingLight+=weather*(1.-dusk)*(1.-storm)*vec3(.81,.89,1.)*(.06+.99*ray*sheen);
+ if(linework>.5){
+  outgoingLight=mix(outgoingLight,linework>1.5?vec3(.082,.032,.024):vec3(.26,.24,.199),.58-.31*dusk);
+ }else if(!gl_FrontFacing){
+  float stave=step(.81,fract(facade.x*1.86));
+  outgoingLight=mix(outgoingLight,vec3(.115,.047,.022)*(.44+.22*stave),.53*detail);
+ }
  #endif
  #ifdef USE_COLOR
  // Warm light reflected off wood in the stairwell. The two leaves
@@ -3288,6 +3309,7 @@ function time(dark,phase=dark?3:1){
   scene.fog.color.set(hour===0?0xc7d7db:0xe7a78d)
   sun.intensity=hour===0?4.6:4.2
  }
+ lamplight.color.setScalar(dark?2.32:hour===2?1.34:.79)
  lit.color.set(hour===2?0xffb24a:dark?0xffbe55:0xe68539).multiplyScalar(dark?3.5:hour===2?1.45:.4)
  water.material.uniforms.nightMix.value=dusk.value
 

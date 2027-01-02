@@ -135,11 +135,11 @@ export function walkable(surfaces,districts,shapes,slope,tide){
 // Leave room around the bodies, including a cat asleep at street level.
 // A cat may move next to the walker between frames. Always allow retreat.
 export function clearsCats(residents,night,x,z,h,from){
- for(const {root,dayOnly,sleep} of residents){
+ for(const {root,torso,dayOnly,sleep} of residents){
   if(dayOnly&&night)continue
   const q=root.position,s=root.scale
   if(q.y>h+.78||q.y+(sleep?.41:.74)*s.y<h||abs(x-q.x)>1||abs(z-q.z)>1)continue
-  const r=radius+(sleep?.31:.235)*s.x
+  const r=radius+(sleep?.31:.235)*s.x*(torso?.scale.x??1)
   const dist=(x-q.x)**2+(z-q.z)**2
   if(dist>=r*r)continue
   if(dist<(from.x-q.x)**2+(from.z-q.z)**2-1e-9||h<from.feet&&h>q.y)return false
