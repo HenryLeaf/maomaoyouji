@@ -1,0 +1,10 @@
+[
+ {"id":"spring","name":"春雾","tone":0,"sun":[82,26,22],"colors":["#95bfd6","#ffefd9","#fff7ec","#99cece","#438188","#ffdfab","#daeaff"],"direct":1.48,"sky":1.88,"fog":0.011,"drift":0.42,"rain":0,"wet":0.54,"wind":0.13,"note":"江雾压在坡脚，先从临街的窗里认路。"},
+ {"id":"clear","name":"晒窗日","tone":1,"sun":[54,68,53],"colors":["#287ec9","#c6e7f2","#fffef3","#75d6cb","#176174","#ffedcb","#c0dfff"],"direct":2.38,"sky":1.8,"fog":0.0041,"drift":0.8,"rain":0,"wet":0.2,"wind":0.22,"note":"雨后头晴，石面未干，云影一片片过城。"},
+ {"id":"west","name":"占窗时","tone":2,"sun":[-83,22,37],"colors":["#556eab","#ffcf95","#ffdbbd","#fac995","#476777","#ffb569","#c6d9ff"],"direct":2.9,"sky":1.43,"fog":0.0048,"drift":0.44,"rain":0,"wet":0.02,"wind":0.12,"note":"初夏西晒，窗台还暖，江风已经凉了。"},
+ {"id":"moon","name":"月上屋脊","tone":3,"sun":[43,66,-51],"colors":["#0c1e40","#50688c","#516294","#6595aa","#173451","#acccff","#889dcc"],"direct":0.8,"sky":0.6,"fog":0.005,"drift":0.23,"rain":0,"wet":0,"wind":0.09,"note":"楼里还亮着几盏灯，听得出哪边是水。"},
+ {"id":"shower","name":"听檐雨","tone":1,"sun":[-34,61,54],"colors":["#51697e","#b6cdd2","#a1b4bf","#79a3ae","#315868","#ffefd8","#d5e0eb"],"direct":0.41,"sky":1.94,"fog":0.013,"drift":1.72,"rain":0.9,"wet":1,"wind":0.38,"note":"雨落在两檐之间。竹帘底下、退进去的石台上都干着。"},
+ {"id":"break","name":"半城过雨","tone":2,"sun":[-56,42,57],"colors":["#404f76","#ffe2b4","#c1bcca","#e7ce9f","#306775","#ffd693","#b7cdec"],"direct":2.9,"sky":1.03,"fog":0.006,"drift":1.14,"rain":0.52,"wet":0.8,"wind":0.32,"note":"西边山肩还在落雨，河口露出太阳。"},
+ {"id":"feast","name":"百窗宴","tone":2,"sun":[-74,39,59],"colors":["#497eb2","#ffe5bc","#fff7eb","#a6d6ca","#2b6e76","#ffca86","#daecff"],"direct":2.55,"sky":1.53,"fog":0.0046,"drift":0.57,"rain":0,"wet":0,"wind":0.2,"note":"晒鱼月，几扇窗前留了一口熟鱼。这时三更已经走远。"},
+ {"id":"winter","name":"冬阳入窗","tone":0,"sun":[34,24,87],"colors":["#769ec4","#e7eff1","#fffffa","#a7c9d5","#49717a","#ffddad","#dde8ff"],"direct":2.15,"sky":1.41,"fog":0.0055,"drift":0.71,"rain":0,"wet":0,"wind":0.26,"note":"南来的斜光照进屋里。晒着太阳睡到半晌，挪个地方接着睡。"}
+]

@@ -1,0 +1,8 @@
+[
+ {"name":"大白猫的货船","type":"cargo","start":[-5,13],"mps":0.85},
+ {"name":"下行长船","type":"passenger","start":[22,25],"mps":1.11},
+ {"name":"过江小渡","type":"smallFerry","start":[-0.25,3.76],"mps":0},
+ {"name":"埠西","type":"skiff","start":[-9,1.3],"mps":0},
+ {"name":"窗外","type":"family","start":[6,1.7],"mps":0},
+ {"name":"檐东","type":"family","start":[11,1.12],"mps":0}
+]

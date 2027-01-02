@@ -1,0 +1,15 @@
+{
+  "name": "zhenchuang",
+  "version": "1.0.0",
+  "description": "云山州 · 枕窗城",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test flight.test.js audit.test.js"
+  },
+  "type": "module",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.180.0"
+  },
+  "private": true
+}

@@ -159,13 +159,21 @@ export function softwareRenderer(){
   const side=512
   function cast(world,camera,light){
     const eye=camera.position,dir=world.userData.shadowDirection
+    // Nearby window ledges need a finer footprint than the full street.
+    const fine=world.userData.windowShade===true
+    const span=fine?3.8:11
     if(!caster){
       caster=softwareRenderer()
       caster.setSize(side,side,true)
       origin=new Vector3(Infinity,0,0)
-      azimuth=new OrthographicCamera(-11,11,11,-11,.01,210)
+      azimuth=new OrthographicCamera(-span,span,span,-span,.01,210)
     }
-    if(eye.distanceToSquared(origin)>20||azimuth.userData.sun!==light){
+    if(eye.distanceToSquared(origin)>(fine?1.0:20)||azimuth.userData.sun!==light||azimuth.right!==span||fine&&!dir.equals(azimuth.userData.dir||{})){
+      if(fine)azimuth.userData.dir=dir.clone()
+      if(azimuth.right!==span){
+        Object.assign(azimuth,{left:-span,right:span,top:span,bottom:-span})
+        azimuth.updateProjectionMatrix()
+      }
       origin.copy(eye);origin.y=Math.max(.55,eye.y-1)
       azimuth.userData.sun=light
       azimuth.position.copy(origin).add(dir)
@@ -173,19 +181,27 @@ export function softwareRenderer(){
       caster.render(world,azimuth,light,-5,true)
     }
     const s=caster.buffer(),matrix=new Matrix4().multiplyMatrices(azimuth.matrixWorldInverse,camera.matrixWorld).elements
-    const scale=side/22
+    const scale=side/(2*span)
     for(let j=0;j<h;j++){
       const y=(h*.5-j-.5)/f
       const a=y*matrix[4]-matrix[8],b=y*matrix[5]-matrix[9],c=y*matrix[6]-matrix[10]
       for(let i=j*w;i<(j+1)*w;i++){
         if(depth[i]<.096)continue
         const z=1/depth[i],x=(i-j*w+.5-w*.5)/f
-        const u=floor((z*(x*matrix[0]+a)+matrix[12])*scale+side*.5)
-        const v=floor(side*.5-(z*(x*matrix[1]+b)+matrix[13])*scale)
+        const U=(z*(x*matrix[0]+a)+matrix[12])*scale+side*.5-(fine?.5:0),u=floor(U)
+        const V=side*.5-(z*(x*matrix[1]+b)+matrix[13])*scale-(fine?.5:0),v=floor(V)
         if(u<0||u>=side||v<0||v>=side)continue
         const d=-(z*(x*matrix[2]+c)+matrix[14])
-        if(s[u+side*v]*(d-.082)<=1)continue
-        const weight=min(1,(10.42-z)*.58)*(light===3?.43:1)
+        let mask=1
+        if(fine){
+          if(u<1||u>=side-1||v<1||v>=side-1)continue
+          const key=u+v*side,bias=d-.056,fx=U-u,fy=V-v
+          const p=(s[key]*bias>1)*(1-fx)+(s[key+1]*bias>1)*fx
+          const q=(s[key+side]*bias>1)*(1-fx)+(s[key+side+1]*bias>1)*fx
+          mask=(p*(1-fy)+q*fy)*min(1,u/36,v/36,(side-u)/36,(side-v)/36)
+          if(!mask)continue
+        }else if(s[u+side*v]*(d-.082)<=1)continue
+        const weight=mask*min(1,(10.42-z)*.58)*(light===3?.43:1)
         const k=i*4
         image.data[k]*=1-.37*weight
         image.data[k+1]*=1-.265*weight
