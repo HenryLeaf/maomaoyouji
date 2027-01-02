@@ -46,3 +46,11 @@ button:focus-visible,button:hover,#list button[aria-current=true]{background:#ff
 .clean #listening{display:none}
 @media(max-width:600px){#listening{top:calc(env(safe-area-inset-top) + 54px);left:9px}}
 @media(max-width:450px){#steps button{padding:5px 6px}#nearby:not(:empty){padding:4px}#steps{gap:2px;font-size:11px}}
+#trail{position:fixed;top:calc(99px + env(safe-area-inset-top));left:12px;display:flex;gap:3px;align-items:center;background:#153833ed;padding:4px;border-radius:23px;font:13px sans-serif}
+#trail[hidden],.clean #trail{display:none}
+#trail select{appearance:auto;border:none;color:#fff6d6;font:inherit;background:#183d3b;padding:5px;cursor:pointer;border-radius:16px}
+#trail button{background:#f1da9d;color:#123936;padding:4px 10px;min-height:29px}
+#trail button:disabled{opacity:.6}
+#trail #nearby{background:none;display:block;border:0;min-width:53px;text-align:center;padding:4px;font-variant-numeric:tabular-nums}
+@media(max-height:490px),(max-width:600px){#trail{top:53px;left:auto;right:7px;font-size:12px}}
+@media(max-width:440px){#trail{top:87px}#steps{flex-wrap:wrap;right:6px}}

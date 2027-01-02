@@ -1,3 +1,4 @@
+import {inside} from './riverhomes.js'
 import {shoreAt,clearRiver,halfWidth,lake,mill} from './waterways.js'
 // 只在开声后合成。旅途接 windProfile 时由它管 M、暂停和切后台。
 const {sin,PI,random,hypot,max,abs}=Math
@@ -47,9 +48,11 @@ export function summerSound(){
    src.buffer=buffer;src.loop=true;src.playbackRate.value=rate
    filter.type='bandpass';filter.frequency.value=hz;filter.Q.value=q
    vol.gain.value=0
-   src.connect(filter).connect(vol).connect(master)
+   const pan=ctx.createStereoPanner()
+   src.connect(filter).connect(vol).connect(pan).connect(master)
    src.start(0,random()*buffer.duration)
-   return (v,f)=>{
+   return (v,f,bearing=0)=>{
+    pan.pan.setTargetAtTime(bearing,ctx.currentTime,.09)
     vol.gain.setTargetAtTime(v,ctx.currentTime,.14)
     filter.frequency.setTargetAtTime(f,ctx.currentTime,.21)
    }
@@ -117,6 +120,14 @@ export function summerSound(){
    still=t;px=x;pz=z
   }
   last=t
+  // 近处的水是柳根下的小汊。转过身，汊和柳梢要换边。门内向窗听，门外沿岸听。
+  const shelter=inside(x,z)
+  const side=(a,b)=>{
+   const axis=camera?.matrixWorld.elements,u=a-x,v=b-z
+   return axis ? .66*(u*axis[0]+v*axis[2])/max(1,hypot(u,v)):0
+  }
+  const limb=side(-36.53,-7.2),quay=side(-40,-16.9)
+  const edge=abs(x+32)<10&&z> -13&&z<10?side(-32,z):side(x,clearRiver(x))
   const main=near(max(0,abs(z-clearRiver(x))-halfWidth(x)),9)
   const stream=near(abs(shoreAt(x,z)),6)
   const bank=near(max(0,shoreAt(x,z)),7)*(.16+.84*max(main,stream))
@@ -129,19 +140,19 @@ export function summerSound(){
   const field=near(hypot(x+40,z-60),38)*(1-shade)*(1-bank)
   const breeze=.57+.23*sin(t*.43+x*.05)+.19*sin(t*.83+z*.13)
   const wave=.48+.26*sin(1.71*t)+.14*sin(3.82*t)+.1*sin(6.49*t)
-  const wall=Math.max(0,Math.min(1,(19.21-x)/1.15,(x-16.45)/.39,(31.48-z)/.24,(z-28.52)/.24))
+  const wall=Math.max(shelter,0,Math.min(1,(19.21-x)/1.15,(x-16.45)/.39,(31.48-z)/.24,(z-28.52)/.24))
   const bamboo=near(hypot(x-14,z-30),3.1)
   room.frequency.setTargetAtTime(14500/(1+wall*8+desk*1.3),ctx.currentTime,.13)
-  master.gain.setTargetAtTime(1-.57*wall,ctx.currentTime,.14)
-  timber(.036*(porch+main*.34)*wave**3,212+27*wave)
+  master.gain.setTargetAtTime(3.4*(1-.58*wall),ctx.currentTime,.14)
+  timber(.036*(porch+main*.34)*wave**3,212+27*wave,quay)
   reed(.039*bamboo*breeze**3,1100+870*breeze)
   paper(.003*desk*breeze**2,1620+380*breeze)
   wind((.014+.03*breeze)*(hour===3 ? .55 : 1),156+71*breeze)
-  leaves((.002+.017*shade+.006*field)*breeze**2,1260+940*breeze)
-  water(.029*bank*(.12+wave**2),630+wave*560+370*stream)
+  leaves((.002+.017*shade+.006*field)*breeze**2,1260+940*breeze,limb*willow)
+  water(.029*bank*(.12+wave**2),630+wave*560+370*stream,edge)
   const evening=hour>=2
   const chirr=evening ? .13+.64*field+.26*near(pond,22) : shade*(hour===1?1:.24)
-  insects(.029*chirr*(.5+.32*sin(t*1.49)+.17*sin(t*2.73))**2,evening?4490:3560)
+  insects(.017*chirr*(.5+.32*sin(t*1.49)+.17*sin(t*2.73))**2,evening?4490:3560)
 
   const axis=camera?.matrixWorld.elements,now=ctx.currentTime
   for(const frog of frogs){

@@ -219,3 +219,25 @@ test('从岸边可在窝旁停步，直走到树干会被挡住，绕回青石�
  assert(!passable(stand,-35.68,-7.255,-36.12,-7.255))
  walk(willowRoute.slice().reverse())
 })
+
+import {destinations,footpaths,clear} from './footpath.js'
+import {rooms,roomPoint,inside,laneLife} from './riverhomes.js'
+test('本城三户都可从廊下步入、登窗、原路回到柳窝，七个地点逐对检验',()=>{
+ const find=footpaths(stand)
+ for(const r of rooms){
+  const from=roomPoint(r,0,-r.f-.59),home=roomPoint(r,0,r.f-.38)
+  assert.equal(inside(...from),0)
+  assert(inside(...home)>.88)
+  assert.equal(stand(...home),bank+.484)
+  assert(!Number.isFinite(stand(...roomPoint(r,-.436,r.f-.325))))
+  assert(!Number.isFinite(stand(...roomPoint(r,0,r.f))))
+  walk([from,home,from])
+ }
+ for(const [,x,z] of [...destinations,['廊下',-45.9,-12]])for(const dest of destinations){
+  const path=find(x,z,dest)
+  assert.deepEqual(path.at(-1),dest.slice(1,3),dest[0]+' from '+x+','+z)
+  if(x!==dest[1]||z!==dest[2])walk([[x,z],...path])
+ }
+ assert(!clear(stand,[-45.9,-12],destinations[0].slice(1,3)))
+ laneLife(w,(x,y,z)=>{assert.equal(stand(x,z),y);return cat(x,y,z)})
+})
