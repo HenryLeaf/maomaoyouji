@@ -42,7 +42,15 @@ export function surface(x,z){
  if(Math.abs(x+25.12)<.3&&Math.abs(z+5.84)<.65)return NaN
  for(const b of blocks){
   if(abs(x-b.x)>b.w+.45||abs(z-b.z)>b.d+.45)continue
-  if(b.studio){
+  if(b.room){
+   const c=Math.cos(b.room.angle),s=Math.sin(b.room.angle)
+   const u=(x-b.x)*c-(z-b.z)*s,v=(x-b.x)*s+(z-b.z)*c,q=v-b.f
+   if(abs(u)<.23&&v>=-b.f-.46&&v< -b.f+.24)return bank+.135*min(1,(v+b.f+.46)/.46)
+   if(abs(u)<b.half-.17&&v>=-b.f+.17&&q<0){
+    if(q>-.68&&(u<-.185||u>.35)||v< -b.f+.49&&u>b.half-.5)return NaN
+    return bank+.135+sill.sample(q)
+   }
+  }else if(b.studio){
    const u=b.east?z-b.z:x-b.x,v=(b.east?x-b.x:z-b.z)+b.f
    if(abs(u)<.243&&v>=-.46&&v<.26)return bank+.135*min(1,(v+.46)/.46)
    if(abs(u)<b.half-.18&&v>=.14){

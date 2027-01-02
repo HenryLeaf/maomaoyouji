@@ -1,3 +1,5 @@
+import {wander} from './wander.js'
+import {inside,laneLife} from './riverhomes.js'
 import {orbitView,syncView,turnEye} from '../共同营造/视向.mjs'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
@@ -55,6 +57,7 @@ const homes=villages(core,cat)
 summer(core,cat,stock,terrace(w,lake))
 neighbours(core,homes,cat)
 corners(core)
+laneLife(core,cat)
 const lamps=spill(scene,homes.map(o=>{
  const [a,b]=origin(o.x,o.z)
  return {...o,x:o.x+a,z:o.z+b}
@@ -93,6 +96,7 @@ $('boat').onclick=()=>{
 document.body.insertAdjacentHTML('beforeend','<output id="listening" aria-live="polite"></output>')
 let audible=false
 function indicate(on){
+ guide.mode(on)
  $('mode').textContent=on?'步行中 · G':'落地走 · G'
  $('mode').setAttribute('aria-pressed',String(on))
  $('turn').hidden=$('forward').hidden=!on
@@ -156,6 +160,11 @@ function paint(now){
    if(sky===3)a.root.position.set(-45.59,.65,-12.14)
    else a.root.position.set(-40.35,.565,-17.07)
   }
+  if(a.root.userData.verge||a.root.userData.neighbour){
+   const dx=camera.position.x-a.root.position.x,dz=camera.position.z-a.root.position.z
+   const angle=Math.atan2(dx,dz)-a.root.rotation.y
+   a.root.userData.glance=a.asleep?0:.58*Math.sin(angle)*T.MathUtils.smoothstep(2-Math.hypot(dx,dz),0,1.3)
+  }
   if(!a.head.userData.travel)a.head.rotation.y=a.look+Math.sin(.69*seconds+i)*.115
   const range=a.root.getWorldPosition(p3).distanceTo(camera.position)
   if(!a.root.visible)continue
@@ -174,13 +183,13 @@ function paint(now){
  for(const m of w.parts)m.visible=m.boundingSphere.distanceToPoint(camera.position)<(m.visible?33:28)
 
  renderer.render(scene,camera,sky);locate()
- if(walking){
+ if(walking&&!guide.locate(camera.matrixWorld.elements)){
   const {x,z}=camera.position
   const [a,b,name]=zoneAt(x,z)===lake?[956.35,1850,'青帘']:zoneAt(x,z)===mill?[2184,-41.7,'赭帘']:[-36.4,-7.2,'柳窝']
   const dist=Math.hypot(a-x,b-z)
   const axis=camera.matrixWorld.elements
   const bearing=Math.atan2((a-x)*axis[0]+(b-z)*axis[2],-(a-x)*axis[8]-(b-z)*axis[10])
-  $('nearby').textContent=dist>28?'':dist<.5?name:'↑↗→↘↓↙←↖'[(Math.round(bearing*4/Math.PI)+8)%8]+name+' '+Math.round(dist)+'m'
+  $('nearby').textContent=dist>28||name==='柳窝'?'':dist<.5?name:'↑↗→↘↓↙←↖'[(Math.round(bearing*4/Math.PI)+8)%8]+name+' '+Math.round(dist)+'m'
  }
 }
 function draw(){if(!frame)frame=requestAnimationFrame(paint)}
@@ -210,6 +219,8 @@ function go(i){
  camera.updateProjectionMatrix();syncView(orbit);draw()
 }
 function visit(i){
+ // 高处俯瞰不能沿用地面眼高，同步旅途工具的步行状态。
+ if(walking&&stops[i][2][1]>=4)$('mode').click()
  const carry=walking
  go(i)
  if(carry)walk(true)
@@ -236,6 +247,7 @@ canvas.onclick=e=>{
  if(respond){reaction?.(3);reaction=respond;reactionAt=seconds;draw()}
 }
 window.addEventListener('keydown',e=>{
+ if(e.target?.matches?.('select'))return
  if(e.code==='Escape'&&ride.on)ride.leave()
  if(site!==-1&&e.code==='KeyB'&&!e.repeat&&!e.ctrlKey&&!e.metaKey)ride.on?ride.leave():$('boat').click()
  if(e.code==='KeyH')$('clear').click()
@@ -291,13 +303,13 @@ function resize(){
  draw()
 }
 let foot=null,length=0,nextStride=.31
-bindFlight({...flight,move:(...args)=>!ride.on&&flight.move(...args)},()=>{
+function stepSound(moved=true){
  const p=camera.position
- if(walking&&foot){
+ if(walking&&foot&&moved){
   const d=p.distanceTo(foot)
   if(d<.55)length+=d
   if(length>nextStride){
-   const wood=Math.hypot(p.x-958,p.z-1850)<1.6||Math.hypot(p.x-2184,p.z+40)<1.55||Math.abs(p.x+53)<8&&Math.abs(p.z+12)<.63
+   const wood=inside(p.x,p.z)>0||Math.hypot(p.x-958,p.z-1850)<1.6||Math.hypot(p.x-2184,p.z+40)<1.55||Math.abs(p.x+53)<8&&Math.abs(p.z+12)<.63
    const stone=Math.hypot(p.x+39.36,p.z+11.86)<4.72||Math.abs(p.x-986)<.53||Math.abs(p.x-1008.5)<.62||Math.abs(p.z-1850)<.4&&p.x>955&&p.x<956.6||Math.abs(p.x+40)<.59&&p.z<-4
    const mat=wood?'pad':stone?'stone':'reed'
    close.play(mat,p,camera)
@@ -307,7 +319,9 @@ bindFlight({...flight,move:(...args)=>!ride.on&&flight.move(...args)},()=>{
  }
  foot=p.clone()
  draw()
-},()=>{foot=null;length=0;draw()})
+}
+const guide=wander(camera.position,orbit,surface,stepSound)
+bindFlight({...flight,move:(...args)=>!ride.on&&flight.move(...args)},stepSound,()=>{foot=null;length=0;draw()})
 orbit.addEventListener('change',draw)
 window.addEventListener('resize',resize)
 travel({town,preserveSteps:true,windProfile:(hz,v,ctx)=>{

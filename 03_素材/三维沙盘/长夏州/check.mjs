@@ -20,7 +20,8 @@ function walk(x,z,X,Z){
 }
 import {plan} from './banks.js'
 const town=plan()
-assert(homes.filter(o=>o.studio).length===2)
+assert.equal(homes.filter(o=>o.studio).length,5)
+assert.equal(homes.filter(o=>o.studio&&o.x<0).length,3)
 assert(town.homes.filter(o=>!o.kind).length>=130)
 for(const z of spans){
  walk(46,z,68.5,z)

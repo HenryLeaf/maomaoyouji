@@ -1,3 +1,4 @@
+import {roomAt,decorate} from './riverhomes.js'
 import {sill,bank as B,river,shore,blocks,deck,spans,landings} from './map.js'
 import {PI,sin,cos,abs,hypot,min,max,pick,rand,white,timber,oak,tile,stone} from './craft.js'
 import {body} from '../共同营造/世界.js'
@@ -5,10 +6,16 @@ export function villages({put,box,ball,beam},cat){
  const roofs=[0x304454,0x405a64,0x46626c,0x344955,0x344557,0x536672]
  const homes=[]
  function house(x,z,w,d,yaw=0,tall=false,studio=false){
+  const room=roomAt(x,z)
+  if(room){
+   if(room.angle===PI)[w,d]=[d,w]
+   studio=true;yaw=room.angle
+   Object.assign(room,{half:w/2,f:d/2})
+  }
   const C=cos(yaw),S=sin(yaw),W=(abs(C)*w+abs(S)*d)/2,D=(abs(C)*d+abs(S)*w)/2
   if([-1,0,1].some(i=>[-1,0,1].some(j=>shore(x+W*i,z+D*j)<.92||Math.abs(x+W*i+32)<3.72&&z+D*j>7&&z+D*j<12.92)))return
   if(blocks.some(h=>abs(h.x-x)<W+h.w+.58&&abs(h.z-z)<D+h.d+.52))return
-  blocks.push({x,z,w:W+.12,d:D+.12,studio,east:S>.5,f:d/2,half:w/2})
+  blocks.push({x,z,w:W+.12,d:D+.12,room,studio,east:S>.5,f:d/2,half:w/2})
   const plaster=pick([0xfff6d8,0xf3e6c6,0xfff9ec,0xf1e1be]),roof=pick(roofs)
   const h=tall?2.24:1.22,f=d/2,pitch=.34+rand()*.13
   function part(u,v,l,a,b,c,col,rot=0,kind='box'){
@@ -20,7 +27,7 @@ export function villages({put,box,ball,beam},cat){
    for(const s of [-1,1])part(s*(w+.64)/4,h/2,-f+.05,(w-.64)/2,h,.1,plaster)
    part(0,(h+.78)/2,-f+.05,.64,h-.78,.1,plaster)
    part(0,.058,-f-.23,.62,.025,.48,oak,-.284)
-   for(const k of [-1,1])part(.98*k,1.049,0,.074,.09,d,timber,0,'beam')
+   for(const k of [-1,1])part(Math.min(.98,w/2-.1)*k,1.049,0,.074,.09,d,timber,0,'beam')
    for(const s of [-1,1])part(s*(w-.1)/2,h/2,0,.1,h,d,plaster)
    part(0,.23,f,w,.46,.09,timber)
    part(0,.466,f-.315,w,.036,.75,oak)
@@ -32,9 +39,9 @@ export function villages({put,box,ball,beam},cat){
     part(0,.137+v,f+q,w-.2,.006,.018,oak,-angle)
    }
    // 藤席和收沿，给窗下留一块真能睡的平地。
-   for(let j=0;j<15;j++)part(-.83,.142,-f+.31+j*.032,.64,.014,.031,j%3?0xe4c183:0xd2a95e)
+   for(let j=0;j<15;j++)part(-Math.min(.83,w/2-.36),.142,-f+.31+j*.032,.64,.014,.031,j%3?0xe4c183:0xd2a95e)
    for(const a of [-1,1]){
-    part(-.83+a*.27,.15,-f+.534,.03,.005,.49,0x427472)
+    part(-Math.min(.83,w/2-.36)+a*.27,.15,-f+.534,.03,.005,.49,0x427472)
     part(a*(w/2-.13),.303,f-.69,.063,.335,.06,timber)
     part(a*(w/2-.17),.296,f-1.03,.059,.25,.07,timber)
     part(a*(w/2-.17),.804,f-.04,.055,.68,.055,timber)
@@ -84,6 +91,11 @@ export function villages({put,box,ball,beam},cat){
     part(0,.838,f+.22,1.06,.048,.59,pick([0x337b86,0xe4b968,0xde6d41,0x9eb4ab]),.22)
     part(.41,.622,f+.29,.135,.19,.135,0xe37a39,0,'win')
    }
+  }
+  if(room){
+   // 消耗旧门板和檐布的取色次数，保住后续街坊与树荫。
+   rand();if(rand()<.44)rand()
+   decorate(room,part,cat)
   }
   homes.push({x,z,w,d,yaw,h,tall,studio,part})
  }

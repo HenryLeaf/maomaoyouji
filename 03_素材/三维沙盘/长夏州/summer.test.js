@@ -186,3 +186,21 @@ test('拨莲时真正够到，收回后能看见同一处空孔',()=>{
   assert(gap<=.013,'托爪距莲子中心 '+gap)
  }
 })
+test('早市按盏耳逐段量爪，先抵住再送，松爪后鱼白汤留在小猫跟前',()=>{
+ const bowl=scene.getObjectByName('同一盏鱼白汤')
+ const rim=bowl.children[2],wrist=at.bowl.wrists[1],p=wrist.geometry.attributes.position
+ const point=new T.Vector3(),ear=new T.Vector3()
+ const distances=t=>{
+  near(t,-27,-6.7)
+  rim.getWorldPosition(ear);wrist.updateWorldMatrix(true,false)
+  let gap=Infinity
+  for(let i=0;i<p.count;i++)gap=Math.min(gap,point.fromBufferAttribute(p,i).applyMatrix4(wrist.matrixWorld).distanceTo(ear))
+  return gap
+ }
+ for(const start of [2.35,13.6])for(let offset=0;offset<=3;offset+=.2){
+  const gap=distances(start+offset)
+  assert(gap<.023,'掌与盏耳中心相距 '+gap)
+ }
+ distances(6.4);const z=bowl.position.z
+ distances(11);eq(bowl.position.z,z)
+})

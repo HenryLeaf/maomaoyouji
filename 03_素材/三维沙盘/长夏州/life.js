@@ -41,6 +41,7 @@ export function household(scene,animals,hear,room=scene,pond=scene){
  const dish=new T.Group();scene.add(dish)
  piece(dish,0,.025,0,.075,.05,.075,0x4a8085,new T.CylinderGeometry(1,.62,1,16))
  piece(dish,0,.051,0,.066,.002,.066,0xffeaca)
+ piece(dish,-.076,.033,-.029,.021,.019,.024,0x386371)
  const rings=[]
  dish.name='同一盏鱼白汤'
  for(let i=0;i<2;i++){
@@ -164,30 +165,35 @@ export function household(scene,animals,hear,room=scene,pond=scene){
   paw(pod,0,-.045*wait,.004*wait,.032*wait)
   foley('husk',9,2.68,pod.root.position)
   foley('grass',9,6.49,pod.root.position)
-  const c=t%16,offer=hold(c,1.35,3.9,11,13.8),taste=hold(c,4.2,5.35,8.9,10.1)
-  dish.position.set(-27.206,.844,-6.954+.246*offer)
-  bowl.head.rotation.x=.32+.36*offer
-  bowl.head.rotation.y=.5-1.34*offer
-  bowl.root.position.z=-6.84+.132*offer
-  bowl.root.rotation.y=1.61-.91*offer
-  paw(bowl,1,.016*offer,.027*offer,.079*offer)
+  // 盏边朝自己的一侧。右爪先抵住粗陶耳，肩过去，盏才跟着动。
+  const c=t%19,offer=hold(c,2.35,5.45,13.6,17.05),taste=hold(c,5.9,7.13,10.65,11.8)
+  const grip=hold(c,1.48,2.29,5.57,6.17)+hold(c,12.78,13.53,17.16,17.87)
+  dish.position.set(-27.206,.844,-6.939+.227*offer)
+  bowl.head.rotation.x=.29+.25*grip
+  bowl.head.rotation.y=.06-.65*offer+.81*hold(c,.38,1.12,1.94,2.8)
+  bowl.root.position.z=-6.84+.109*offer
+  bowl.root.rotation.y=1.61-.77*offer
+  // 由盏耳的世界坐标反算爪尖，方向改变时仍旧相接。松开以后留在原地。
+  const delta=bowl.root.worldToLocal(dish.position.clone().add(new T.Vector3(-.075,.029,-.029)))
+  paw(bowl,1,(delta.x-.15)*grip,(delta.y-.026)*grip,(delta.z-.16)*grip)
   small.head.rotation.x=.1+.86*taste
   small.head.rotation.y=.91*offer
   small.head.position.set(.111+.032*taste,.207-.067*taste,.028+.094*taste)
   // 小猫在盏边舔鱼白汤，水纹随每次低头起。盏里没有需要突然补齐的食物。
   small.root.position.x=-27.344+.041*taste
-  small.head.position.y-=.009*taste*Math.sin((c-5.54)*Math.PI*3)
+  small.head.position.y-=.009*taste*Math.sin((c-7.28)*Math.PI*3)
   rings.forEach((ring,i)=>{
-   const phase=((c-5.54)*1.5+i*.5+24)%1
-   ring.visible=c>5.54&&c<9.15&&phase<.94
+   const phase=((c-7.28)*1.5+i*.5+24)%1
+   ring.visible=c>7.28&&c<10.86&&phase<.94
    ring.scale.setScalar(.004+.032*phase)
   })
-  const lick=hold(c,9,9.6,10.6,12)
+  const lick=hold(c,10.95,11.6,12.45,13.32)
   small.head.rotation.z=.27*lick
   small.lids(1-lick)
   small.head.rotation.y+=.39*lick
   bowl.head.rotation.z=.18*lick
-  foley('pot',16,2.2,bowl.root.position)
+  foley('pot',19,2.63,bowl.root.position)
+  foley('pot',19,13.84,bowl.root.position)
   last=t
  }
  return update
