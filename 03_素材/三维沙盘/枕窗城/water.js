@@ -30,7 +30,38 @@ export function boat(type,x,z,speed){
  g.position.set(x,0,z)
  if(speed)moving.push(t=>{g.position.x=x+((t*speed+86)%172)-86;g.position.y=.007*sin(1.7*t)})
 }
+function oldLanding(){
+ // Four courses descend towards the west. The last two reach below the water.
+ for(let j=0;j<6;j++){
+  const x=-31.75-j*.73,top=.87-j*.102
+  for(let k=0;k<13;k++){
+   if(k<3)continue
+   const z=-6.1+k*.94
+   plate(x,top+.008*sin(j*32+k),z,.729,.939,k%3===1?0x364651:0x48535a,top+.2)
+  }
+ }
+ // The old bank houses reach down to the mud. Turn west outside their walls,
+ // then climb the short return into the existing west stair.
+ for(let i=0;i<=24;i++){
+  const x=-33.95-6.05*i/24,z=-2.9-1.7*i/24
+  plate(x,.57+.019*i,z,.252,1.02,i%3?0x565f60:0x4b565d,.21)
+  if(i%4===0)for(const side of [-1,1])box(x,-.5,z+side*.32,.15,2.99+i*.038,.15,wood)
+ }
+ for(let i=0;i<=15;i++)plate(-40,1.034+i*.009,-5.18-i*.19,1.1,.19,0x535f62,1.38)
+ for(const z of [-.65,2.35]){
+  box(-36.1,.17,z,.12,1.38,.12,wood)
+  for(let j=0;j<4;j++)cup(-36.1,.51+j*.031,z,.19,.03,.19,0xa5845e)
+ }
+ for(let j=0;j<9;j++)box(-36.39-j*.107,.049,1,.1,.107,4.45+.24*sin(j*7),j%2?0x987046:0x805931)
+ for(const z of [-.65,2.35]){
+  box(-36.82,.135,z,1.08,.079,.08,wood)
+  box(-36.23,.34,z,.028,.45,.028,0xb18c67,0,0,-.53)
+ }
+ const guest=cat(-34.67,.47,4.82,'grey','stand',-1.87,body.sange/body.shoulder,-.15)
+ season.push(s=>guest.visible=s===8)
+}
 export function life(){
+ oldLanding()
  for(const a of boats)boat(a.type,...a.start,a.mps)
  const y=ground(0,113.5)
  plate(0,y+.078,113.5,1.6,1.25,0xbba481,.21)

@@ -29,8 +29,8 @@ test('天候、两次旅途、机位与屋址',()=>{
   for(let v=0;v<2;v++){
    for(const f of season)f(i,v)
    const guest=cats.filter(c=>c.coat==='grey'&&c.root.visible)
-   assert.equal(guest.length,i<6?1:0)
-   if(guest.length)assert.equal(guest[0].root.position.z,rooms[v===0?2:1].z+1)
+   assert.equal(guest.length,i<6||i===8?1:0)
+   if(guest.length)assert.equal(guest[0].root.position.z,i===8?4.82:rooms[v===0?2:1].z+1)
   }
  }
  for(const [id,,,eye,target,fov] of sites){
@@ -65,6 +65,13 @@ test('同一横坐标下，步檐与房间各走各的',()=>{
  assert.equal(support(-2.59,-4,1.16),1.165)
  to(-4.921,-4);to(x,-9.23)
  assert.ok(h<1.25)
+})
+test('沿石埠绕过临水屋脚，接西阶并原路返回',()=>{
+ const route=[[-32,5],[-33.95,5],[-33.95,-2.9],[-40,-4.6],[-40,-8.6]]
+ for(let i=1;i<route.length;i++){
+  trace(surface,canWalk,...route[i-1],...route[i])
+  trace(surface,canWalk,...route[i],...route[i-1])
+ }
 })
 
 test('坡屋按旋转后的外廓留缝，完整保留七间住窗',()=>{

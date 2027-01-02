@@ -69,7 +69,7 @@ function display(){
  const s=sites[site],w=skies[sky]
  el('label').innerHTML='<small>'+String(site+1).padStart(2,'0')+' / '+sites.length+'</small>'+s[0]
  el('weather').textContent='◌  '+w.name
- for(const o of lights)o.visible=sky===3||sky===4
+ for(const o of lights)o.visible=sky===3||sky===4||sky===8
  for(const f of season)f(sky,visit)
  draw()
 }
@@ -78,6 +78,7 @@ function light(i){sky=i%skies.length;skybox.clock(sky);display()}
 function go(i){
  flight.reset()
  site=(i+sites.length)%sites.length
+ document.body.classList.toggle("landing",site===0)
  if(site===18||site===19)visit=1
  if(site===3||site===0)visit=0
  const s=sites[site]
@@ -122,4 +123,4 @@ function groundWalk(on){
  sound.walking(on);syncView(orbit);draw()
 }
 travel({town,map:'map',book:'book',header:'#clock',soft:renderer.soft,read:()=>({camera,orbit,site,sky}),refresh:draw,sun:light,groundWalk,restore:go,pause:v=>{paused=v;draw()},windProfile:sound.windProfile})
-resize();light(1);go(0)
+resize();light(8);go(0)

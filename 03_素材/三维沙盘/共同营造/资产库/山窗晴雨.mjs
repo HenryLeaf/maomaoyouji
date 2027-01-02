@@ -1,5 +1,5 @@
 import {makeWeather} from './夏云与天光.mjs'
-// 地方提供有顺序的八景表、地形和遮雨范围。与长夏州共用积云。
+// 地方提供有顺序的天候表、地形和遮雨范围。与长夏州共用积云。
 export function windowWeather(T,random,ground,shelters,skies){
  const {PI,sin,cos,abs,max,min}=Math
  const {summerSky}=makeWeather(T,random,PI,sin,cos,abs,max,min)
@@ -19,17 +19,20 @@ export function windowWeather(T,random,ground,shelters,skies){
   const c=texture.image
   scene.userData.skyMap=c.getContext('2d').getImageData(0,0,c.width,c.height)
  }
- const params={wet:{value:0},time:{value:0},cloud:{value:texture}}
+ const params={sunward:{value:new T.Vector3()},wet:{value:0},time:{value:0},cloud:{value:texture}}
  for(const k of ['topSky','lowSky','cloudColor','shine','deep'])params[k]={value:new T.Color()}
  const sky=new T.Mesh(new T.SphereGeometry(510,40,24),new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,uniforms:params,
   vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`varying vec3 dir; uniform float time;uniform sampler2D cloud;uniform vec3 topSky,lowSky,cloudColor;
+  fragmentShader:`varying vec3 dir; uniform float time;uniform vec3 sunward;uniform sampler2D cloud;uniform vec3 topSky,lowSky,cloudColor;
   void main(){
    vec3 n=normalize(dir);float v=max(0.,n.y);
    vec4 c=texture2D(cloud,vec2(.5+atan(n.x,n.z)/6.283185+time*.00056,.5+asin(v)*.58),-12.);
    vec3 base=mix(lowSky,topSky,1.-exp(-v*4.));
-   gl_FragColor=vec4(mix(base,c.rgb*c.rgb*cloudColor,c.a*smoothstep(.015,.15,v)),1.);
+   float facing=max(0.,dot(n,sunward));
+   vec3 skyColour=mix(base,c.rgb*c.rgb*cloudColor,smoothstep(.0,1.,c.a)*smoothstep(.015,.15,v));
+   skyColour+=vec3(1.,.72,.42)*pow(facing,17.)*(.76-.47*c.a);
+   gl_FragColor=vec4(skyColour,1.);
    #include <colorspace_fragment>
   }`
  }))
@@ -37,7 +40,7 @@ export function windowWeather(T,random,ground,shelters,skies){
  const sea=new T.MeshPhongMaterial({shininess:55,specular:0x98adad})
  sea.onBeforeCompile=s=>{
   Object.assign(s.uniforms,params)
-  s.fragmentShader='uniform float time;uniform vec3 shine,deep;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`
+  s.fragmentShader='uniform float time;uniform vec3 shine,deep,sunward;\n'+s.fragmentShader.replace('#include <normal_fragment_maps>',`
     vec3 p=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
     float a=sin(p.z*17.+p.x*2.+time*2.+2.*sin(p.x*2.))+sin(p.z*8.-p.x*3.4+time*1.4)+sin(p.z*27.+p.x-time*.5+1.7*cos(5.*p.x+p.z));
     float b=sin(p.x*.27+p.z*.6+a*.13)+sin(p.z*.9-p.x*.51+time*.25);
@@ -45,7 +48,9 @@ export function windowWeather(T,random,ground,shelters,skies){
     diffuseColor.rgb=mix(deep,shine,.32+.11*b+.09*a);
   `).replace('#include <opaque_fragment>',`
     float horizon=pow(1.-abs(normalize(vViewPosition).y*viewMatrix[1].y+normalize(vViewPosition).x*viewMatrix[1].x+normalize(vViewPosition).z*viewMatrix[1].z),4.);
-    outgoingLight+=shine*(.65*horizon+.9*smoothstep(2.57,2.99,a));
+    vec2 vista=normalize(p.xz-cameraPosition.xz);
+    float hot=pow(max(0.,dot(vista,sunward.xz)),72.);
+    outgoingLight+=shine*(sunward.y==0.?(.65*horizon+.9*smoothstep(2.57,2.99,a)):.32*horizon+.27*smoothstep(2.57,2.99,a)+hot*(.38+.21*a+.1*b));
     #include <opaque_fragment>`)
  }
  const water=new T.Mesh(new T.PlaneGeometry(12400,12400).rotateX(-PI/2),sea)
@@ -116,7 +121,7 @@ export function windowWeather(T,random,ground,shelters,skies){
   scene.background.set(p[1]);scene.fog.color.copy(scene.background)
   sun.color.set(p[5]);air.color.set(p[6]);sun.intensity=climate.direct;air.intensity=climate.sky
   air.groundColor.set(hour===3?0x777399:0xe8c998)
-  dir.set(...climate.sun)
+  dir.set(...climate.sun);params.sunward.value.copy(dir).normalize().multiplyScalar(climate.id==="after"?1:0)
   last.x=999
  }
  function update(t){

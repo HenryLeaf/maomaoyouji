@@ -4,6 +4,9 @@ import {bank,ground,parcels} from './land.js'
 import {T,scene,body,homes,cat,box,plate,oval,cup,tree,fish,lamp,wood,block,lights,season,shelters,abs,r,sin,cos,PI,min,max,pick} from './craft.js'
 const stone=0xb2a996,slate=0x576568
 export function houses(){
+ const panes=[],glint=new T.Object3D()
+ const warm=new T.Color()
+
  for(const a of parcels()){
   const {x,z,w,depth:d,yaw,levels:n}=a,C=cos(yaw),S=sin(yaw)
   const land=(u,v)=>ground(x+C*u+S*v,z+C*v-S*u)
@@ -15,18 +18,33 @@ export function houses(){
   homes.push({...a,y})
   block(x,z,2*a.half[0],2*a.half[1])
   footings(w,d,1,(u,v)=>land(u,v)-y,B,0x857d6e)
-  if(y-lo>.86)B(0,(lo-y)*.5-.084,0,w-.16,y-lo+.1,d-.21,0x817c6c)
-  const H=n*(1.05+.14*r()),roof=pick([0x3a525c,0x324957,0x465b64,0x336065,0x45535a,0x655d50])
-  B(0,H*.5,0,w,H,d,pick([0xf2dfb7,0xf1e8d2,0xe9e2ce,0xb6855f,0xdfc89e]))
+  if(y-lo>.86)B(0,(lo-y)*.5-.084,0,w-.16,y-lo+.1,d-.21,0x615e56)
+  const H=n*(1.05+.14*r()),roof=pick([0x293941,0x30383d,0x354550,0x263d43,0x465055,0x494342])
+  B(0,H*.5,0,w,H,d,pick([0x82563d,0x976948,0x564136,0xb48659,0x695046,0xcbb895]))
   const high=abs(x)<42&&z>-46
   for(let i=0;i<n;i++){
    const q=i*H/n
-   B(0,q+.48,d*.5+.014,w-.27,.57,.04,0x422f25)
+   B(0,q+.48,d*.5+.014,w-.27,.57,.04,0x261f1d)
    B(0,q+.17,d*.5+.065,w-.2,.061,.19,slate)
    B(0,q+.91,d*.5+.04,w,.076,.16,wood)
+   if(i>0&&(a.x< -42||i===2)){
+    B(0,q+.065,d/2+.15,w+.18,.087,.47,wood)
+    B(0,q+.28,d/2+.34,w+.12,.045,.045,0x583a2a)
+    for(const s of [-1,1])B(s*(w/2-.11),q+.17,d/2+.34,.049,.25,.05,wood)
+   }
    for(let j=-1;j<=1;j++){
     const u=j*(w-.3)/3
-    if(r()<.64)B(u,q+.5,d*.5+.046,(w-.44)*(.1+r()*.19),.51,.04,pick([0xe6ca89,0x875b38,0xd5ad73,0x466976]))
+    if(r()<.64)B(u,q+.5,d*.5+.046,(w-.44)*(.1+r()*.19),.51,.04,pick([0xbc9864,0x6f4e37,0xcda56d,0x435656]))
+    if(r()<.24){
+     const width=(w-.44)*(.09+.114*r()),v=d/2+.078
+     glint.rotation.y=yaw
+     glint.scale.set(width,.453,.022)
+     glint.position.set(x+C*u+S*v,y+q+.532,z+C*v-S*u)
+     glint.updateMatrix()
+     panes.push([glint.matrix.clone(),pick([0xffb960,0xffda94,0xe68d46,0xffc875])])
+     for(const k of [-1,0,1])B(u+k*width/4,q+.53,v+.021,.023,.5,.024,wood)
+     B(u,q+.59,v+.024,width,.026,.022,wood)
+    }
     if(high||j===0)B(u-.14*w,q+.51,d/2+.068,.055,.78,.065,wood)
    }
    for(const j of [-1,1]){
@@ -43,6 +61,11 @@ export function houses(){
   B(0,H+.22+(d/2+.38)*.207,0,w+.79,.118,.158,slate)
   for(const s of [-1,1])B(s*(w/2+.34),H+.23+(d/2+.38)*.207,0,.23,.16,.18,roof)
  }
+ const windows=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),panes.length)
+ panes.forEach(([m,c],i)=>{windows.setMatrixAt(i,m);windows.setColorAt(i,warm.set(c))})
+ scene.add(windows)
+ season.push(i=>{windows.visible=[2,3,4,5,8].includes(i)})
+
 }
 function grid(x,y,z,w,h){
  for(const s of [-1,1]){

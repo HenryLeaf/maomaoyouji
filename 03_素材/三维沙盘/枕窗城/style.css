@@ -16,3 +16,4 @@ button:hover,button:focus-visible,button[aria-current=true]{color:#173937;backgr
 #sheet section{display:grid;grid-template-columns:1fr 1fr;text-align:left;margin-top:9px}
 #sheet section button{text-align:left}
 @media(max-width:600px){#label small{display:none}#label{min-width:0;font-size:15px}button{padding:10px 8px}#season{right:7px}.localbar{left:7px}#sheet section button{font-size:13px}#sheet{left:7px;width:calc(100vw - 46px)}#sheet.weather{right:7px}}
+@media(min-width:680px){.landing .localbar{left:50%;transform:translateX(-50%)}}
