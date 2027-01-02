@@ -1,3 +1,4 @@
+import {pad} from './hillside.js'
 import {rests} from './船棚.js'
 import * as T from 'three'
 import {terraces} from './terraces.js'
@@ -64,7 +65,7 @@ export function capital(kit,spine,distance,skiff,town,far){
    const u=x+(j-(extent-1)*.5)*7.01,v=z-5
    const y=ground(u,v)+.25
    local(u,y,v,0,()=>{
-    box(0,-1.71,0,6.94,3.32,6.1,stone)
+    pad(kit,u,v,0,y,6.94,6.1,stone)
     for(let p=-6;p<=6;p++)box(p*.533,-.058,0,.523,.116,6.16,p%4?oak:0xb67546)
     box(0,1.35,-2.74,6.89,2.72,.27,i===2?stone:old)
     for(let b=-2;b<=2;b++){
@@ -101,7 +102,8 @@ export function capital(kit,spine,distance,skiff,town,far){
   const a=x+(i%2?-12:12),b=z+8,y=ground(a,b)
   local(a,y,b,0,()=>{
    const floors=[4,2,3,3][i]
-   box(0,-1.75,0,10,4.21,8,stone)
+   pad(kit,a,b,0,y,10,8,stone)
+   box(0,.16,0,10,.32,8,stone)
    for(let k=0;k<floors;k++){
     const w=10-k*1.12,d=7.9-k*.83,h=.32+k*2.83
     box(0,h+1.32,0,w,2.64,d,k%2?0xb18055:old)
@@ -125,7 +127,7 @@ export function capital(kit,spine,distance,skiff,town,far){
   for(let j=-1;j<=1;j++){
    const x=h.x+h.c*j*10,z=h.z-h.s*j*10,y=ground(x,z)+.31
    local(x,y,z,h.a,()=>{
-    box(0,-1.87,0,8.9,3.74,9.07,stone)
+    pad(kit,x,z,h.a,y,8.9,9.07,stone)
     for(const s of [-1,1]){
      for(const b of [-4,0,4])post(s*4.14,0,b,.181,3.41,old)
      for(const b of [-1.7,1.7])box(s*1.9,.25,b,2.38,.5,.34,oak)

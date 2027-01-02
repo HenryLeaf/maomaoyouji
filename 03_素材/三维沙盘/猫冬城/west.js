@@ -1,11 +1,13 @@
 // Upper room on the edge of the western pines. Its sill, shutters and the
 // outside view use the same aperture. Local +Z faces west, +X faces south.
+import {plinth} from './hillside.js'
+import {metrics} from '../共同营造/世界.js'
 export function westRoom(k){
  const {box,post,put,beam,local,only,roof,cat,bowl,lamp,sites3,ground,glints,world,stack}=k
  const [,x,,v]=sites3[1],z=v-13.34,y=ground(x,z)+.24
  const walnut=0x63382b,edge=0x3c2323,honey=0xb67a47,rose=0x995639,paper=0xf8c789
  local(x,y,z,-Math.PI/2,()=>{
-  box(0,-2,0,6.22,4,8.12,0x655D60)
+  plinth(6.22,8.12,metrics.猫冬城,(u,w)=>k.foundation(x-w,z+u)-y,box,0x655D60)
   box(0,1.16,0,6,2.32,8,walnut)
   for(const side of [-1,1]){
    for(const a of [-2.91,0,2.91])box(a,1.17,side*4,.16,2.34,.18,edge)

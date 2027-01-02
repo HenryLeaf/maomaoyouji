@@ -1,3 +1,5 @@
+import {plinth} from './hillside.js'
+import {metrics} from '../共同营造/世界.js'
 import {lakeZ} from './cedar.js'
 import {seedFrom} from './wards.js'
 import {lot,intersects,inside} from './lots.js'
@@ -100,7 +102,7 @@ export function outside(kit,far,skiff){
  for(const [x,z,school] of [[-134,-239,false],[-92,-242,true]]){
   local(x,ground(x,z)+.12,z,0,()=>{
    const width=school?13:22
-   box(0,-.64,0,width,1.28,7,dark)
+   plinth(width,7,metrics.猫冬城,(u,v)=>kit.foundation(x+u,z+v)-ground(x,z)-.12,box,dark)
    box(0,1.42,-3.31,width,2.84,.28,oak)
    for(const s of [-1,1]){
     box(s*(width/2-.12),1.4,-.68,.24,2.8,5.62,oak)
@@ -154,7 +156,7 @@ export function outside(kit,far,skiff){
   roof(3.72,3.27,2.35,1.22,.18,false)
  })
  local(218,ground(218,-664)+.31,-664,Math.PI,()=>{
-  box(0,-1.31,1,8,2.62,8,dark)
+  local(0,0,1,0,()=>plinth(8,8,metrics.猫冬城,(u,v)=>kit.foundation(218-u,-665-v)-ground(218,-664)-.31,box,dark))
   for(let j=0;j<14;j++){
    const y=.119+j*.238
    for(const s of [-1,1])box(3.74*s,y,0,.31,.232,6.48,oak)
@@ -176,7 +178,7 @@ export function outside(kit,far,skiff){
   post(-2.35,3,1,.39,3.71,0x735a50)
   lamp(-1.41,2.17,4.53,.185)
   cat(1.75,0,4.58,.25,0xce7232,'loaf')
-  for(let i=0;i<5;i++)box(0,-.86-.14*i,5.19+i*.38,2.67,1.43,.386,oak)
+  for(let i=0;i<2;i++)box(0,-.51-.14*i,5.19+i*.38,2.67,.74,.386,oak)
  })
  // After the first snowfall, before freeze-up. The rod rests on the rail.
  only('first',()=>{

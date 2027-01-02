@@ -3,7 +3,7 @@ import {forestView,walker,trunk,flurries,lakeTurn} from './cedar.js'
 import {restingAt} from './船棚.js'
 import {closeSounds} from '../共同营造/近响.js'
 import {travel as southTravel} from '../共同营造/旅途.js'
-import {footings} from '../共同营造/坡基.js'
+import {meshHeight,plinth} from './hillside.js'
 import {catFrame,metrics} from '../共同营造/世界.js'
 const [catX,catY,catZ]=catFrame('猫冬城',.448,.90,.55)
 import {rendererFor} from '../共同营造/兼容.js'
@@ -561,6 +561,7 @@ function veranda(x,z,angle,span,braces=true){
 }
 
 
+const oldSurface=meshHeight(profile,230,230)
 function cottage(x,z,yaw,w,d,n=1){
  lots.push([x,z])
  pen.fillStyle="#59688140";pen.fillRect(x-w*.59,z-d*.63,w*1.18,d*1.26)
@@ -569,7 +570,7 @@ function cottage(x,z,yaw,w,d,n=1){
   const y=n*2.43,r=d*(.331+.066*sin(x+z*.36))
   const c=pick([0x794533,0x9c5d40,0x684134,0x956447,0x956344,0x754330])
   const low=min(-.33,...[-1,1].flatMap(a=>[-1,1].map(b=>ground(x+a*w*.61,z+b*d*.68)-h-.25)))
-  footings(w+.19,d+.14,metrics.猫冬城,(u,v)=>ground(x+u*cos(yaw)+v*sin(yaw),z-u*sin(yaw)+v*cos(yaw))-h-.38,
+  plinth(w+.19,d+.14,metrics.猫冬城,(u,v)=>oldSurface(x+u*cos(yaw)+v*sin(yaw),z-u*sin(yaw)+v*cos(yaw))-h-.38,
    (u,t,v,...args)=>box(u,t+.38,v,...args),stone)
   box(0,(y+.32)/2,0,w,y-.32,d,c)
   for(let j=0;j<7;j++)box(0,y+r*(j+.5)/7,0,w,r/7+.013,d*(1-j/7),c)

@@ -1,4 +1,5 @@
 import {body as spec,metrics} from '../共同营造/世界.js'
+import {meshHeight,lakeSlope,pad} from './hillside.js'
 import {waterField} from './waters.js'
 import {benches,opposite,outside} from './shores.js'
 import {layout} from './wards.js'
@@ -204,8 +205,6 @@ export function buildBend(kit){
  const town=layout(raw,distance,spine),far=opposite(raw,basin.shore)
  const graded=benches([...town.blocks,...far.blocks],raw)
  function ground(x,z){
-  const e=Math.max(Math.abs(x-218)-6,Math.abs(z+664)-6)
-  const t=smooth(0,13,e)
   const y=graded(x,z)
   if(z< -226&&z> -254&&x> -153&&x< -78){
    for(const [u,v,w] of [[-134,-239,11.5],[-92,-242,7]]){
@@ -213,7 +212,7 @@ export function buildBend(kit){
     if(d<3)return T.MathUtils.lerp(raw(u,v),y,smooth(0,3,d))
    }
   }
-  return grade(x,z,y*t+4.6*(1-t))
+  return grade(x,z,lakeSlope(x,z,y,basin.shore))
  }
  let seed=3145
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -406,7 +405,7 @@ export function buildBend(kit){
  reserve(8,8,6,0,-1);reserve(9,14,12);reserve(10,7,6)
  const free=(x,z,r)=>parcels.every(h=>!inside(h,x,z,r))
  const approaches=[],glints=[]
- const neighbourhood={...kit,ground,basin,distance,random,pick,sites3,homes,chimneys,glints,stack,window,approaches}
+ const neighbourhood={...kit,ground,foundation:meshHeight(xyz,cols,rows),basin,distance,random,pick,sites3,homes,chimneys,glints,stack,window,approaches}
  const {lodge,blocks}=settle(neighbourhood,{lanes,nearbyRoad,parcels,sample,open})
  for(let i=0;i<5350;i++){
   const x=random()*760-380,z=random()*600-300
@@ -482,6 +481,7 @@ export function buildBend(kit){
  // The kitchen, with the high row of lit windows above two roofs.
  site(3,(x,y,z)=>{
   local(0,ground(x,z-5.8)-y,-5.8,0,()=>{
+   pad(neighbourhood,x,z-5.8,0,ground(x,z-5.8),14,8,rock)
    box(0,1.15,0,14,6.9,8,clay)
    for(let i=-3;i<=3;i++)window(i*1.95,2.95,4,1.28,1.71)
    roof(16.1,10,4.62,3.13,.43)
@@ -607,7 +607,8 @@ export function buildBend(kit){
   for(let j=0;j<3;j++){
    const a=-10.5+j*8.35,h=ground(x+a,z)-y
    local(a,h,0,0,()=>{
-    box(0,-1.22,0,7.74,2.86,8.8,rock)
+    pad(neighbourhood,x+a,z,0,y+h,7.74,8.8,rock)
+    box(0,.105,0,7.74,.21,8.8,rock)
     for(const s of [-1,1])for(const i of [-4,0,4])post(s*3.5,.1,i,.15,3.54)
     for(let j=-5;j<=5;j++)box(j*.65,1.84,-4,.63,3.24,.22,oak)
     roof(8.46,9.62,3.55,2.89,.3)

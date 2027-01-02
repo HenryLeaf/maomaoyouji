@@ -1,3 +1,4 @@
+import {buildIncline,sections} from './incline.js'
 import {orbitView,syncView,stopOrbit,eyeDelta} from '../共同营造/视向.mjs'
 import {tiledRoof,roofwright} from './roofscape.js'
 import {mountLane} from './雨巷/mount.js'
@@ -248,8 +249,8 @@ for(let i=0;i<8;i++){
    // Terrace cut at the straight stair. The upper deck starts at y+16.
    const left=s===1?3:-width,right=s===1?width:-3
    // Rock faces rise along the sides, leaving openings for each short rail.
-   const slot=i===3?-6:i===5?-17:null
-   for(let [a,b] of s>0&&i>=1&&i<=5?[[left,5],[76,right]]:slot>left&&slot<right?(i===3?[[left,slot-3]]:[[left,slot-2],[slot+2,right]]):[[left,right]]){
+   const slot=i===3||i===5
+   for(let [a,b] of s>0&&i>=1&&i<=5?[[left,5],[76,right]]:slot&&s<0?[[left,i===3?-61:-51],[i===3?-8:-9,right]]:[[left,right]]){
     box((a+b)/2,y+12,z+dh/2-.05,b-a,dh-.1,8,0x817f72)
     box((a+b)/2,y+12,z+dh-.09,b-a,.18,8,0xb0a994)
    }
@@ -310,7 +311,7 @@ for(let i=0;i<11;i++){
   if(i===1&&abs(x)>85||abs(x)>180-5*i)continue
   if(i===6&&side<0&&abs(x+78)<11)continue
   // Leave the three forecourts open without shifting the seeded lots downstream.
-  reservedCourt=(i===7&&abs(x+15)<10)||(i===5&&(abs(x-82)<10||abs(x+14)<8))
+  reservedCourt=((i===4||i===6)&&x<0&&x>-29)||(i===7&&abs(x+15)<10)||(i===5&&(abs(x-82)<10||abs(x+14)<8))
   if(rand()<.32)tree(x,y-3.8,z,1.65+rand()*1.4)
   else house(x,y-3.9,z,5+rand()*2.6,3.27,1+Math.floor(rand()*3))
   reservedCourt=false
@@ -325,7 +326,7 @@ for(let i=0;i<10;i++){
    if(i>=8||abs(x)>width||i===2||i===7)continue
    if(i>=1&&i<=6&&side>0&&(j===0||j===7||j===8))continue
    if((i===4&&x<0&&abs(x+26)<8)||(i===5&&x<0&&abs(x+12)<9)||(i===5&&abs(x-82)<8)||(i===6&&abs(x+78)<12)||(i>=8&&abs(x)<66))continue
-   reservedCourt=i===1&&x<0&&x> -31
+   reservedCourt=i===1&&x<0&&x> -31||(i===3||i===5)&&x<0&&x>-56
    if(rand()<.14)tree(x,y+3.8,z,2.4)
    else house(x,y+4+rand()*.86,z,6+rand(),4.7,i===0?1:1+Math.floor(rand()*3))
    reservedCourt=false
@@ -701,7 +702,8 @@ straight=false
 for(let i=0;i<7;i++)for(let k=0;k<35;k++){
  const x=(k%2?-1:1)*(24+rand()*(145-5*i))
  if(x>0&&x<92||i===3&&x>-48||i===6&&abs(x+78)<14)continue
- pine(x,i*22+8.5,deck[i+1],1+rand()*3.5)
+ const height=1+rand()*3.5
+ pine(x,(i===3||i===5)&&x> -62&&x<0?i*22+12:i*22+8.5,deck[i+1],height)
 }
 for(let x of [-109,-86,-68,-40,38,62,105]){
  const t=x<0?2:1
@@ -941,23 +943,33 @@ for(let j=0;j<9;j++){
  if([0,2,3,5,7].includes(j))cat(x+.13,y-1.26,h,stalls[(j+3)%8],[0xb6442d,0xb9a967,0x39696a][j%3],j===3?'watch':j%2?'sit':'stand',.8+j*.027,PI+.21*sin(j),-.19).dayOnly=j===5
  if(j===2)cat(x+.85,y-1.3,h,'ginger',0xedc275,'stand',.64,-2.7,0,1,false,'young')
 }
-for(let i=0;i<2;i++){
- let x=i?-17:-4,y=i?110:66,z=H(y),rise=H(y+22)-z
- for(let s of [-1,1])beam([x+.47*s,y+5,z+.12],[x+.47*s,y+17,z+rise+.12],.153,wood)
- for(let j=0;j<20;j++)box(x,y+5+j*.62,z+rise*j*.62/12,1.51,.123,.19,0x504338)
- const end=z+rise
- for(let s of [-1,1])post(x+s*.72,y+21,end,.12,1.21)
- put('round',x,y+21,end+.85,.33,1.66,.33,wood,0,0,PI/2)
- for(let j=-6;j<=6;j++)put('ring',x+j*.067,y+21,end+.85,.354,.354,.354,0xdda962,PI/2)
- beam([x,y+10,z+rise*5/12+.68],[x,y+17,end+.49],.048,cream)
- beam([x,y+17,end+.49],[x,y+21,end+.95],.048,cream)
- const a=Math.atan2(rise,12),b=z+rise*5/12
- box(x,y+10,b+.48,1.3,.16,1.48,wood,a)
- box(x,y+10,b+.79,.93,.47,1.15,0x65757a,a)
- for(let s of [-1,1]){
-  for(let t of [-1,1])put('round',x+s*.47,y+10+t*.4,b+.335+t*.4*rise/12,.205,.142,.205,0x45342a,0,0,PI/2)
-  box(x+s*.32,y+10,b+1.046,.055,.035,1.21,cream,a)
+straight=true
+const inclines=sections.map(section=>buildIncline(scene,section,box,resident))
+// Retaining masonry, clear of the stair, and a return from the upper wharf.
+for(const [west,east,north,low,high] of sections){
+ for(let row=0;row<Math.ceil((high-low)/.6);row++){
+  const step=(high-low)/Math.ceil((high-low)/.6)
+  for(let j=0;j<Math.floor((east-west+14)/2.24);j++){
+   const x=west-6+2.24*j+1.12*(row%2)
+   box(x,north+2.34,low+(row+.5)*step,2.22,step-.023,.19+.045*Math.cos(j*65+row),[0x777164,0x686655,0x8d8471,0x76766b][(j+row*7)%4])
+  }
  }
+}
+straight=false
+const freight={t:0,empty:false,running:false}
+function railView(){return current===6||current===7}
+function holdRail(){
+ freight.running=false
+ inclines[0].set(freight.t,freight.empty,true)
+}
+function railStep(dt){
+ const r=freight
+ r.t=clamp(r.t+(r.empty?-1:1)*dt*.05*6/inclines[0].length)
+ if(r.empty?r.t===0:r.t===1)r.running=false
+ inclines[0].set(r.t,r.empty,!r.running)
+ renderer.shadowMap.needsUpdate=true
+ dirty=true
+ describe()
 }
 // A fish carrying frame and the first cup.
 table(-6,44,10,1.31,.75,.24)
@@ -2678,6 +2690,7 @@ let dragging=false,current=54,night=true,pins=false,frame=0
 const buttons=[],markers=[]
 // Outer streets follow terrain directly. The older streets use the stepped deck.
 function anchor(i,x,y){
+ if(i===6||i===7)return [x,y,H(y)]
  if(i===54)return [x,y,tide]
  if(i>=52)return [x,y+bend(x,y),H(y)]
  if(i===49||i===50)return [x,y,tide]
@@ -3100,6 +3113,11 @@ $('#turn').onclick=()=>{
 $('#leave').onclick=()=>look(current,true)
 const isFlag=()=>current===10||current===52
 function describe(){
+ if(railView()){
+  const r=freight
+  action.disabled=!!weather.value
+  action.textContent=weather.value?'雨中停运':r.running?'落闸停车 · 6×':r.empty?(r.t===0?'装石挂索':'控闸放空篓'):r.t===1?'塞楔卸石':'推杠上坡'
+ }
  if(current===8)action.textContent=goal?'送下来':'吊上桌'
  if(isFlag()){
   action.textContent=windTime?'风来了…':'等一阵风'
@@ -3108,6 +3126,15 @@ function describe(){
  }
 }
 function act(){
+ if(railView()){
+  if(weather.value)return
+  const r=freight
+  if(r.running)holdRail()
+  else if(r.empty?r.t===0:r.t===1)r.empty=!r.empty
+  else r.running=true
+  railStep(reducedMotion.matches&&r.running?100:0)
+  previous=0;draw();return
+ }
  if(localPlay==='follow'){
   if(reducedMotion.matches){
    cam.position.y=trip.advance(0,true)
@@ -3146,6 +3173,7 @@ function act(){
 }
 action.onclick=act
 function activities(i){
+ if(!railView()&&freight.running)holdRail()
  if(trip){trip=null;daily.atHome(false);daily.settle(hour,weather.value)}
  document.body.classList.toggle('roaming',i===freeView)
  outings(false)
@@ -3167,7 +3195,7 @@ function activities(i){
  action.disabled=false
  const label=({54:'看万灯上山',0:'到对岸看灯',2:'再逛夜市',9:'去南窗',16:'去早市',17:'看江上白昼',46:'看另一头的夜色',51:'回到南窗'})[i]
  const onPath=i>=37&&i<=45&&i!==44
- action.hidden=!(label||onPath||isFlag()||i===8)
+ action.hidden=!(railView()||label||onPath||isFlag()||i===8)
  action.textContent=label||(onPath?'走进石巷':'')
  describe()
  for(const b of document.querySelectorAll('[data-view]'))
@@ -3178,13 +3206,14 @@ function animate(now){
  if(worldStill){const elapsed=min(.12,(now-previous)/1000);previous=now;return current===freeView&&advanceFree(elapsed)}
  const dt=previous?min(stroll.running?.45:.22,(now-previous)/1000):0
  previous=now
+ if(freight.running)railStep(dt)
  const mending=repair.advance(max(0,dt),reducedMotion.matches)
  const opening=shutters.advance(max(0,dt),hour,weather.value,reducedMotion.matches)
  // 兼容模式不跑待机循环，窗扇移动时仍更新猫在这一刻的静态姿势。
  if(software&&opening)daily.watch(cam.position,now/1000,hour,true)
  if(opening||mending){renderer.shadowMap.needsUpdate=true;dirty=true}
  if(trip?.finished)trip.watchWindow(shutters.state.fraction)
- const moving=current===freeView&&advanceFree(max(0,min(.14,dt)))||opening||mending
+ const moving=current===freeView&&advanceFree(max(0,min(.14,dt)))||opening||mending||freight.running
  if(stroll.running){
   const s=stroll
   const speed=s.fast?5.9:1.72
@@ -3219,7 +3248,7 @@ function draw(change=true){
   if(showerMix>0)dirty=true
   dirty||=travelling||current===freeView&&again
   clearTimeout(breath)
-  const idleOK=!worldStill&&!software&&current!==8&&!isFlag()&&!stroll.active&&current!==44&&current!==54&&!document.hidden
+  const idleOK=!railView()&&!worldStill&&!software&&current!==8&&!isFlag()&&!stroll.active&&current!==44&&current!==54&&!document.hidden
   const alive=idleOK&&daily.watch(cam.position,now/1000,hour,reducedMotion.matches,marketArrival)
   if(!reducedMotion.matches)ripples.value=now/1000
   const rest=!showerMix&&alive&&!again&&!walkingKeys&&!airborne&&!dragging&&cam.position.z<90
@@ -3407,6 +3436,8 @@ function resize(){
 }
 function rain(show){
  weather.value=show?1:0
+ if(show&&freight.running)holdRail()
+ if(railView())describe()
  daily.settle(hour,show)
  shutters.pose(hour,show)
  renderer.shadowMap.needsUpdate=true
@@ -3535,6 +3566,8 @@ window.onkeydown=e=>{
  }
 }
 resize()
+if(location.hash==="#rail")look(6)
+if(location.hash==="#winch")look(7)
 
 southTravel({quiet:sound.quiet,town:'衔蝉城',header:'header,#modes,#hours',map:'top',book:'menu',foot:'foot',act:'action',sound:'listen',soft:!!software,sun:i=>hours[i%4].click(),pause:on=>{if(on)clock(false);worldStill=on;draw()},restore:n=>{if(Number.isInteger(n)&&n>=-1&&n<=places.length)look(n-1,true)},
  read:()=>({camera:cam,orbit:control,site:current+1,sky:{hour}}),refresh:()=>draw()})

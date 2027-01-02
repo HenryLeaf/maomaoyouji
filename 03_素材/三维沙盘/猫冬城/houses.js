@@ -1,4 +1,5 @@
-import {footings,entrySteps} from '../共同营造/坡基.js'
+import {plinth,pad} from './hillside.js'
+import {entrySteps} from '../共同营造/坡基.js'
 import {body,metrics} from '../共同营造/世界.js'
 const entry=body.door,unit=metrics.猫冬城
 import {lot,inside,intersects} from './lots.js'
@@ -36,7 +37,7 @@ export function settle(k,plan){
   local(x,floor,z,a,()=>{
    // A continuous stone footing reaches the downhill corner. Only the lower
    // storey is set back under the south loggia.
-   footings(w+.11,d+.11,unit,(u,v)=>surface(u,v)-floor,box,pick(steps))
+   plinth(w+.11,d+.11,unit,(u,v)=>k.foundation(x+u*c+v*s,z-u*s+v*c)-floor,box,pick(steps))
    box(0,storey/2,-setback/2,w,storey,depth,tone)
    if(n>1)box(0,(wall+storey)/2,0,w,wall-storey,d,panel)
    if(!config.flat)put('gable',0,wall,0,w,rise,d,profile?tone:panel)
@@ -300,6 +301,7 @@ export function settle(k,plan){
     parcels.push(ext)
     local(u,ground(u,v),v,a,()=>{
      const rise=1.8
+     pad(k,u,v,a,ground(u,v),2.96,d*.68,0x776966)
      box(0,-.52,0,2.96,4.14,d*.68,0x805645)
      for(let i=0;i<5;i++)box(-edge*(i*.55-1.09),1.48+.055*i,0,.555,.14+i*.11,d*.68,0x805645)
      box(0,rise,0,3.26,.23,d*.8,ink,0,0,-edge*.19)

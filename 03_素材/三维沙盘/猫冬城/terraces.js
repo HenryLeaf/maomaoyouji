@@ -1,5 +1,6 @@
 import {metrics,body} from '../共同营造/世界.js'
-import {footings,entrySteps} from '../共同营造/坡基.js'
+import {plinth} from './hillside.js'
+import {entrySteps} from '../共同营造/坡基.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
@@ -124,7 +125,7 @@ function shell(n,style,close){
  return model
 }
 
-export function terraces({scene,daylight,thaw,world,local,ground,box,detail},blocks,chimneys){
+export function terraces({scene,daylight,thaw,world,local,ground,foundation,box,detail},blocks,chimneys){
  const mat=new T.MeshLambertMaterial({vertexColors:true})
  mat.onBeforeCompile=s=>{
   daylight(s)
@@ -152,8 +153,8 @@ export function terraces({scene,daylight,thaw,world,local,ground,box,detail},blo
   const sy=.946+h.tone*.133
   h.wall=2.31*h.levels*sy
   h.rise=(style===3?2.92:style===1?2.57:2.18)*sy
-  local(h.x,h.floor,h.z,h.a,()=>footings(h.w*6.07/7,h.d*4.58/5.6,metrics.猫冬城,
-   (u,v)=>ground(h.x+u*h.c+v*h.s,h.z-u*h.s+v*h.c)-h.floor,box))
+  local(h.x,h.floor,h.z,h.a,()=>plinth(h.w*6.07/7,h.d*4.58/5.6,metrics.猫冬城,
+   (u,v)=>foundation(h.x+u*h.c+v*h.s,h.z-u*h.s+v*h.c)-h.floor,box))
   // Threshold and the last submerged riser share the actual slope.
   const dx=-1.36*h.w/7,dz=h.d*.405
   const x=h.x+dx*h.c+dz*h.s,z=h.z-dx*h.s+dz*h.c
