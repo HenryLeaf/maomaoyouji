@@ -1,0 +1,5 @@
+你负责《猫猫游记》R06 的 M4 组。直接使用当前猫猫仓库，运行 bash tools/start.sh 同步。按 tools/mm_lab/R06.md 的「创作组执行区」操作。
+
+运行 python3 -B tools/mm_lab/r06.py prepare M4，完整阅读本组材料，按领到的题目独立写一篇《风物志》文字剧本。只在本组工作目录写首稿，按流程封存、复核，最后运行 python3 -B tools/mm_lab/r06.py publish M4。
+
+只提交到 tools/mm_lab/results/r06/M4/。核对远端后只回复组号、提交号和路径，不透露故事。

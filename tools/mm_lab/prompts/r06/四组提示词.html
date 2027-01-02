@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1"><title>猫猫游记 · R06 四组提示词</title><style>body{font:16px/1.7 system-ui;color:#254137;max-width:740px;padding:20px;margin:auto;background:#f8f6ed}h1,h2{font-family:serif;margin:0}article{margin:20px 0;padding:20px;background:#fffefa;border-radius:16px}button{float:right;background:#254137;color:white;border:none;padding:12px 18px;border-radius:12px;cursor:pointer}textarea{font:15px/1.65 system-ui;background:transparent;border:0;box-sizing:border-box;margin-top:12px;color:inherit;width:100%;height:15em;resize:vertical}p{font-size:15px}</style><h1>四封出发信</h1><p>豆包开四个独立新对话，每次只贴一段。建议 M1、M2 都用 DeepSeek，M3、M4 都用同一个其他模型。直接使用已有的猫猫仓库。若四个对话共用一个工作目录，提交时请错开。</p><article><button type="button" onclick="copyOne(this)">复制 M1</button><h2>M1</h2><textarea readonly aria-label="M1 提示词">你负责《猫猫游记》R06 的 M1 组。直接使用当前猫猫仓库，运行 bash tools/start.sh 同步。按 tools/mm_lab/R06.md 的「创作组执行区」操作。
+
+运行 python3 -B tools/mm_lab/r06.py prepare M1，完整阅读本组材料，按领到的题目独立写一篇《风物志》文字剧本。只在本组工作目录写首稿，按流程封存、复核，最后运行 python3 -B tools/mm_lab/r06.py publish M1。
+
+只提交到 tools/mm_lab/results/r06/M1/。核对远端后只回复组号、提交号和路径，不透露故事。</textarea></article><article><button type="button" onclick="copyOne(this)">复制 M2</button><h2>M2</h2><textarea readonly aria-label="M2 提示词">你负责《猫猫游记》R06 的 M2 组。直接使用当前猫猫仓库，运行 bash tools/start.sh 同步。按 tools/mm_lab/R06.md 的「创作组执行区」操作。
+
+运行 python3 -B tools/mm_lab/r06.py prepare M2，完整阅读本组材料，按领到的题目独立写一篇《风物志》文字剧本。只在本组工作目录写首稿，按流程封存、复核，最后运行 python3 -B tools/mm_lab/r06.py publish M2。
+
+只提交到 tools/mm_lab/results/r06/M2/。核对远端后只回复组号、提交号和路径，不透露故事。</textarea></article><article><button type="button" onclick="copyOne(this)">复制 M3</button><h2>M3</h2><textarea readonly aria-label="M3 提示词">你负责《猫猫游记》R06 的 M3 组。直接使用当前猫猫仓库，运行 bash tools/start.sh 同步。按 tools/mm_lab/R06.md 的「创作组执行区」操作。
+
+运行 python3 -B tools/mm_lab/r06.py prepare M3，完整阅读本组材料，按领到的题目独立写一篇《风物志》文字剧本。只在本组工作目录写首稿，按流程封存、复核，最后运行 python3 -B tools/mm_lab/r06.py publish M3。
+
+只提交到 tools/mm_lab/results/r06/M3/。核对远端后只回复组号、提交号和路径，不透露故事。</textarea></article><article><button type="button" onclick="copyOne(this)">复制 M4</button><h2>M4</h2><textarea readonly aria-label="M4 提示词">你负责《猫猫游记》R06 的 M4 组。直接使用当前猫猫仓库，运行 bash tools/start.sh 同步。按 tools/mm_lab/R06.md 的「创作组执行区」操作。
+
+运行 python3 -B tools/mm_lab/r06.py prepare M4，完整阅读本组材料，按领到的题目独立写一篇《风物志》文字剧本。只在本组工作目录写首稿，按流程封存、复核，最后运行 python3 -B tools/mm_lab/r06.py publish M4。
+
+只提交到 tools/mm_lab/results/r06/M4/。核对远端后只回复组号、提交号和路径，不透露故事。</textarea></article><script>async function copyOne(b){const t=b.parentNode.querySelector('textarea');t.focus();t.select();try{await navigator.clipboard.writeText(t.value);b.textContent='已复制 '+t.value.match(/M[1-4]/)[0]}catch(e){let ok=false;try{ok=document.execCommand('copy')}catch{}b.textContent=ok?'已复制':'已选中，请复制'}}</script></html>
