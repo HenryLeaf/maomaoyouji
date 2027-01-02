@@ -40,6 +40,30 @@ def conversation(key):
     return f'### 对谈原文 · {path}\n\n' + text.split('## 对谈原文\n\n', 1)[1].split('-->\n', 1)[1]
 
 
+def early_talks():
+    # 两份早期手记没有逐字稿指纹。保留题名、原段落和当时的归属，勿把转述拼成作者发言。
+    eyes = NAV / '创作对谈_镜头之外与牵挂.md'
+    light = NAV / '创作对谈_一颗球上的世界.md'
+
+    def passage(text, start, stop):
+        _, begin, rest = text.partition('\n' + start)
+        body, end, _ = rest.partition('\n' + stop)
+        if not begin or not end or not body.strip():
+            raise SystemExit(f'早期对谈分段变化，请核原件 {start}')
+        return (start + body).rstrip()
+
+    ties, sky = original(eyes), original(light)
+    return '\n\n'.join((
+        f'### 早期对谈 · 语音转写整理，引文以外为记录者叙述 · {eyes}',
+        passage(ties, '## 与我们无关，为什么反而真实', '## 作者的两个场面'),
+        passage(ties, '### 从猫的眼睛里看我', '助手推论，待核对'),
+        f'### 早期对谈 · 记忆为转述，原话与暂用的提炼各有标注 · {light}',
+        passage(sky, '### 三段记忆', '### 《鬼刀》五张'),
+        passage(sky, '## 瞥见世界本来样子的一角', '对谈留底'),
+        passage(sky, '## 无我与归来', '先前谈一颗球'),
+    ))
+
+
 def revisit(choice):
     path, talk = SHELF[choice]
     memory = past(EARLY, ROOT).splitlines()
@@ -52,7 +76,7 @@ def revisit(choice):
     story = text.partition('\n---\n')[0].strip()
     if not story:
         raise SystemExit(f'缺少正文 {path}')
-    sections = [note, conversation(FIND)]
+    sections = [early_talks(), conversation(FIND), note]
     if talk != FIND:
         sections.append(conversation(talk))
     if key:

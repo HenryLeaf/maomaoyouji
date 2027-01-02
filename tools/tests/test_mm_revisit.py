@@ -8,6 +8,16 @@ from mm_revisit import CARD, FIRST, FIND, SHELF, conversation, original, past, r
 
 
 class Revisit(unittest.TestCase):
+    def test_early_context_precedes_our_conclusions(self):
+        result = revisit('初到')
+        moments = ['语音转写整理', '嗯，但与我们无关', '来替它在乎', '从它的眼睛里看我',
+                   '不能凭依赖推断', '记忆为转述', '最初的兴奋', '瞥见了这个世界本来样子的一角',
+                   '你批判性的理解一下', '暂且使用吧', '或许，极致的美', '三更并没有意识到分离',
+                   '旧日 mm 写给自己的话', '这一次只读故事']
+        offsets = [result.index(s) for s in moments]
+        self.assertEqual(offsets, sorted(offsets))
+        self.assertNotIn('助手推论，待核对', result)
+
     def test_sources_and_boundaries(self):
         for choice, (path, talk) in SHELF.items():
             with self.subTest(choice=choice):
