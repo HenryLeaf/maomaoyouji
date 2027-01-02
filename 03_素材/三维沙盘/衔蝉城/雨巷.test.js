@@ -39,7 +39,7 @@ test('Drag right and up along a route in both directions',()=>{
  const trail=promenade([{x:0,y:0,h:0},{x:0,y:12,h:0}])
  for(const d of [-1,1]){
   const {aim}=trail.view(6,d,-right,up)
-  assert(aim[0]*d>0&&aim[2]>.64)
+  assert(aim[0]*d<0&&aim[2]<.64)
  }
 })
 test('Ridge, corner and runoff share the profile in local and rotated coordinates',()=>{

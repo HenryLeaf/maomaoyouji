@@ -25,7 +25,9 @@ const canvas=renderer.domElement
 document.body.append(canvas)
 renderer.shadowMap.type=T.PCFSoftShadowMap
 renderer.shadowMap.autoUpdate=false
+import {dragSign} from '../../../../../共同营造/视向.mjs'
 const controls=new OrbitControls(camera,renderer.domElement)
+controls.rotateSpeed=dragSign
 controls.maxPolarAngle=1.52;controls.minZoom=.48;controls.zoomToCursor=true
 const V=T.Vector3,grid=new Float32Array(Uint8Array.from(atob(dem),c=>c.charCodeAt(0)).buffer)
 function raster(x,y){

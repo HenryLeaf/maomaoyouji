@@ -56,18 +56,28 @@ with sync_playwright() as pw:
 
     source = subprocess.check_output(['node','--input-type=module','-e',instrument],cwd=city)
     p = load(source.decode())
-    def drag():
+    def stroke(dx,dy):
         view = '()=>{const {cam}=probe;return cam.getWorldDirection(cam.position.clone()).toArray()}'
         x,y,z = p.evaluate(view)
         p.mouse.move(450,300)
         p.mouse.down()
-        p.mouse.move(510,265)
+        p.mouse.move(450+dx,300+dy)
         p.mouse.up()
         u,v,w = p.evaluate(view)
-        assert x*w-z*u > 0 and v > y, (x,y,z,u,v,w)
+        if dx:
+            assert (x*w-z*u)*dx < 0, (dx,x,z,u,w)
+        if dy:
+            assert (v-y)*dy > 0, (dy,y,v)
+    def drag():
+        for delta in [(28,0),(-28,0),(0,-20),(0,20)]:
+            stroke(*delta)
     drag()
     p.evaluate("document.querySelector('[data-view=\"37\"]').click()")
     assert p.evaluate("probe.stroll.active")
+    drag()
+    p.evaluate("document.querySelector('#turn').click()")
+    drag()
+    p.evaluate("document.querySelector('#leave').click()")
     drag()
     p.evaluate("document.querySelector('#alley').click()")
     print(p.evaluate("""()=>{

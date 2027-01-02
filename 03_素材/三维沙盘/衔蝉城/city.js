@@ -1,7 +1,7 @@
 import {tiledRoof,roofwright} from './roofscape.js'
 import {mountLane} from './雨巷/mount.js'
 import {risers} from './雨巷/anchor.js'
-import {lookDelta} from '../共同营造/视向.mjs'
+import {dragSign,lookDelta} from '../共同营造/视向.mjs'
 import {metrics} from '../共同营造/世界.js'
 import {footings} from '../共同营造/坡基.js'
 import {travel as southTravel} from '../共同营造/旅途.js'
@@ -41,6 +41,7 @@ if(software){
 }
 document.body.prepend(renderer.domElement)
 const control=new OrbitControls(cam,renderer.domElement)
+control.rotateSpeed=dragSign
 control.maxPolarAngle=Math.PI-.06
 control.minDistance=.49;control.maxDistance=1570
 const sun=new T.DirectionalLight(0xffe2ad,2.65),sky=new T.HemisphereLight(0x9fbffc,0x877e80,1.58)
@@ -2934,7 +2935,7 @@ function freeEye(){
 function travelMode(){
  const flying=free.p.flying
  $('#foot').textContent=flying?'贴地走':'随视线飞'
- $('#travel span').textContent=(flying?'沿视线移动':'贴地移动')+'　拖动转向　Shift 加速'
+ $('#travel span').textContent=(flying?'沿视线移动':'贴地移动')+'　拖动画面　Shift 加速'
  cam.position.y=free.p.feet+.64
  freeEye()
  draw()

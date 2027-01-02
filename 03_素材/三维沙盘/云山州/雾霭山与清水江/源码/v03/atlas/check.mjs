@@ -221,7 +221,7 @@ for(const name of ['出山集','竹林','后街客栈']){
  events.pointerdown({isPrimary:true,clientX:0,clientY:0})
  events.pointermove({isPrimary:true,clientX:200,clientY:-40})
  const turned=cam.getWorldDirection(new T.Vector3())
- assert(turned.dot(right)>0&&turned.y>fwd.y)
+ assert(turned.dot(right)<0&&turned.y<fwd.y)
  assert(cam.position.distanceTo(point)<1e-7)
  move.up(w,200)
  assert(cam.position.distanceTo(point.addScaledVector(cam.getWorldDirection(fwd),.36))<1e-7)
@@ -231,8 +231,8 @@ for(const name of ['出山集','竹林','后街客栈']){
  const ahead=cam.getWorldDirection(new T.Vector3())
  events.pointerdown({isPrimary:true,clientX:0,clientY:0})
  events.pointermove({isPrimary:true,clientX:-120,clientY:55})
- const left=cam.getWorldDirection(new T.Vector3())
- assert(left.dot(right)<0&&left.y<ahead.y)
+ const afterDrag=cam.getWorldDirection(new T.Vector3())
+ assert(afterDrag.dot(right)>0&&afterDrag.y>ahead.y)
  delete globalThis.document
 }
 console.log('山下镇 · 视角移动、坡街、猫群与近景交互检查通过')
