@@ -21,7 +21,13 @@ export function plan(){
   for(let i=0;i<10;i++)if(shoreAt(x+r*sin(i*PI/5),z+r*cos(i*PI/5))<.97)return false
   return true
  }
- const town=neighbourhood({seed:rng,dry,avoid})
+ function frontage({kind,name},x,z,sign){
+  if(name.startsWith('晒纸坡'))return sign>0?1.18+.57*cos((x-P)/9):.14
+  if(name.startsWith('莲溪小埠'))return .53+.35*sin((z-V)/5)
+  if(kind===0&&name.startsWith('柳湾'))return .34*(1+cos(z/6))
+  return 0
+ }
+ const town=neighbourhood({seed:rng,dry,avoid,frontage})
  for(const b of crossings)for(let q=-b.half-2;q<b.half+2;q+=.5)town.reserve({x:b.x+q,z:b.z,r:.79,lane:true})
  function lane(kind,name,age,lo,hi,point,w=1.3,side=0){
   let points=[]

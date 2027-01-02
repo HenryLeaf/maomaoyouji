@@ -60,3 +60,34 @@ test('越界船长、超排水预算、过窄跳板均阻断建模',()=>{
  assert.throws(()=>measure(doc.replace('32 | 16 | 0.58','32 | 1600 | 0.58')),/排水预算/)
  assert.throws(()=>measure(doc.replace('宽 0.60 m，厚 4 cm','宽 0.45 m，厚 4 cm')),/负篓/)
 })
+
+import {insetEye,blinkAt} from './资产库/猫颜.mjs'
+import {neighbourhood} from './沿路安家.js'
+test('三地旧模型共用眼眶，左右眼沿颊面贴合，高光与瞳孔同组',()=>{
+ const pair=[-1,1].map(side=>{
+  const rows=[]
+  insetEye((...p)=>rows.push(p),side,.088,.012,.177,.044,0xb29a4f)
+  assert.equal(rows.length,5)
+  for(const p of rows)assert(p.every(Number.isFinite)&&p.slice(3,6).every(n=>n>0))
+  assert(rows[3][2]>rows[2][2]&&rows[2][2]>rows[0][2])
+  return rows
+ })
+ for(let i=0;i<3;i++){
+  near(pair[0][i][0],-pair[1][i][0])
+  near(pair[0][i][7],-pair[1][i][7])
+ }
+ near(blinkAt(1.5,0),0);near(blinkAt(2,0),1)
+})
+test('深门坪通道不能被后建的邻居截断，原有屋墙也能阻止选址',()=>{
+ const street={points:[[-1,0],[0,0],[1,0]],width:1,side:-1}
+ const plan=existing=>neighbourhood({seed:()=>.25,dry:()=>true,existing,frontage:()=>6})
+ const old={x:0,z:-3,w:2,d:2,r:1.5,yaw:0}
+ const blocked=plan([old])
+ blocked.settle(street,1)
+ assert.equal(blocked.homes.length,0)
+ const village=plan([])
+ village.settle(street,1)
+ assert.equal(village.homes.length,1)
+ assert(village.near(0,-3,.2))
+ assert(!village.blocked(0,-3))
+})

@@ -66,3 +66,16 @@ test('同一横坐标下，步檐与房间各走各的',()=>{
  to(-4.921,-4);to(x,-9.23)
  assert.ok(h<1.25)
 })
+
+test('坡屋按旋转后的外廓留缝，完整保留七间住窗',()=>{
+ const shells=homes.filter(h=>h.half)
+ assert.equal(homes.length-shells.length,7)
+ assert(shells.length>550)
+ for(const [i,a] of shells.entries()){
+  assert(Number.isFinite(a.y)&&a.y>ground(a.x,a.z))
+  for(const b of shells.slice(i+1)){
+   assert(Math.abs(a.x-b.x)>=a.half[0]+b.half[0]+.65||
+    Math.abs(a.z-b.z)>=a.half[1]+b.half[1]+.78)
+  }
+ }
+})

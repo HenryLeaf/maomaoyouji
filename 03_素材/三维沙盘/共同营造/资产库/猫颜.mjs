@@ -40,3 +40,22 @@ export function eyes(T,head,{sphere,bead,iris,ball,finish,cord,ink}){
   open.children.forEach(eye=>eye.children.slice(1).forEach(g=>g.visible=value>.55))
  }
 }
+
+// 旧城的实例网格沿用各自的毛色与颈点。以眼眶半宽为单位，沿颊面法线叠放。
+// emit 接收本地坐标、三个半径、颜色和偏航，眨眼仍由原城的眼睑组驱动。
+export function insetEye(emit,side,x,y,z,r,iris,ink=0x29242a){
+ const yaw=side*.36,c=Math.cos(yaw),s=Math.sin(yaw)
+ function layer(u,v,t,w,h,d,color){
+  emit(side*x+r*(u*c+t*s),y+r*v,z+r*(t*c-u*s),r*w,r*h,r*d,color,yaw)
+ }
+ layer(0,0,0,1,.86,.36,ink)
+ layer(0,-.04,.08,.91,.79,.34,iris)
+ layer(-side*.04,-.02,.24,.57,.71,.23,0x172126)
+ layer(-.27,.31,.44,.175,.175,.108,0xfffbe8)
+ layer(.27,-.28,.44,.077,.077,.062,0xf5e8ca)
+}
+
+export function blinkAt(t,phase){
+ const p=(t+Math.abs(phase)*3.71)%(4.2+Math.abs(Math.sin(phase))*2)
+ return Math.min(1,Math.abs(p-1.5)/.14)
+}

@@ -140,7 +140,8 @@ export function layout(original){
    const ang=-Math.atan2(p[i+1][1]-p[i-1][1],p[i+1][0]-p[i-1][0])
    for(const s of [-1,1])for(const row of [0,1,2]){
     const d=3.06+rand()*1.59,w=3.32+rand()*3.43
-    const offset=(width+d)*.5+1.28+rand()*1.58+row*(7.7+rand()*1.8)
+    const shade=side?1.05*(1+cos(u*.095+v*.071)):.24
+    const offset=(width+d)*.5+1.28+shade+rand()*1.58+row*(7.7+rand()*1.8)
     const x=u+s*sin(ang)*offset,z=v+s*cos(ang)*offset
     if(!dry(x,z)||lawn(x,z))continue
     const r=radius(x,z),outside=r>=1
@@ -150,6 +151,8 @@ export function layout(original){
     const score=rand()*.59+bias*.4+row*.193+(side?.125:0)+smooth((r-.69)/.31)*.42-busy*.29
     const n=outside?1:1+Math.floor((1.75+busy*2.05)*rand()**1.3)
     const plot={x,z,w,d,angle,n,score,side,row}
+    const {high,front,low}=heights(plot)
+    plot.score+=.62*(high-front)+.38*(high-low)
     ;(outside?rural:inside).push(plot)
    }
   }

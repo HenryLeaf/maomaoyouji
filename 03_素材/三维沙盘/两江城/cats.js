@@ -1,3 +1,4 @@
+import {insetEye} from '../共同营造/资产库/猫颜.mjs'
 import * as T from 'three'
 import {pierRamp} from './basin.js'
 import {part,local,register,surface,detail,group,world,river} from './model.js'
@@ -159,11 +160,8 @@ export function cat(x,y,z,yaw,s=1,style,rest=false,walking=null,head=null,scarf=
           piece('tip',k*.202,.273*scale,.046,.085,.195,.079,0xe4927a,0,0,-.18*k)
         })
         attach('eyes',()=>{
-          oval(k*.126,.019,.259*scale,.049,asleep?.009:.052,.022,asleep?0x201711:0xb3bd72)
-          if(!asleep){
-            oval(k*.126,.019,.276*scale,.028,.044,.014,0x151313)
-            oval(k*.126-.009,.04,.289*scale,.009,.011,.005,0xfffbe6)
-          }
+          if(asleep)oval(k*.126,.019,.259*scale,.049,.009,.022,0x201711)
+          else insetEye(oval,k,.126*scale,.019,.257*scale,.061*scale,0xb3bd72)
         })
       }
     }

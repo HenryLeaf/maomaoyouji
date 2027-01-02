@@ -1,4 +1,4 @@
-import {ground,bank,creek,random} from './land.js'
+import {ground,bank,creek,random,contour} from './land.js'
 import {T,scene,abs,plate,block,tree,homes,cat,wood,box,oval,cup,lamp,PI,sin,cos,max,min,r,season} from './craft.js'
 const stone=0xa09b87
 export function paths(){
@@ -21,9 +21,8 @@ export function paths(){
   }
  }
  for(let j=0;j<21;j++){
-  const v=5.45*j+5.98
   for(let i=-187;i<110;i++){
-   const z=bank(i)-v-sin(i*.06+j*.1)*1.55-.44
+   const z=contour(i,j)
    if(abs(i-creek(-z))<3||abs(i)<17&&z>-50||abs(i)<1.3||ground(i,z)<.5)continue
    const slope=(ground(i+.51,z)-ground(i-.51,z))
    if(abs(slope)<.55)box(i,ground(i,z)-.035,z,1.08,.174,.83,0x9f9982,0,.15,Math.atan(slope))

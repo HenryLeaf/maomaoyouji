@@ -147,7 +147,18 @@ export function parcels(i){
         const n=1+floor(3*roll()**(i?1.06:1.47))
         const shop=i===1&&(radius(i,a,b)>.76||row%4<2||roll()<.3)
         const score=cluster+roll()*.64+slope*.2
-        plot(a,b,w,n,axis+(sign<0?PI:0)+(roll()-.5)*.096,j,k,score,shop,axis,id)
+        const face=axis+(sign<0?PI:0)+(roll()-.5)*.096
+        // 同一地块向坡内或街前试移，商埠店门成组后退，留卸货坪。保留宅号与居民顺序。
+        let best=Infinity,X=a,Z=b
+        const setback=i&&shop&&radius(i,a,b)>.72?.38*(1+cos(u*.26)):0
+        for(const t of [0,-.36,.31,-.66]){
+          const x=a+t*sin(face),z=b+t*cos(face)
+          if(t&&(clearing(i,x,z)||radius(i,x,z)>.977))continue
+          const drop=abs(ground(i,x,z)-ground(i,x+sin(face)*3,z+cos(face)*3))
+          const cost=drop+.025*abs(t+setback)+.08*abs(t+setback)*(i?1:0)
+          if(cost<best){best=cost;X=x;Z=z}
+        }
+        plot(X,Z,w,n,face,j,k,score,shop,axis,id)
       }
     }
   }

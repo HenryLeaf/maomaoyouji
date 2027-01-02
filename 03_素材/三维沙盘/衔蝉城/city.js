@@ -313,7 +313,10 @@ for(let i=0;i<11;i++){
   // Leave the three forecourts open without shifting the seeded lots downstream.
   reservedCourt=((i===4||i===6)&&x<0&&x>-29)||(i===7&&abs(x+15)<10)||(i===5&&(abs(x-82)<10||abs(x+14)<8))
   if(rand()<.32)tree(x,y-3.8,z,1.65+rand()*1.4)
-  else house(x,y-3.9,z,5+rand()*2.6,3.27,1+Math.floor(rand()*3))
+  else{
+   const recess=abs(x)>48?.14*(1+cos((abs(x)-i*7)/12)):0
+   house(x,y-3.9-recess,z,5+rand()*2.6,3.27,1+Math.floor(rand()*3))
+  }
   reservedCourt=false
  }
 }
@@ -328,7 +331,11 @@ for(let i=0;i<10;i++){
    if((i===4&&x<0&&abs(x+26)<8)||(i===5&&x<0&&abs(x+12)<9)||(i===5&&abs(x-82)<8)||(i===6&&abs(x+78)<12)||(i>=8&&abs(x)<66))continue
    reservedCourt=i===1&&x<0&&x> -31||(i===3||i===5)&&x<0&&x>-56
    if(rand()<.14)tree(x,y+3.8,z,2.4)
-   else house(x,y+4+rand()*.86,z,6+rand(),4.7,i===0?1:1+Math.floor(rand()*3))
+   else{
+    // 沿阶巷两三家共用一级较深的门坪，内街与宫门前的轴线留在原位。
+    const court=i>0&&abs(x)>55?.45*(1+sin(x*.14+i)):0
+    house(x,y+4+rand()*.49+court,z,6+rand(),4.7,i===0?1:1+Math.floor(rand()*3))
+   }
    reservedCourt=false
   }
  }

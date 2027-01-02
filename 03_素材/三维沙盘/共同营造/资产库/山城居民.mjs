@@ -1,3 +1,4 @@
+import {insetEye} from './猫颜.mjs'
 export function makeResidents(T,catMeasures){
 const {PI,sin,cos,abs}=Math
 const black=0x29242a,milk=0xffeed6
@@ -206,10 +207,7 @@ function resident(scene,position,{coat,cloth,pose='sit',size=1,yaw=0,turn=0,tilt
   }
   if(sleep)face.tube([[.044*s,-.001,.158],[.083*s,-.012,.148],[.119*s,.005,.124]],.0054,black,8)
   else{
-   eyes.oval(.079*s,0,.139,.038,.031,.014,black,0,s*.38)
-   eyes.oval(.079*s,0,.142,.034,.027,.014,iris,0,s*.38)
-   eyes.oval(.082*s,0,.15,.018,.026,.009,0x172026,0,s*.38)
-   eyes.oval(.085*s-.009,.012,.157,.008,.008,.006,0xffffea)
+   insetEye((x,y,z,w,h,d,c,yaw)=>eyes.oval(x,y,z,w,h,d,c,0,yaw),s,.079,0,.139,.039,iris,black)
   }
   f(.034*s,-.049,.148,.053,.041,.042,mask?0x896c61:white?milk:light)
   for(let j=-1;j<=1;j++)face.tube([[s*.062,-.048,.183],[s*.137,-.043+j*.012,.187],[s*.235,-.05+j*.034,.164]],.0016,0xf0dfbc,7)

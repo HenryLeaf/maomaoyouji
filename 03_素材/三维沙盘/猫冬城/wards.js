@@ -197,7 +197,10 @@ export function layout(ground,distance,spine){
     const a=Math.atan2(p.z-q.z,q.x-p.x)+(side<0?PI:0)
     const depth=pass?4.17+rnd()*.91:4.94+rnd()*2
     const width=pass?4.55+rnd():5.66+rnd()*3.66
-    const offset=depth*.5+w*.5+.74+rnd()*.67
+    // 松林边往后退，给檐下积雪与柴垛留地。码头留出搬货的缓坡。
+    const type=wards[district(p.x,p.z)][4]
+    const apron=type==='wood'?1.12:type==='quay'?.83:type==='porch'?.58:.12
+    const offset=depth*.5+w*.5+.74+rnd()*.67+apron*(1+.45*cos(.09*p.x+.07*p.z))
     const ok=place(p.x-sin(a)*offset,p.z-cos(a)*offset,width,depth,a+(rnd()-.5)*.13)
     j+=ok?Math.ceil(width+.55):2
    }

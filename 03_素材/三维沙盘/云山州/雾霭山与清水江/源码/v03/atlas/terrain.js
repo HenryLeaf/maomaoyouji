@@ -1,3 +1,4 @@
+import {blinkAt} from '../../../../../共同营造/资产库/猫颜.mjs'
 import {orbitView,syncView,stopOrbit} from '../../../../../共同营造/视向.mjs'
 import {closeSounds} from '../../../../../共同营造/近响.js'
 const near=closeSounds()
@@ -1099,12 +1100,14 @@ function cullTown(){
  for(const stop of stops){
   stop.root.visible=stop.enabled && pos.distanceToSquared(stop.root.position)<10**2
  }
+ const now=workshopSeconds()
  for(const a of animals){
   if(camera===pov)a.root.visible=a.root.getWorldPosition(tempPosition).distanceToSquared(pos)<(frame?13:10)**2
   else if(isTownMap(current)&&innerHeight*ortho.zoom/(ortho.top-ortho.bottom)>9){
    const p=a.root.getWorldPosition(tempPosition).project(ortho)
    a.root.visible=abs(p.x)<1.06&&abs(p.y)<1.06
   }else a.root.visible=false
+  if(a.root.visible&&!a.asleep)a.lids(blinkAt(now,a.root.position.x+a.root.position.z))
  }
  for(const [o,material] of patches){
   // The ridge view needs all three sections: the town, the surveyed south

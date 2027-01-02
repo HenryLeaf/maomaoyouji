@@ -143,6 +143,49 @@ for s in [-1,1]:
             b=float(river(a))+14+(j//3)*12+R(-1,1)
             if abs(a)<500:home(a,b,R(5,7.5),R(4,6),random.choice([1,1,2]))
         groves.append([A-6*s,float(river(A))+15])
+# 保留主街与手置店铺。背街先看横巷，渡外散户看河湾，择门前落差小的地。
+def resite():
+    lanes=[(a,b,c,d,w) for path,w,_ in roads for (a,b),(c,d) in zip(path,path[1:])]
+    fixed=[]; plots=[]
+    for lot in homes:
+        x0,y0=lot[:2]
+        (fixed if lot[7]!='民居' or abs(x0-street(y0))<14 else plots).append(lot)
+    for lot in plots:
+        x0,y0,w,d=lot[:4]
+        outer=abs(x0)>150
+        near=[s for s in lanes if min(s[0],s[2])-10<x0<max(s[0],s[2])+10
+              and min(s[1],s[3])-15<y0<max(s[1],s[3])+15]
+        options=[]
+        for dx in [0,-1.8,1.8,-3.4,3.4]:
+            x=x0+dx
+            bank_y=float(river(x))
+            if abs(x-street(y0))<14:continue
+            for dy in [0,-1.65,1.65,-3.2,3.2]:
+                y=y0+dy
+                if y-bank_y<9+d/2:continue
+                if any(abs(x-a)<(w+u)/2+1.49 and abs(y-b)<(d+v)/2+1.46 for a,b,u,v,*_ in fixed):continue
+                walk=20
+                for a,b,c,e,width in near:
+                    if a==c:
+                        if abs(x-a)<(width+w)/2+.35 and min(b,e)-d/2<y<max(b,e)+d/2:break
+                        continue
+                    t=max(0,min(1,(x-a)/(c-a)))
+                    gap=y-(b+t*(e-b))
+                    offset=abs(x-a-t*(c-a))
+                    if offset<(w+width)/2 and abs(gap)<(d+width)/2+.24:break
+                    if gap>0:walk=min(walk,math.hypot(offset,gap-d/2))
+                else:
+                    elev=[h(x+u,y+v) for u in [-w/2,0,w/2] for v in [-d/2,0,d/2]]
+                    rise=max(elev)-min(elev)
+                    cost=rise+abs(h(x,y)-h(x,y-d/2-.65))+.08*math.hypot(dx,dy)
+                    if outer:cost+=.19*abs(y-bank_y-14-round((y0-bank_y-14)/12)*12-1.5*math.sin(x*.24))
+                    else:cost+=.15*abs(walk-2.8)
+                    options.append((cost,x,y))
+        if options:
+            _,lot[0],lot[1]=min(options)
+            fixed.append(lot)
+    homes[:]=fixed
+resite()
 for _ in range(500):
     a=R(-146,146);b=R(11,178)
     if abs(a-street(b))<11 or -30<a<0 and b<50 or min(abs(a-z) for z in [-68,-31,24,76,street(b)])<4 or 0<a<64 and b<55 or min(abs(b-z) for z in [23,39,54,72,90,108,126,144,162])<3:continue

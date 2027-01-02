@@ -1,3 +1,4 @@
+import {blinkAt} from '../共同营造/资产库/猫颜.mjs'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {residents} from '../共同营造/猫.js'
@@ -27,6 +28,7 @@ export function neighbourhood(actors,request){
   for(const a of locals){
    if(!a.root.visible||eye.distanceToSquared(a.root.position)>36)continue
    near=true
+   if(!a.asleep)a.lids?.(blinkAt(t,a.root.position.x+a.root.position.z))
    if(a.habit==='aboard'){
     const shore=night?0:glance(u,2.5)
     pose(a,night?.28:-.17*shore,.54*shore-.5*glance(u-5,1.6),shore*Math.sin(4*u))

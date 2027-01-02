@@ -28,6 +28,10 @@ export function ground(x,z){
  const far=ds<0?ds*.38:ds*(.11+hill*.082)
  return max(-3,far,min(north+(x>snow(z)?max(0,side)*.115:0),side*.49),delta(x,z))
 }
+// 坡上的横巷和屋基共用一条起伏的线。越过山脊前，取屋前高差较小的那一面。
+export function contour(x,row){
+ return bank(x)-5.45*row-5.98-sin(x*.06+row*.1)*1.55-.44
+}
 export function parcels(){
  const list=[],r=random(1457)
  // 沿弯曲等高带逐块选址。先让溪沟、穿坡的巷子、石坪与脊上草地留空。
@@ -35,16 +39,33 @@ export function parcels(){
   for(let x=-191+r()*8;x<113;){
    const w=2.9+2.1*r(),depth=2.1+r()*.7,mid=x+w/2
    x+=w+.93+r()*.91
-   const d=3.2+row*5.45+sin(mid*.06+row*.1)*1.55+r()*.89,z=bank(mid)-d
+   const lane=contour(mid,row),d=bank(mid)-lane-2.78,z=bank(mid)-d
+   const court=r()
    const k=mid-creek(-z)
    if(abs(mid)<17&&d<14||abs(k)<5||abs(mid)<3.9||abs(mid+40)<3.25||abs(mid-65)<3.25||
       mid>snow(z)-24||abs(d-ridge(mid))<6||abs(mid)<17&&d>21&&d<47||
       mid<-117&&d>75||d>85&&r()<.5||r()<.054)continue
-   const yaw=Math.atan((bank(mid-2)-bank(mid+2))/4)*.37
+   const along=Math.atan((contour(mid-2,row)-contour(mid+2,row))/4)
+   const cross=ground(mid+1,z)-ground(mid-1,z),fall=ground(mid,z+1)-ground(mid,z-1)
+   const slope=Math.atan2(cross,Math.max(.35,fall))
+   const yaw=.55*along+.32*Math.max(-.75,Math.min(.75,slope))
    const levels=r()<.24?3:r()<.58?2:1
    const half=[abs(cos(yaw))*w*.5+abs(sin(yaw))*depth*.5,abs(sin(yaw))*w*.5+abs(cos(yaw))*depth*.5]
-   const tooNear=list.some(a=>abs(mid-a.x)<half[0]+a.half[0]+.57&&abs(z-a.z)<half[1]+a.half[1]+.61)
-   if(!tooNear&&ground(mid,z)>.65)list.push({id:'w'+list.length,x:mid,z,w,depth,yaw,levels,half})
+   let best=null,cost=Infinity
+   const target=.45*sin(mid*.19+row)+(court-.5)*.52
+   for(const shift of [0,.32,-.32,.58,-.58]){
+    const q=z+shift
+    if(ground(mid,q)<.65||abs(mid-creek(-q))<5)continue
+    if(list.some(a=>abs(mid-a.x)<half[0]+a.half[0]+.65&&abs(q-a.z)<half[1]+a.half[1]+.78))continue
+    const sample=(u,v)=>ground(mid+u*cos(yaw)+v*sin(yaw),q-u*sin(yaw)+v*cos(yaw))
+    const heights=[]
+    for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)heights.push(sample(w*i/4,depth*j/4))
+    const hi=max(...heights),rise=hi-min(...heights)
+    if(rise>2.06)continue
+    const score=rise*.38+abs(hi-sample(0,depth/2+.32))+.38*abs(shift-target)
+    if(score<cost){best={id:'w'+list.length,x:mid,z:q,w,depth,yaw,levels,half};cost=score}
+   }
+   if(best)list.push(best)
   }
  }
  return list

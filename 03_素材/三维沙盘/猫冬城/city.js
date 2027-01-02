@@ -1,3 +1,4 @@
+import {insetEye} from '../共同营造/资产库/猫颜.mjs'
 import {passView,weatherAt,X,Y,Z} from './snowline.js'
 import {snowWeather} from './weather.js'
 import {orbitView,syncView} from '../共同营造/视向.mjs'
@@ -253,9 +254,7 @@ function cat(x,y,z,angle,fur=0xe49a53,pose='sit',scale=1){
     beam([.091*s,.001,.184],[.149*s,.024,.148],.009,jet)
    }
    else{
-    ball(.086*s,.013,.171,.039,.043,.023,0xb29a4f)
-    ball(.086*s,.014,.186,.021,.036,.014,jet)
-    ball(.086*s-.012,.032,.202,.008,.008,.006,white)
+    insetEye(ball,s,.088,.012,.177,.044,0xb29a4f,jet)
    }
    for(let i=0;i<3;i++)beam([s*.085,-.061,.197],[s*.299,-.088+.031*i,.233],.003,white)
   }

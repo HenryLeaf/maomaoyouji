@@ -1,3 +1,4 @@
+import {blinkAt} from '../共同营造/资产库/猫颜.mjs'
 import {T,scene,cat,flush,box,plate,block,cats,homes,shelters,lights,season,moving,touchCat,surface,canWalk,abs,sin} from './craft.js'
 import {orbitView,syncView} from '../共同营造/视向.mjs'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
@@ -53,6 +54,7 @@ function frame(now){
  skybox.update(t)
  for(const c of cats){
   const close=c.root.getWorldPosition(c.head.userData.world??=new T.Vector3()).distanceToSquared(camera.position)<(renderer.soft?480:1340)
+  if(close&&!c.asleep)c.lids(blinkAt(t,c.root.position.x+c.root.position.z))
   for(const child of c.root.children)child.visible=close
  }
  renderer.render(scene,camera,skies[sky].tone)
