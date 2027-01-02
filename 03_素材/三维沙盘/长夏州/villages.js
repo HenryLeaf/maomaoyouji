@@ -119,41 +119,20 @@ export function villages({put,box,ball,beam},cat){
  for(const z of [-4,6]){arch(-32,z,0,9,1.4,36);lane(-50,z,27,1.3);lane(-14,z,27,1.3)}
  lane(0,6,1.8,26);lane(0,-48,1.8,14)
  lane(-14,14.8,30,1.26);lane(-50,14.8,32,1.26)
- // Wharves face the inlet. A line of sight stays open between rows.
- for(const side of [-1,1])for(let j=0;j<5;j++){
-  const z=-9+j*5
-  for(let i=0;i<5;i++){
-   const x=-32+side*(6+i*5.45)
-   if(abs(z+4)<1||abs(z-6)<1||i===0&&z<0)continue
-   house(x,z,2.42+rand()*.61,2.1+rand()*.89,-side*PI/2+.18*(rand()-.5),rand()<.59)
-  }
- }
- for(let j=0;j<8;j++)for(let i=-13;i<=13;i++){
-  const x=-32+i*4.2+rand()*.44,z=-8.92+j*4.28+rand()*.36
-  if(abs(x+32)<9&&z<16||abs(x)<2||abs(z+4)<2.16||abs(z-6)<1.9||abs(z-14.8)<1.9||x>17&&z>13)continue
-  if(rand()<.14)continue
-  house(x,z,2.38+rand()*.92,1.86+rand()*.61,pick([PI,0]),rand()<.43)
- }
- for(let i=0;i<12;i++)for(let j=0;j<4;j++){
-  const x=72+4.5*j+.59*sin(i),z=18+i*4.3+rand()*1.6
-  if(j>0&&rand()<.26)continue
-  house(x,z,2.5+rand()*.61,2.32,-PI/2+.24*cos(i*.91+j),j===0&&rand()<.44)
- }
- for(let j=0;j<3;j++)for(let i=0;i<8;i++){
-  const x=6+5*i+rand(),z=-45-j*5.7+rand()
-  if(x>16&&x<36&&z>-54)continue
-  house(x,z,3.3,2.4,0,rand()<.24)
+ // 旧埠先有根、桥、凉廊和穿屋的缺口。沿这几条旧路留住第一批人家。
+ for(const [x,z,yaw] of [
+  [-42.6,-9.2,1.48],[-46.8,-8.9,-.12],[-52,-8.85,.07],[-57.5,-8.1,.33],
+  [-37.8,1.2,1.42],[-41.6,1.3,-.31],[-47,.4,.21],[-50.2,1,.15],
+  [-24.7,.38,-1.64],[-20.7,1,.16],[-14,.6,-.21],[-10,-8.4,.23],[-6,-8.5,-.04],
+  [-36.9,11.1,1.49],[-41,10.2,-.22],[-24,9.9,-1.5],[-18.7,9.5,.15],
+  [17,-42,.01],[31.1,-40.9,.03],[39,-44,-.21],[12,-47,.24],[34,-53.6,.18]]){
+  house(x,z,2.3+.76*rand(),2.06+.47*rand(),yaw,rand()<.53)
  }
  for(const [x,z,angle] of [[51,25,.16],[51.1,28,.17],[52,42,-.28],[52,58,-.34],[52.7,61,-.26],[50.1,75,-.25],[54,77,.1],[64,15,-.3],[62.5,31,-.3],[63,37,.27],[62.6,47,-.12],[62.7,68.5,.18]]){
   house(x,z,2.53,2.16,PI/2+angle+(x>60?PI:0),rand()<.29)
  }
- for(let i=0;i<10;i++){
-  const x=-64+i*4.3
-  house(x,19+2.1*sin(i*.64),3.27,2.28,PI+.3*cos(i*.64),i%4===1)
- }
  house(24,-40,3,2.4,0,false,true)
  house(18,30,2.75,2.28,PI/2,false,true)
- for(let j=0;j<2;j++)for(let i=0;i<11;i++)house(-55+i*4.8,-50-5*j+rand(),3.07,2.4,0,rand()<.33)
  // A gap between the walls on the last stretch down to the landing.
  house(-37.91,-10.37,2.12,1.67,-PI/2)
  lane(-40,-9.09,1.1,9.94)

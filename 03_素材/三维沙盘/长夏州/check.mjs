@@ -18,7 +18,10 @@ function walk(x,z,X,Z){
   px=a;pz=b
  }
 }
-assert(homes.length>=130)
+import {plan} from './banks.js'
+const town=plan()
+assert(homes.filter(o=>o.studio).length===2)
+assert(town.homes.filter(o=>!o.kind).length>=130)
 for(const z of spans){
  walk(46,z,68.5,z)
  assert(deck(54,z)-.17>body.family.depth-body.family.draft+.36)
@@ -42,7 +45,7 @@ for(let x=-57;x<=-7;x+=.1){
   assert(shore(x,z)<-body.passenger.width)
  }
 }
-console.log(homes.length+' 户 · 四桥水路 '+distance.toFixed(1)+' 米，西埂 48 米，过桥与航道检查通过')
+console.log(homes.length+' 处旧街宅址 · 四桥水路 '+distance.toFixed(1)+' 米，西埂 48 米，过桥与航道检查通过')
 // Enter from the back and return to ground under the window.
 walk(16.21,30,18.2,30);walk(18.2,30,16.21,30)
 walk(24,-41.95,24,-39.57);walk(24,-39.57,24,-41.95)
@@ -62,7 +65,7 @@ for(const sign of [-1,1]){
   assert(!f.running&&Math.abs(f.z-z)<.3&&f.x>50)
  }
 }
-import {stops} from './stops.js'
+import {local as stops} from './stops.js'
 const [bx,,bz]=stops[1][2]
 assert(surface(bx,bz)>bank&&surface(bx,bz)===deck(bx,bz),'送别机位应落在桥面')
 walk(-40,-7.39,-40,-17)

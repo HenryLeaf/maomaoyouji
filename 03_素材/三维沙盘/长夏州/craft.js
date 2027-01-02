@@ -14,7 +14,11 @@ export function workshop(scene){
  beams.name='梁上水光'
  function put(kind,x,y,z,w,h,d,c,yaw=0,slope=0,tilt=0){
   const detail=max(w,d,h)<.36
-  const key=kind+'/'+Math.floor(x/40)+'/'+Math.floor(z/40)+'/'+detail
+  const big=kind==='box'&&w>1.8&&d>1.02&&h>.08
+  const span=big?96:detail?18:40
+  // 细过一条阴影纹素的荷梗不参加硬投影，保留叶盘的整片投影。
+  const fineStem=kind==='post'&&w<.036
+  const key=kind+'/'+Math.floor(x/span)+'/'+Math.floor(z/span)+'/'+detail+'/'+big+'/'+fineStem
   if(!items.has(key))items.set(key,[])
   dummy.position.set(x,y,z);dummy.scale.set(w,h,d)
   dummy.rotation.set(slope,yaw,tilt,'YXZ');dummy.updateMatrix()
@@ -29,10 +33,11 @@ export function workshop(scene){
  const parts=[]
  function batch(){
   for(const [key,rows] of items){
-   const [kind,,,detail]=key.split('/')
+   const [kind,,,detail,big,fineStem]=key.split('/')
    const m=new T.InstancedMesh(geo[kind]||geo.box,kind==='win'?windows:kind==='beam'?beams:lambert,rows.length)
    rows.forEach(([matrix,color],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,color)})
-   m.castShadow=kind!=='disk'&&detail!=='true'
+   m.userData.big=big==='true'
+   m.castShadow=fineStem!=='true'&&detail!=='true'
    m.receiveShadow=true
    m.computeBoundingSphere();scene.add(m)
    if(detail==='true')parts.push(m)

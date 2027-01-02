@@ -1,4 +1,4 @@
-import {shore,creek,river,hiddenRiver} from './map.js'
+import {shoreAt,clearRiver,halfWidth,lake,mill} from './waterways.js'
 // 只在开声后合成。旅途接 windProfile 时由它管 M、暂停和切后台。
 const {sin,PI,random,hypot,max,abs}=Math
 const near=(d,r)=>1/(1+(d/r)**2)
@@ -117,17 +117,19 @@ export function summerSound(){
    still=t;px=x;pz=z
   }
   last=t
-  const main=near(max(0,abs(z-river(x))-14),9)
-  const stream=max(near(hypot(x-creek(z),max(0,-19-z)),5),near(hypot(x-hiddenRiver(z),max(0,-24-z)),6))
+  const main=near(max(0,abs(z-clearRiver(x))-halfWidth(x)),9)
+  const stream=near(abs(shoreAt(x,z)),6)
+  const bank=near(max(0,shoreAt(x,z)),7)*(.16+.84*max(main,stream))
+  const desk=near(hypot(x-mill[0]-24,z+39),2.4)
+  const porch=near(hypot(Math.max(0,abs(x+53)-8),z+12),1.5)
+  const willow=near(hypot(x+35,z+4),10)
+  x-=lake[0];z-=lake[1]
   const pond=hypot(x-32,z-40)
-  const bank=near(max(0,shore(x,z)),7)*(.16+.84*max(main,stream))
-  const shade=max(near(hypot(x+40,z-60),12),near(hypot(x+35,z+4),10))
-  const field=near(z-56,32)*(1-shade)*(1-bank)
+  const shade=max(near(hypot(x+40,z-60),12),willow,near(hypot(x-21,z+18),28))
+  const field=near(hypot(x+40,z-60),38)*(1-shade)*(1-bank)
   const breeze=.57+.23*sin(t*.43+x*.05)+.19*sin(t*.83+z*.13)
   const wave=.48+.26*sin(1.71*t)+.14*sin(3.82*t)+.1*sin(6.49*t)
   const wall=Math.max(0,Math.min(1,(19.21-x)/1.15,(x-16.45)/.39,(31.48-z)/.24,(z-28.52)/.24))
-  const desk=near(hypot(x-24,z+39),2.4)
-  const porch=near(hypot(Math.max(0,abs(x+53)-8),z+12),1.5)
   const bamboo=near(hypot(x-14,z-30),3.1)
   room.frequency.setTargetAtTime(14500/(1+wall*8+desk*1.3),ctx.currentTime,.13)
   master.gain.setTargetAtTime(1-.57*wall,ctx.currentTime,.14)
